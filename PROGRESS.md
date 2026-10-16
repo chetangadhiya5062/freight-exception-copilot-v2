@@ -4,7 +4,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M04.1 - SQLAlchemy repositories
+- **Current step:** M04.1 - SQLAlchemy repositories (code done, local gate met; Built waits for a green CI run after `./scripts/commit.sh` pushes)
 - **Next step:** M04.2 - Audit hash chain on Postgres
 
 ## Status board
@@ -64,6 +64,10 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 910 | M04.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
+| Rate lookup equivalence cases (file vs table vs SQL) | 319 | M04.1 | 2026-10-16 | tests/test_repositories.py |
+| Additional-duty equivalence cases (file vs table) | 483 | M04.1 | 2026-10-16 | tests/test_repositories.py |
+| Alembic revisions at head | 2 | M04.1 | 2026-10-16 | migrations/versions/ |
 | Tests passing (pytest, .env loaded; 0 skipped) | 79 | M03.2 | 2026-10-16 | tests/ (`uv run pytest -v`) |
 | Migration tests skipped without POSTGRES_* (reason printed) | 19 | M03.2 | 2026-10-16 | `uv run pytest -q` without .env |
 | Tables created by `alembic upgrade head` | 10 | M03.2 | 2026-10-16 | migrations/versions/0001_initial_schema.py |
@@ -79,6 +83,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M04.1: ORM vs Core, declarative models (Mapped, mapped_column), Session, flush vs commit, savepoints (join_transaction_mode), repository pattern, metadata vs schema drift (compare_metadata), exclusion constraints with expressions (coalesce), NULL vs IS NOT DISTINCT FROM, parse_float=Decimal, equivalence (differential) testing, mutation checks, CI service containers and healthchecks
 - M03.2: Alembic (revision, upgrade/downgrade), primary, foreign and unique keys, CHECK constraints, identity columns (GENERATED ALWAYS), NUMERIC vs float, jsonb and jsonb_path, reserved words and quoting, EXCLUDE USING gist (btree_gist), inclusive date ranges, idempotency key, transaction rollback in tests
 - M03.1: Docker image vs container vs volume, Docker Compose, healthchecks (`pg_isready`), environment variables and `.env` files, port binding to 127.0.0.1, pgvector, never committing secrets
 - M02.2: test coverage (line vs branch), pytest-cov, coverage gate (`--fail-under`), boundary-value tests, hand-computed expected values, leap years, half-up rounding
@@ -87,6 +92,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M04.1 - SQLAlchemy models and repositories (2026-10-16)
+**Phase / milestone:** Phase 1 / M04 Repository layer
+**Goal:** ORM models and repositories on Postgres; rates read from the table with the same rules as rates.py
+**Gate:** Repository tests pass against Postgres in CI; a missing rate raises an error - NOT MET YET: local half MET, CI half pending push (evidence: compose DB with `REQUIRE_DB=1 uv run pytest -v` -> `910 passed` (0 skipped); `test_missing_rate_unknown_code_raises`, `test_missing_rate_before_first_window_raises`, `test_missing_rate_unlisted_origin_raises`, `test_missing_rate_empty_table_raises`, `test_ambiguous_rate_raises` PASSED (RateNotFound from RateRepository); `test_orm_metadata_matches_migrated_schema` PASSED. CI replay in a throwaway `pgvector/pgvector:pg16` container (port 55432, CI env values, healthy) running the CI steps: `uv sync --locked`, ruff check `All checks passed!`, format `36 files already formatted`, Migrate -> `Running upgrade  -> 0001` / `Running upgrade 0001 -> 0002` / `0002 (head)`, Tests -> `910 passed`, 0 skipped, coverage TOTAL 100% exit 0; container removed. `REQUIRE_DB=1` without POSTGRES_* -> 823 errors (fails, does not skip). Real CI run: none yet - Built stays unticked until `gh run view` shows success)
+**Files:** migrations/versions/0002_rate_origin.py - nullable `rates.origin` (ISO-2), exclusion on code + coalesce(origin, '') + daterange; src/freight_exceptions/orm.py - models for all 10 tables; src/freight_exceptions/repositories.py - CaseRepository, FindingRepository (no floats, evidence required), RateRepository (import_json, lookup, table); tests/conftest.py - shared session-scoped DB fixtures, ORM session on savepoints, REQUIRE_DB; tests/test_repositories.py - 823 tests; tests/test_migrations.py - shared fixtures, 8 tests for 0002; tests/fixtures/rates_origins.json - synthetic origin rows (test only); .github/workflows/ci.yml - Postgres service with healthcheck, POSTGRES_*, REQUIRE_DB=1, Migrate step; alembic.ini, migrations/env.py - INFO logging for migrations; README.md - commands and layout; docs/decisions/ADRs.md - ADR-009
+**Concepts used:** SQLAlchemy ORM, Session, savepoints, repository pattern, compare_metadata, gist exclusion with expressions, equivalence testing, CI service containers
+**Decisions:** one origin per row, N rows per multi-origin entry - rates.py allows overlapping windows for different origins, which 0001's exclusion rejected - text[] column rejected (gist cannot exclude on array overlap); table() regroups rows into RateEntry - settlement.py unchanged - rewriting settlement for the DB rejected; ORM beside hand-written migrations with a drift test - migrations stay reviewable - autogenerated migrations rejected; REQUIRE_DB=1 in CI - CI cannot pass by skipping (ADR-009)
+**How to run:** `docker compose up -d --wait` ; `set -a; . ./.env; set +a` ; `uv run alembic upgrade head` ; `REQUIRE_DB=1 uv run pytest -v` ; `./scripts/commit.sh` then `gh run list --limit 1`
+**Tests:** added 831 (823 repository, 8 migration), total passing 910 (60 passed and 850 skipped without POSTGRES_*); settlement.py and rates.py coverage still 100%
+**Numbers:** tests passing 910; 319 lookup and 483 additional-duty equivalence cases; 2 Alembic revisions
+**Problems and fixes:** `op.create_exclude_constraint` with a text expression failed (blank column name) - raw `ALTER TABLE ... EXCLUDE` in 0002; mutation check showed table() regrouping of all-origins vs origin rows was untested - added an identical all-origins/CN pair to the fixture (mutation now fails 176 tests); `alembic upgrade` printed nothing - env.py now loads the logging config from alembic.ini; data/rates.json has no origin rows, so origin cases come from the synthetic fixture
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** confirm CI for M04.1 (`gh run view`), then M04.2 - Audit hash chain on Postgres
 
 ## M03.2 - Schema and Alembic migrations (2026-10-16)
 **Phase / milestone:** Phase 1 / M03 Database

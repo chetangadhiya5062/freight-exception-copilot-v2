@@ -1,20 +1,14 @@
-"""Migration tests. They create and drop their own `freight_test` database on the compose
-server, never touching the dev data. Skipped (with a reason) only when POSTGRES_* is unset;
-a database that is down fails loudly."""
+"""Migration tests. They run on the throwaway `freight_test` database from conftest.py,
+never touching the dev data."""
 
-import os
 from datetime import date
 from decimal import Decimal
 
 import pytest
 import sqlalchemy as sa
 from alembic import command
-from alembic.config import Config
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from freight_exceptions.settings import DbSettings
-
-TEST_DB = "freight_test"
 TABLES = {
     "cases",
     "documents",
@@ -27,46 +21,6 @@ TABLES = {
     "audit_events",
     "rates",
 }
-REQUIRED = ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST", "POSTGRES_PORT")
-
-
-def _alembic(url: str) -> Config:
-    cfg = Config("alembic.ini")
-    cfg.cmd_opts = type("Opts", (), {"x": [f"url={url}"]})()
-    return cfg
-
-
-@pytest.fixture(scope="module")
-def test_url():
-    if any(not os.environ.get(n) for n in REQUIRED):
-        pytest.skip("POSTGRES_* env vars not set; source .env to run migration tests")
-    base = DbSettings.from_env()
-    admin = sa.create_engine(base.sqlalchemy_url, isolation_level="AUTOCOMMIT")
-    with admin.connect() as c:  # no try/except: a down database must fail loudly
-        c.execute(sa.text(f"DROP DATABASE IF EXISTS {TEST_DB}"))
-        c.execute(sa.text(f"CREATE DATABASE {TEST_DB}"))
-    url = base.with_db(TEST_DB).sqlalchemy_url
-    yield url
-    with admin.connect() as c:
-        c.execute(sa.text(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)"))
-    admin.dispose()
-
-
-@pytest.fixture(scope="module")
-def engine(test_url):
-    command.upgrade(_alembic(test_url), "head")
-    eng = sa.create_engine(test_url)
-    yield eng
-    eng.dispose()
-
-
-@pytest.fixture
-def conn(engine):
-    """A transaction that is always rolled back, so tests do not see each other's rows."""
-    with engine.connect() as c:
-        trans = c.begin()
-        yield c
-        trans.rollback()
 
 
 def _case(conn) -> int:
@@ -261,8 +215,8 @@ def test_rate_lookup_by_date(conn):
     assert _rate_on(conn, "fee:NONE", date(2026, 1, 1)) is None
 
 
-def test_downgrade_then_upgrade_again(test_url, engine):
-    cfg = _alembic(test_url)
+def test_downgrade_then_upgrade_again(test_url, engine, alembic_cfg):
+    cfg = alembic_cfg
     engine.dispose()
     command.downgrade(cfg, "base")
     with sa.create_engine(test_url).connect() as c:
@@ -271,3 +225,59 @@ def test_downgrade_then_upgrade_again(test_url, engine):
     command.upgrade(cfg, "head")
     with sa.create_engine(test_url).connect() as c:
         assert TABLES <= set(sa.inspect(c).get_table_names())
+
+
+def _rate_origin(conn, code, origin, start, end, value="0.250000"):
+    conn.execute(
+        sa.text(
+            "INSERT INTO rates (code, origin, value, valid_from, valid_to, source) "
+            "VALUES (:c, :o, :v, :f, :t, 'synthetic test')"
+        ),
+        {"c": code, "o": origin, "v": Decimal(value), "f": start, "t": end},
+    )
+
+
+def test_rate_origin_column_is_nullable_text(conn):
+    row = conn.execute(
+        sa.text(
+            "SELECT data_type, is_nullable FROM information_schema.columns "
+            "WHERE table_name = 'rates' AND column_name = 'origin'"
+        )
+    ).one()
+    assert tuple(row) == ("text", "YES")
+
+
+@pytest.mark.parametrize("origin", ["cn", "CHN", ""])
+def test_rate_origin_must_be_iso2(conn, origin):
+    with pytest.raises(IntegrityError, match="ck_rates_origin"):
+        _rate_origin(conn, "addl:T:8471", origin, date(2026, 1, 1), None)
+
+
+def test_rate_overlap_different_origins_accepted(conn):
+    _rate_origin(conn, "addl:T:8471", "CN", date(2026, 1, 1), None)
+    _rate_origin(conn, "addl:T:8471", "VN", date(2026, 1, 1), None)
+    _rate_origin(conn, "addl:T:8471", None, date(2026, 1, 1), None)
+
+
+def test_rate_overlap_same_origin_rejected(conn):
+    _rate_origin(conn, "addl:T:8471", "CN", date(2026, 1, 1), date(2026, 6, 30))
+    with pytest.raises(IntegrityError, match="ex_rates_no_overlap"):
+        _rate_origin(conn, "addl:T:8471", "CN", date(2026, 6, 30), None)
+
+
+def test_rate_overlap_two_all_origin_rows_rejected(conn):
+    _rate_origin(conn, "addl:T:8471", None, date(2026, 1, 1), None)
+    with pytest.raises(IntegrityError, match="ex_rates_no_overlap"):
+        _rate_origin(conn, "addl:T:8471", None, date(2027, 1, 1), None)
+
+
+def test_downgrade_0002_then_upgrade_again(test_url, engine, alembic_cfg):
+    engine.dispose()
+    command.downgrade(alembic_cfg, "0001")
+    with sa.create_engine(test_url).connect() as c:
+        cols = {col["name"] for col in sa.inspect(c).get_columns("rates")}
+    assert "origin" not in cols
+    command.upgrade(alembic_cfg, "head")
+    with sa.create_engine(test_url).connect() as c:
+        cols = {col["name"] for col in sa.inspect(c).get_columns("rates")}
+    assert "origin" in cols

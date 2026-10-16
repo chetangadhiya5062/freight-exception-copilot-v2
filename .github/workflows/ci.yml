@@ -7,6 +7,27 @@ on:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: freight_ci
+          POSTGRES_USER: freight_ci
+          POSTGRES_PASSWORD: ci-only-throwaway # ephemeral CI container, not a secret
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U freight_ci -d freight_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      POSTGRES_DB: freight_ci
+      POSTGRES_USER: freight_ci
+      POSTGRES_PASSWORD: ci-only-throwaway
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      REQUIRE_DB: "1" # database tests fail instead of skipping
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -16,6 +37,8 @@ jobs:
         run: uv run ruff check .
       - name: Format
         run: uv run ruff format --check .
+      - name: Migrate
+        run: uv run alembic upgrade head && uv run alembic current
       - name: Tests
         run: uv run pytest -v --cov --cov-report=term-missing
       - name: Coverage gate (settlement and rates)

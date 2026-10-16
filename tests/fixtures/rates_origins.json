@@ -1,0 +1,25 @@
+{
+  "_note": "SYNTHETIC TEST DATA, NOT REAL RATES. Exercises origin-specific rows: same code with overlapping windows for different origins, an all-origins row overlapping origin rows, a two-origin entry, adjacent windows, and an all-origins row identical to an origin row except for origin. Never use for real calculations.",
+  "rates": [
+    {"key": "addl:SYN:8471", "rate": "0.250000", "applies_to_origins": ["CN"],
+     "valid_from": "2026-01-01", "valid_to": "2026-06-30", "source": "synthetic test"},
+    {"key": "addl:SYN:8471", "rate": "0.300000", "applies_to_origins": ["CN"],
+     "valid_from": "2026-07-01", "valid_to": null, "source": "synthetic test"},
+    {"key": "addl:SYN:8471", "rate": "0.100000", "applies_to_origins": ["VN"],
+     "valid_from": "2026-03-01", "valid_to": "2026-12-31", "source": "synthetic test"},
+    {"key": "addl:SYN:8471", "rate": "0.050000", "applies_to_origins": ["MX", "CA"],
+     "valid_from": "2026-02-01", "valid_to": "2026-02-28", "source": "synthetic test"},
+    {"key": "addl:SYN:8471", "rate": "0.010000",
+     "valid_from": "2026-05-01", "valid_to": "2026-05-31", "source": "synthetic test"},
+    {"key": "addl:SYN:9403", "rate": "0.075000", "applies_to_origins": ["CN", "VN"],
+     "valid_from": "2026-01-01", "valid_to": null, "source": "synthetic test"},
+    {"key": "addl:SYN:6109", "rate": "0.020000", "applies_to_origins": ["CN"],
+     "valid_from": "2026-01-01", "valid_to": "2026-12-31", "source": "synthetic test"},
+    {"key": "addl:SYN:6109", "rate": "0.020000",
+     "valid_from": "2026-01-01", "valid_to": "2026-12-31", "source": "synthetic test"},
+    {"key": "fee:SYN", "rate": "0.002000", "minimum": "10.00", "maximum": "500.00",
+     "valid_from": "2026-01-01", "valid_to": "2026-12-31", "source": "synthetic test"},
+    {"key": "duty:9999.99.9999", "rate": "0.050000", "applies_to_origins": ["KR"],
+     "valid_from": "2026-04-01", "valid_to": "2026-04-01", "source": "synthetic test"}
+  ]
+}
