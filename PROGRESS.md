@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M04.2 - Audit hash chain on Postgres
-- **Next step:** M05.1 - FastAPI read endpoints
+- **Current step:** M05.1 - FastAPI read endpoints
+- **Next step:** M05.2 - Approve and execute endpoints (Gate 1)
 
 ## Status board
 
@@ -20,7 +20,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M03.1 | Docker Compose Postgres | [x] | 2026-10-16 | [ ] |  |
 | M03.2 | Schema and Alembic | [x] | 2026-10-16 | [ ] |  |
 | M04.1 | SQLAlchemy repositories | [x] | 2026-10-16 | [ ] |  |
-| M04.2 | Audit hash chain on Postgres | [ ] |  | [ ] |  |
+| M04.2 | Audit hash chain on Postgres | [x] | 2026-10-16 | [ ] |  |
 | M05.1 | FastAPI read endpoints | [ ] |  | [ ] |  |
 | M05.2 | Approve and execute endpoints (Gate 1) | [ ] |  | [ ] |  |
 | M06.1 | Synthetic generator | [ ] |  | [ ] |  |
@@ -64,6 +64,10 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 949 | M04.2 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
+| Audit tamper cases detected at the right seq | 13 | M04.2 | 2026-10-16 | tests/test_audit_db.py |
+| Audit write statements rejected by trigger (UPDATE, empty UPDATE, DELETE, TRUNCATE) | 4 | M04.2 | 2026-10-16 | tests/test_audit_db.py |
+| Alembic revisions at head | 3 | M04.2 | 2026-10-16 | migrations/versions/ |
 | CI runs green with Postgres service (REQUIRE_DB=1, 0 skipped) | 1 | M04.1 | 2026-10-16 | https://github.com/chetangadhiya5062/freight-exception-copilot-v2/actions/runs/38884022271 |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 910 | M04.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
 | Rate lookup equivalence cases (file vs table vs SQL) | 319 | M04.1 | 2026-10-16 | tests/test_repositories.py |
@@ -84,6 +88,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M04.2: hash chains (prev hash, entry hash, genesis), tamper evidence vs tamper prevention, append-only tables, triggers (statement vs row level, BEFORE, TRUNCATE), plpgsql RAISE EXCEPTION, advisory locks (pg_advisory_xact_lock), race conditions on "read last then insert", UNIQUE as a fork guard, canonical JSON, timezone-aware timestamps, ORM identity map vs fresh reads, OVERRIDING SYSTEM VALUE, mutation checks
 - M04.1: ORM vs Core, declarative models (Mapped, mapped_column), Session, flush vs commit, savepoints (join_transaction_mode), repository pattern, metadata vs schema drift (compare_metadata), exclusion constraints with expressions (coalesce), NULL vs IS NOT DISTINCT FROM, parse_float=Decimal, equivalence (differential) testing, mutation checks, CI service containers and healthchecks
 - M03.2: Alembic (revision, upgrade/downgrade), primary, foreign and unique keys, CHECK constraints, identity columns (GENERATED ALWAYS), NUMERIC vs float, jsonb and jsonb_path, reserved words and quoting, EXCLUDE USING gist (btree_gist), inclusive date ranges, idempotency key, transaction rollback in tests
 - M03.1: Docker image vs container vs volume, Docker Compose, healthchecks (`pg_isready`), environment variables and `.env` files, port binding to 127.0.0.1, pgvector, never committing secrets
@@ -93,6 +98,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M04.2 - Audit hash chain on Postgres (2026-10-16)
+**Phase / milestone:** Phase 1 / M04 Repository layer
+**Goal:** Audit entries written to Postgres as one append-only hash chain, with tampering detected
+**Gate:** The audit tamper test passes on Postgres - MET (evidence: compose DB `uv run alembic upgrade head` -> `Running upgrade 0002 -> 0003`, `alembic current` -> `0003 (head)`; psql `\d audit_events` -> `trg_audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON audit_events FOR EACH STATEMENT EXECUTE FUNCTION audit_events_append_only()`, `"uq_audit_events_prev_hash" UNIQUE CONSTRAINT, btree (prev_hash)`, `"ck_audit_events_hash_format" CHECK (...)`; `REQUIRE_DB=1 uv run pytest -v --cov` -> `949 passed in 10.93s`, 0 SKIPPED; test_tampered_middle_entry_detected `[data] [actor] [event] [ts] [data_hash] [prev_hash] [entry_hash] PASSED`, test_moved_to_other_case_detected, test_data_edit_with_recomputed_data_hash_detected, test_deleted_middle_entry_detected, test_deleted_first_entry_detected, test_swapped_entries_detected, test_append_after_tamper_still_reports_first_break PASSED; test_update_delete_truncate_rejected (UPDATE, UPDATE ... WHERE false, DELETE, TRUNCATE) PASSED; test_orm_metadata_matches_migrated_schema PASSED. Mutation checks on verify(): removing the prev_hash check fails 3 tests, the data_hash check 1, the entry_hash check 7. CI replay in a throwaway `pgvector/pgvector:pg16` container (port 55432, CI env values, healthy): `uv sync --locked`, ruff `All checks passed!`, format `38 files already formatted`, Migrate `Running upgrade  -> 0001`, `0001 -> 0002`, `0002 -> 0003`, `0003 (head)`, Tests `949 passed in 11.50s`, coverage settlement+rates `TOTAL 147 0 40 0 100%` exit 0; container removed. A GitHub CI run follows the push)
+**Files:** migrations/versions/0003_audit_append_only.py - statement trigger rejecting UPDATE/DELETE/TRUNCATE, hash-format CHECK, UNIQUE(prev_hash); src/freight_exceptions/orm.py - same CHECK and UNIQUE on AuditEventRow; src/freight_exceptions/repositories.py - AuditRepository (append under advisory lock, verify), AUDIT_LOCK_KEY; tests/test_audit_db.py - 37 tests; tests/test_migrations.py - 2 tests for 0003; README.md - migration list, audit row; docs/decisions/ADRs.md - ADR-010
+**Concepts used:** hash chain, append-only trigger, advisory lock, UNIQUE fork guard, canonical JSON, tamper tests
+**Decisions:** one global chain - deleting a whole case's entries stays detectable - per-case chains rejected; seq not hashed - the DB assigns it, prev_hash fixes order - OVERRIDING SYSTEM VALUE on insert rejected; statement-level trigger - also rejects an UPDATE matching no row - row-level trigger rejected; floats and naive timestamps rejected - they do not round-trip byte for byte; owner can still disable the trigger - separate roles in M24 (ADR-010)
+**How to run:** `docker compose up -d --wait` ; `set -a; . ./.env; set +a` ; `uv run alembic upgrade head` ; `REQUIRE_DB=1 uv run pytest -v tests/test_audit_db.py` ; `REQUIRE_DB=1 uv run pytest -v`
+**Tests:** added 39 (37 audit, 2 migration), total passing 949; settlement.py and rates.py coverage still 100%
+**Numbers:** tests passing 949; 13 tamper cases detected; 4 write statements rejected; 3 Alembic revisions
+**Problems and fixes:** swapping two rows by UPDATE hit the immediate UNIQUE checks on the hashes - the swap test deletes both rows and reinserts them with swapped seq (OVERRIDING SYSTEM VALUE); ruff format changed one quoted SQL string in the test file
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M05.1 - FastAPI read endpoints
 
 ## M04.1 - SQLAlchemy models and repositories (2026-10-16)
 **Phase / milestone:** Phase 1 / M04 Repository layer

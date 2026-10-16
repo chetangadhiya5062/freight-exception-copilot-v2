@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001, 0002); a test compares
+"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001-0003); a test compares
 this metadata with the migrated database, so the two cannot drift apart silently."""
 
 from __future__ import annotations
@@ -150,6 +150,15 @@ class ExecutionRow(Base):
 
 class AuditEventRow(Base):
     __tablename__ = "audit_events"
+    # Append-only is enforced by trg_audit_events_append_only (0003), not by the ORM.
+    __table_args__ = (
+        sa.CheckConstraint(
+            "data_hash ~ '^[0-9a-f]{64}$' AND prev_hash ~ '^[0-9a-f]{64}$' "
+            "AND entry_hash ~ '^[0-9a-f]{64}$'",
+            name="ck_audit_events_hash_format",
+        ),
+        sa.UniqueConstraint("prev_hash", name="uq_audit_events_prev_hash"),
+    )
     seq: Mapped[int] = _id()
     case_id: Mapped[int] = _fk("cases.id")
     ts: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False)

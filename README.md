@@ -18,7 +18,7 @@ docker compose up -d --wait                              # Postgres (pgvector) h
 set -a; . ./.env; set +a                                  # load POSTGRES_* into the shell
 uv run alembic upgrade head                               # create the schema
 uv run alembic downgrade base                             # drop it again
-uv run pytest -v --cov --cov-report=term-missing         # 910 tests with .env loaded (database tests skip, with a reason, without it)
+uv run pytest -v --cov --cov-report=term-missing         # 949 tests with .env loaded (database tests skip, with a reason, without it)
 REQUIRE_DB=1 uv run pytest -v                            # as CI: database tests fail instead of skipping
 ```
 
@@ -34,7 +34,7 @@ Outputs go to `out/CASE-0001_report.md` and `out/CASE-0001_audit.jsonl`.
 | D&D invoice | `dd_invoice.py` | Carrier bills USD 1,300 against a recomputed USD 1,000. The invoice applies 3 free days instead of 4 and lacks the FMC compliance statement, so it is disputable. |
 | Propose | `workflow.py` | Four actions, each with a risk level and the approver role it needs. The customs correction needs a **licensed broker** with a licence id. |
 | Execute | `workflow.py` | Approval is bound to a payload hash. Every write has an idempotency key. A simulated timeout is resolved by checking status, never by blind retry. |
-| Audit | `audit.py` | SHA-256 hash-chained log; tampering is detected. |
+| Audit | `audit.py`, `repositories.py` | SHA-256 hash-chained log; tampering is detected. In Postgres, `audit_events` rejects UPDATE, DELETE and TRUNCATE, and `AuditRepository.verify()` finds the first broken entry. |
 
 ## Plugging in an LLM (optional)
 
@@ -69,11 +69,11 @@ Code still enforces the constraint checks. An LLM cannot bring back a branch the
 ```
 src/freight_exceptions/  models, containers (ISO 6346), rates, settlement, reconcile,
                          tariff_tree (vectorless RAG), dd_invoice (FMC rule), audit, workflow, settings, cli,
-                         orm (SQLAlchemy models), repositories (cases, findings, rates from the table)
+                         orm (SQLAlchemy models), repositories (cases, findings, rates from the table, audit chain)
 docker-compose.yml    Postgres with pgvector; .env.example lists the settings
-migrations/           Alembic migrations (0001 = initial schema, 0002 = rate origin)
+migrations/           Alembic migrations (0001 = initial schema, 0002 = rate origin, 0003 = append-only audit)
 data/                 rates.json, tariff_tree_subset.json, scenario_mscu8849201/
-tests/                910 pytest unit, edge-case, workflow, migration and repository tests;
+tests/                949 pytest unit, edge-case, workflow, migration and repository tests;
                       tests/fixtures/ holds synthetic test-only rates
 docs/decisions/       architecture decision records (ADRs)
 CLAUDE.md             engineering rules for AI coding agents working in this repo

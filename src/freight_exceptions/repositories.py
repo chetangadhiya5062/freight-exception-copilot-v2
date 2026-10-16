@@ -2,22 +2,26 @@
 
 Rates come from the `rates` table with the same rules as rates.py: a missing or ambiguous
 rate raises RateNotFound, never a fallback value. A rate with N origins is stored as N rows
-(origin NULL = all origins) and regrouped into one RateEntry when read."""
+(origin NULL = all origins) and regrouped into one RateEntry when read.
+
+The audit log is one global hash chain in `audit_events`; the database rejects UPDATE,
+DELETE and TRUNCATE (migration 0003), and verify() detects edits made around that."""
 
 from __future__ import annotations
 
 import json
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from .audit import GENESIS, canonical, sha256
 from .models import Finding
-from .orm import CaseRow, FindingRow, RateRow
+from .orm import AuditEventRow, CaseRow, FindingRow, RateRow
 from .rates import RateEntry, RateNotFound, RateTable
 
 
@@ -179,3 +183,80 @@ _GROUP_COLS = (
     RateRow.valid_to,
     RateRow.source,
 )
+
+
+AUDIT_LOCK_KEY = 0x41554454  # pg_advisory_xact_lock key that serialises audit appends
+
+
+def _reject_floats(obj: Any) -> None:
+    """A float would not survive the jsonb round trip byte for byte, and money is never float."""
+    if isinstance(obj, float):
+        raise ValueError(f"float in audit data: {obj!r}; use Decimal")
+    if isinstance(obj, dict):
+        for v in obj.values():
+            _reject_floats(v)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            _reject_floats(v)
+
+
+def _entry_hash(case_id: int, ts: datetime, actor: str, event: str, data_hash: str, prev: str):
+    """seq is assigned by the database, so it is not hashed; order is fixed by prev_hash."""
+    body = {
+        "case_id": case_id,
+        "ts": ts.astimezone(timezone.utc).isoformat(),
+        "actor": actor,
+        "event": event,
+        "data_hash": data_hash,
+        "prev_hash": prev,
+    }
+    return sha256(canonical(body))
+
+
+class AuditRepository:
+    def __init__(self, session: Session, clock: Optional[Callable[[], datetime]] = None):
+        self.session = session
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+
+    def append(self, case_id: int, actor: str, event: str, data: Any) -> AuditEventRow:
+        _reject_floats(data)
+        ts = self.clock()
+        if ts.tzinfo is None:
+            raise ValueError("audit timestamp has no timezone")
+        # Held until the transaction ends, so two appenders cannot read the same last hash.
+        self.session.execute(sa.select(sa.func.pg_advisory_xact_lock(AUDIT_LOCK_KEY)))
+        prev = self.session.scalars(
+            sa.select(AuditEventRow.entry_hash).order_by(AuditEventRow.seq.desc()).limit(1)
+        ).first()
+        prev = prev or GENESIS
+        text = canonical(data)
+        data_hash = sha256(text)
+        row = AuditEventRow(
+            case_id=case_id,
+            ts=ts,
+            actor=actor,
+            event=event,
+            data=json.loads(text),
+            data_hash=data_hash,
+            prev_hash=prev,
+            entry_hash=_entry_hash(case_id, ts, actor, event, data_hash, prev),
+        )
+        self.session.add(row)
+        self.session.flush()
+        return row
+
+    def verify(self) -> tuple[bool, Optional[int]]:
+        """Walk the chain in seq order; returns (True, None) or (False, first bad seq).
+        Reads plain rows, not ORM objects, so cached objects cannot hide an edit."""
+        prev = GENESIS
+        t = AuditEventRow.__table__
+        for r in self.session.execute(sa.select(t).order_by(t.c.seq)):
+            expect = _entry_hash(r.case_id, r.ts, r.actor, r.event, r.data_hash, r.prev_hash)
+            if (
+                r.prev_hash != prev
+                or r.data_hash != sha256(canonical(r.data))
+                or r.entry_hash != expect
+            ):
+                return False, r.seq
+            prev = r.entry_hash
+        return True, None

@@ -281,3 +281,32 @@ def test_downgrade_0002_then_upgrade_again(test_url, engine, alembic_cfg):
     with sa.create_engine(test_url).connect() as c:
         cols = {col["name"] for col in sa.inspect(c).get_columns("rates")}
     assert "origin" in cols
+
+
+def _audit_triggers(url) -> set[str]:
+    with sa.create_engine(url).connect() as c:
+        return set(
+            c.execute(
+                sa.text(
+                    "SELECT tgname FROM pg_trigger "
+                    "WHERE tgrelid = 'audit_events'::regclass AND NOT tgisinternal"
+                )
+            ).scalars()
+        )
+
+
+def test_audit_append_only_trigger_present_at_head(test_url, engine):
+    assert _audit_triggers(test_url) == {"trg_audit_events_append_only"}
+
+
+def test_downgrade_0003_then_upgrade_again(test_url, engine, alembic_cfg):
+    engine.dispose()
+    command.downgrade(alembic_cfg, "0002")
+    assert _audit_triggers(test_url) == set()
+    with sa.create_engine(test_url).connect() as c:
+        uniques = {u["name"] for u in sa.inspect(c).get_unique_constraints("audit_events")}
+        checks = {k["name"] for k in sa.inspect(c).get_check_constraints("audit_events")}
+    assert "uq_audit_events_prev_hash" not in uniques
+    assert "ck_audit_events_hash_format" not in checks
+    command.upgrade(alembic_cfg, "head")
+    assert _audit_triggers(test_url) == {"trg_audit_events_append_only"}
