@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M02.2 - Coverage and edge-case tests
-- **Next step:** M03.1 - Docker Compose Postgres
+- **Current step:** M03.1 - Docker Compose Postgres
+- **Next step:** M03.2 - Schema and Alembic
 
 ## Status board
 
@@ -16,7 +16,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M01.1 | uv project | [x] | 2026-10-16 | [ ] |  |
 | M01.2 | pre-commit and CI | [x] | 2026-10-16 | [ ] |  |
 | M02.1 | src layout and pytest | [x] | 2026-10-16 | [ ] |  |
-| M02.2 | Coverage and edge-case tests | [ ] |  | [ ] |  |
+| M02.2 | Coverage and edge-case tests | [x] | 2026-10-16 | [ ] |  |
 | M03.1 | Docker Compose Postgres | [ ] |  | [ ] |  |
 | M03.2 | Schema and Alembic | [ ] |  | [ ] |  |
 | M04.1 | SQLAlchemy repositories | [ ] |  | [ ] |  |
@@ -64,6 +64,8 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Coverage, settlement.py + rates.py (branch) | 100% | M02.2 | 2026-10-16 | `uv run coverage report --include="*/settlement.py,*/rates.py"` |
+| Tests passing (pytest) | 51 | M02.2 | 2026-10-16 | tests/ (`uv run pytest -v`) |
 | Tests passing (pytest) | 32 | M02.1 | 2026-10-16 | tests/ (`uv run pytest -v`) |
 | CI runs green | 1 | M01.2 | 2026-10-16 | https://github.com/chetangadhiya5062/freight-exception-copilot-v2/actions/runs/38849390190 |
 | Tests passing | 31 | M01.1 | 2026-10-16 | tests/ (`uv run python -m unittest`) |
@@ -72,11 +74,27 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M02.2: test coverage (line vs branch), pytest-cov, coverage gate (`--fail-under`), boundary-value tests, hand-computed expected values, leap years, half-up rounding
 - M02.1: src layout, editable install, build backend (hatchling), pytest (fixtures, conftest.py, parametrize, pytest.raises), import modes
 - M01.2: pre-commit hooks, ruff (lint vs format), GitHub Actions (workflow, job, step, runner), CI, `uv sync --locked`, shell script basics (`set -euo pipefail`, `read`)
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M02.2 - Coverage and edge-case tests (2026-10-16)
+**Phase / milestone:** Phase 1 / M02 Package layout and tests
+**Goal:** Settlement and rates fully covered, with edge-case tests
+**Gate:** Settlement and rates modules fully covered - MET (evidence: `uv run pytest -v --cov --cov-report=term-missing` -> `51 passed`; `coverage report --include="*/settlement.py,*/rates.py" --fail-under=100` -> rates.py 57 stmts 0 miss 18 branches 0 partial 100%, settlement.py 90 stmts 0 miss 22 branches 0 partial 100%, exit 0). The "explain settlement.py line by line" part is optional learning and is not checked.
+**Files:** tests/test_settlement_edges.py - 19 edge-case tests, expected values hand-computed with the arithmetic in comments; pyproject.toml - pytest-cov dev dependency, coverage config (branch, source); uv.lock - re-locked; .github/workflows/ci.yml - coverage report and 100% gate; scripts/commit.sh - same gate; README.md - test count and coverage command
+**Concepts used:** line and branch coverage, boundary tests, effective dating, half-up rounding
+**Decisions:** gate is 100% only on settlement.py and rates.py - the step's gate - other modules are reported but not gated; branch coverage on - catches untested if-paths that line coverage hides
+**How to run:** `uv sync` ; `uv run pytest -v --cov --cov-report=term-missing` ; `uv run coverage report --include="*/settlement.py,*/rates.py" --fail-under=100`
+**Tests:** added 19, total passing 51
+**Numbers:** tests passing 51; settlement.py and rates.py branch coverage 100% (baseline 96% and 97%)
+**Problems and fixes:** none. Leap-day case: 26 Feb 2028 is a Saturday; LFD by the rule in settlement.py is 1 Mar 2028 (weekends count) or 2 Mar 2028 (exclude_weekends)
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M03.1 - Docker Compose Postgres
 
 ## M02.1 - src layout and pytest (2026-10-16)
 **Phase / milestone:** Phase 1 / M02 Package layout and tests

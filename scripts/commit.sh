@@ -20,7 +20,8 @@ echo "== Lint"
 uv run ruff check .
 uv run ruff format --check .
 echo "== Tests"
-uv run pytest -q
+uv run pytest -q --cov
+uv run coverage report --include="*/settlement.py,*/rates.py" --fail-under=100
 
 if [ "${1:-}" = "-y" ]; then
     answer=y
