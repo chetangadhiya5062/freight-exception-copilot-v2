@@ -26,7 +26,7 @@ from .workflow import (
     verify,
 )
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def render(case: Case) -> str:

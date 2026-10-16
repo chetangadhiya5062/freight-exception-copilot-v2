@@ -20,7 +20,7 @@ echo "== Lint"
 uv run ruff check .
 uv run ruff format --check .
 echo "== Tests"
-uv run python -m unittest
+uv run pytest -q
 
 if [ "${1:-}" = "-y" ]; then
     answer=y

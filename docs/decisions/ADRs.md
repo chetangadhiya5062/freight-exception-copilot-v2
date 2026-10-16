@@ -25,3 +25,9 @@
 ## ADR-005 - Durable workflow engine for cases
 - **Status:** proposed for MVP
 - **Decision:** Case lifecycles that wait hours or days run on Temporal. LangGraph handles agent reasoning inside a step. The prototype uses an explicit state machine with the same states.
+
+## ADR-006 - src layout, hatchling and pytest
+- **Status:** accepted (2026-10-16)
+- **Context:** The package sat at the repo root, and the tests imported it by adding the root to `sys.path`. That can hide packaging mistakes, because tests import the source folder instead of the installed package.
+- **Decision:** Move the package to `src/freight_exceptions/`, build it with hatchling, and let uv install it in editable mode. Tests use pytest with shared fixtures in `tests/conftest.py` and `--import-mode=importlib`.
+- **Consequences:** Tests import the installed package exactly as users would. `python -m unittest` no longer finds the tests; run `uv run pytest`.

@@ -3,17 +3,17 @@
 First runnable slice of the **Autonomous Freight Exception & Customs Settlement Platform**.
 It takes one synthetic import container (MSCU8849201, Vietnam -> Los Angeles) through
 the whole loop: **detect -> reconcile documents -> classify -> compute -> propose -> approve
--> execute (idempotent) -> verify -> audit**. It runs offline with only the Python 3.10+
-standard library. You don't need any API keys or packages.
+-> execute (idempotent) -> verify -> audit**. The library uses only the Python 3.12
+standard library and runs offline. You don't need any API keys. Development uses uv (pytest, ruff).
 
 ## Run it (Windows, macOS or Linux)
 
 ```bash
-cd freight_exception_starter
-python -m freight_exceptions.cli                     # investigation + proposal
-python -m freight_exceptions.cli --demo-approve      # + simulated approvals, timeout, verification
-python -m freight_exceptions.cli --as-of 2026-10-10  # see money at risk grow
-python -m unittest discover -s tests -v              # 31 tests
+uv sync                                                     # install the package and dev tools
+uv run python -m freight_exceptions.cli                     # investigation + proposal
+uv run python -m freight_exceptions.cli --demo-approve      # + simulated approvals, timeout, verification
+uv run python -m freight_exceptions.cli --as-of 2026-10-10  # see money at risk grow
+uv run pytest -v                                            # 32 tests
 ```
 
 Outputs go to `out/CASE-0001_report.md` and `out/CASE-0001_audit.jsonl`.
@@ -61,10 +61,10 @@ Code still enforces the constraint checks. An LLM cannot bring back a branch the
 ## Layout
 
 ```
-freight_exceptions/   models, containers (ISO 6346), rates, settlement, reconcile,
-                      tariff_tree (vectorless RAG), dd_invoice (FMC rule), audit, workflow, cli
+src/freight_exceptions/  models, containers (ISO 6346), rates, settlement, reconcile,
+                         tariff_tree (vectorless RAG), dd_invoice (FMC rule), audit, workflow, cli
 data/                 rates.json, tariff_tree_subset.json, scenario_mscu8849201/
-tests/                31 unit + workflow tests
+tests/                32 pytest unit + workflow tests
 docs/decisions/       architecture decision records (ADRs)
 CLAUDE.md             engineering rules for AI coding agents working in this repo
 ```

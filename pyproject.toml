@@ -6,14 +6,23 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []
 
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/freight_exceptions"]
+
 [dependency-groups]
 dev = [
     "pre-commit>=4",
+    "pytest>=8",
     "ruff>=0.17",
 ]
 
-[tool.uv]
-package = false
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
 
 [tool.ruff]
 line-length = 100

@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M02.1 - src layout and pytest
-- **Next step:** M02.2 - Coverage and edge-case tests
+- **Current step:** M02.2 - Coverage and edge-case tests
+- **Next step:** M03.1 - Docker Compose Postgres
 
 ## Status board
 
@@ -15,7 +15,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M00.2 | Domain primer (optional reading) | [ ] |  | [ ] |  |
 | M01.1 | uv project | [x] | 2026-10-16 | [ ] |  |
 | M01.2 | pre-commit and CI | [x] | 2026-10-16 | [ ] |  |
-| M02.1 | src layout and pytest | [ ] |  | [ ] |  |
+| M02.1 | src layout and pytest | [x] | 2026-10-16 | [ ] |  |
 | M02.2 | Coverage and edge-case tests | [ ] |  | [ ] |  |
 | M03.1 | Docker Compose Postgres | [ ] |  | [ ] |  |
 | M03.2 | Schema and Alembic | [ ] |  | [ ] |  |
@@ -64,6 +64,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest) | 32 | M02.1 | 2026-10-16 | tests/ (`uv run pytest -v`) |
 | CI runs green | 1 | M01.2 | 2026-10-16 | https://github.com/chetangadhiya5062/freight-exception-copilot-v2/actions/runs/38849390190 |
 | Tests passing | 31 | M01.1 | 2026-10-16 | tests/ (`uv run python -m unittest`) |
 | Tests passing | 31 | M00.1 | 2026-10-14 | tests/ |
@@ -71,10 +72,26 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M02.1: src layout, editable install, build backend (hatchling), pytest (fixtures, conftest.py, parametrize, pytest.raises), import modes
 - M01.2: pre-commit hooks, ruff (lint vs format), GitHub Actions (workflow, job, step, runner), CI, `uv sync --locked`, shell script basics (`set -euo pipefail`, `read`)
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M02.1 - src layout and pytest (2026-10-16)
+**Phase / milestone:** Phase 1 / M02 Package layout and tests
+**Goal:** Package under src/, installed by uv, tests in pytest style
+**Gate:** 31+ tests pass under pytest - MET (evidence: `uv run pytest -v` -> `collected 32 items` ... `32 passed in 0.09s`)
+**Files:** src/freight_exceptions/ - package moved from repo root; src/freight_exceptions/cli.py - ROOT is parents[2]; pyproject.toml - hatchling build, pytest dev dep, pytest config; uv.lock - re-locked; tests/conftest.py - data_dir, scenario_dir, rates fixtures; tests/test_core.py, tests/test_workflow.py - pytest style, no sys.path; tests/__init__.py - removed; .github/workflows/ci.yml, scripts/commit.sh - run pytest; CLAUDE.md rule 8, README.md - pytest and src/; docs/decisions/ADRs.md - ADR-006
+**Concepts used:** src layout, editable install, pytest fixtures, parametrize
+**Decisions:** src layout + hatchling - tests import the installed package, not the folder - sys.path insertion rejected; `--import-mode=importlib` - no tests/__init__.py needed (ADR-006)
+**How to run:** `uv sync` ; `uv run pytest -v` ; `uv run python -m freight_exceptions.cli`
+**Tests:** added 1 (parametrize split of the duty-free check), total passing 32
+**Numbers:** tests passing 32 (pytest)
+**Problems and fixes:** leftover freight_exceptions/__pycache__ at the old path - removed
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M02.2 - Coverage and edge-case tests
 
 ## M01.2 - pre-commit and CI (2026-10-16)
 **Phase / milestone:** Phase 1 / M01 Repo and CI
