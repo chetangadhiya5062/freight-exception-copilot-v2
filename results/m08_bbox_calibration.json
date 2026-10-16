@@ -1,0 +1,37 @@
+{
+ "boxes": 130,
+ "hypotheses": {
+  "norm1": {
+   "hit_rate": "0.000",
+   "hits": 0,
+   "median_iou": "0.000"
+  },
+  "norm1000": {
+   "hit_rate": "0.946",
+   "hits": 123,
+   "median_iou": "0.704"
+  },
+  "pixels": {
+   "hit_rate": "0.000",
+   "hits": 0,
+   "median_iou": "0.000"
+  }
+ },
+ "median_true_over_raw_x": "1.272",
+ "median_true_over_raw_y": "1.658",
+ "recommended_bbox_mode": "norm1000",
+ "run": {
+  "backend": "ollama",
+  "bundles": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "model": "qwen3-vl:4b",
+  "model_digest": "1343d82ebee38e26a4dd6b0180b915eb91550184e67c505dea97509571c8f683",
+  "prompt_version": "extract_page/v1"
+ },
+ "value_exact_match": 126
+}

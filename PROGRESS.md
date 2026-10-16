@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M08.1 - VLM extraction
-- **Next step:** M08.2 - E1 evaluation
+- **Current step:** M08.2 - E1 evaluation
+- **Next step:** M09.1 - CBP rulings test set
 
 ## Status board
 
@@ -26,7 +26,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M06.1 | Synthetic generator | [x] | 2026-10-16 | [ ] |  |
 | M06.2 | Reconciliation scoring | [x] | 2026-10-16 | [ ] |  |
 | M07.1 | Rendered PDFs and PNGs | [x] | 2026-10-16 | [ ] |  |
-| M08.1 | VLM extraction | [ ] |  | [ ] |  |
+| M08.1 | VLM extraction | [x] | 2026-10-16 | [ ] |  |
 | M08.2 | E1 evaluation | [ ] |  | [ ] |  |
 | M09.1 | CBP rulings test set | [ ] |  | [ ] |  |
 | M09.2 | HTS subtree expansion | [ ] |  | [ ] |  |
@@ -64,6 +64,11 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1151 | M08.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q`) |
+| VLM trial pages valid against the schema (qwen3-vl:4b, bundles 1-5) | 25 / 25 (0 errors, 0 thinking leaks) | M08.1 | 2026-10-16 | data/extracted/trial-vlm/run.json (`make extract-trial`) |
+| VLM seconds per page, mean / max (GTX 1660 Ti, model loaded; ~25 s is image prompt eval) | 32.233 / 38.339 | M08.1 | 2026-10-16 | data/extracted/trial-vlm/run.json |
+| VLM values equal to the printed value (trial, all 4 misses are "ZXRU" read as "ZXR U") | 126 / 130 | M08.1 | 2026-10-16 | results/m08_bbox_calibration.md |
+| VLM box hit rate at IoU >= 0.5, norm1000 / pixels (median IoU 0.704) | 0.946 / 0.000 | M08.1 | 2026-10-16 | results/m08_bbox_calibration.md (`make bbox-calibrate`) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1095 | M07.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
 | Bundles rendered / PNG pages / PDF pages (seed 42) | 200 / 989 / 989 | M07.1 | 2026-10-16 | data/rendered/v1/ (`make render`) |
 | Layouts A / B / C (bundles) | 60 / 70 / 70 | M07.1 | 2026-10-16 | data/rendered/v1/*/boxes.json |
@@ -114,6 +119,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M08.1: vision-language models, image tokens and prompt evaluation vs generation time, KV/prompt cache, context window (num_ctx) and GPU offload, thinking models and chat templates (assistant prefill), constrained decoding with a JSON schema, temperature and seed, strict schema validation (Pydantic strict types, extra=forbid), normalised vs pixel coordinates, IoU and hit rate, OCR (Tesseract TSV) plus label rules as a baseline, dependency injection of transports for testing, timeouts without retries, dev vs held-out split, train/test leakage (never sending ground truth)
 - M07.1: raster vs vector PDFs (image-only PDF, text layer), pixels, dpi and page size, bounding boxes (x0, y0, x1, y1; origin top-left), ink box vs text box (side bearings), rotation matrices and axis-aligned envelopes, resampling (bicubic), Gaussian blur, speckle noise, alpha compositing, layout variation, deterministic output (seeded RNG, no PDF dates, library version pinning), visual overlays as a check, mutation checks
 - M06.2: precision, recall and F1 from TP/FP/FN, per-class vs micro-averaged metrics, zero-denominator handling, negative controls as false-alarm probes, flag-everything baseline, label mapping (findings -> labels), byte-stable results (Decimal ratios, no timestamps), regression test on committed results, mutation checks on the system under test, why perfect scores on synthetic data are a warning sign
 - M06.1: test oracles and ground truth, seeds and reproducibility (per-item RNG vs global RNG), deterministic serialisation (sorted keys, no timestamps), manifest hashing, negative controls, error injection, round-robin stratification, ISO 6346 check digit, differential testing (two implementations of one sum), Makefile targets, why generated data is not committed
@@ -129,6 +135,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M08.1 - VLM extraction (2026-10-16)
+**Phase / milestone:** Phase 2 / M08 Extraction, experiment E1
+**Goal:** One model interface and a local VLM returning the field schema with page, box and confidence
+**Gate:** Runs on 5 pages and its output validates against the schema - MET (evidence: `make extract-trial` on bundles 1-5 -> `"pages": 25, "pages_valid": 25, "pages_error": 0, "thinking_leaked": 0`, model `qwen3-vl:4b` digest `1343d82e…f683`, prompt `extract_page/v1` sha `a7789c62…`; `REQUIRE_DB=1 uv run --env-file .env pytest -q` -> `1151 passed`; ruff `All checks passed!`)
+**Files:** src/freight_exceptions/modelio.py - the one model interface: Ollama, Tesseract+rules, Anthropic (off), fake; src/freight_exceptions/extract.py - per-document schema, money to Decimal, bbox mapping, CLI with 1-100 guard; src/freight_exceptions/bbox_calibrate.py - IoU per coordinate hypothesis; prompts/extract_page/v1.md - versioned prompt; tests/test_modelio.py, tests/test_extract.py, tests/test_bbox_calibrate.py - 56 tests, no Ollama needed; results/m08_bbox_calibration.{md,json}; Makefile - extract-trial, extract-trial-ocr, bbox-calibrate; .env.example, .gitignore; docs/decisions/ADRs.md - ADR-017
+**Concepts used:** VLM, constrained decoding, thinking models, IoU, OCR baseline, timeouts without retries
+**Decisions:** Ollama HTTP API with `think:false` plus an empty-think prefill - the tag ignores think:false and thought until the context was full - CLI rejected; num_ctx 4096 - 8192 spilled 13% to CPU; BBOX_MODE=norm1000 by measurement (hit 0.946 vs 0.000 for pixels); score against printed values (boxes.json), not ground_truth fields (ADR-017)
+**How to run:** `make extract-trial` (bundles 1-5, ~13 min) ; `make bbox-calibrate` ; `make extract-trial-ocr` (needs `sudo apt install tesseract-ocr`) ; `uv run pytest -v tests/test_modelio.py tests/test_extract.py tests/test_bbox_calibrate.py`
+**Tests:** added 56, total passing 1151
+**Numbers:** 25/25 pages valid; 32.233 s/page mean; 126/130 values exact; box hit rate 0.946 (norm1000) - in the ledger
+**Problems and fixes:** first call timed out at 120 s (thinking filled the context, no content) - empty-think prefill, `done_reason: length` now a page error; 4.5 s/page in a probe was the prompt cache - real ~32 s/page; Tesseract not installed (no sudo here) - backend unit-tested on canned TSV, live baseline run still pending
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M08.2 - E1 evaluation
 
 ## M07.1 - Rendered PDFs and PNGs (2026-10-16)
 **Phase / milestone:** Phase 2 / M07 Rendered documents
