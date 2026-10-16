@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M05.1 - FastAPI read endpoints
-- **Next step:** M05.2 - Approve and execute endpoints (Gate 1)
+- **Current step:** M05.2 - Approve and execute endpoints (Gate 1)
+- **Next step:** M06.1 - Synthetic generator
 
 ## Status board
 
@@ -21,7 +21,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M03.2 | Schema and Alembic | [x] | 2026-10-16 | [ ] |  |
 | M04.1 | SQLAlchemy repositories | [x] | 2026-10-16 | [ ] |  |
 | M04.2 | Audit hash chain on Postgres | [x] | 2026-10-16 | [ ] |  |
-| M05.1 | FastAPI read endpoints | [ ] |  | [ ] |  |
+| M05.1 | FastAPI read endpoints | [x] | 2026-10-16 | [ ] |  |
 | M05.2 | Approve and execute endpoints (Gate 1) | [ ] |  | [ ] |  |
 | M06.1 | Synthetic generator | [ ] |  | [ ] |  |
 | M06.2 | Reconciliation scoring | [ ] |  | [ ] |  |
@@ -64,6 +64,9 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 975 | M05.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
+| API tests passing | 26 | M05.1 | 2026-10-16 | tests/test_api.py |
+| API endpoints (OpenAPI paths) | 3 | M05.1 | 2026-10-16 | `curl localhost:8765/openapi.json` |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 949 | M04.2 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
 | Audit tamper cases detected at the right seq | 13 | M04.2 | 2026-10-16 | tests/test_audit_db.py |
 | Audit write statements rejected by trigger (UPDATE, empty UPDATE, DELETE, TRUNCATE) | 4 | M04.2 | 2026-10-16 | tests/test_audit_db.py |
@@ -88,6 +91,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M05.1: HTTP methods and status codes (201, 404, 405, 409, 422), REST resources, FastAPI routes, dependency injection (Depends, Annotated, dependency_overrides), Pydantic models and validation (extra=forbid, patterns), OpenAPI and Swagger UI, one error format, Location header, lifespan, TestClient, path traversal and allowlists, uvicorn (ASGI)
 - M04.2: hash chains (prev hash, entry hash, genesis), tamper evidence vs tamper prevention, append-only tables, triggers (statement vs row level, BEFORE, TRUNCATE), plpgsql RAISE EXCEPTION, advisory locks (pg_advisory_xact_lock), race conditions on "read last then insert", UNIQUE as a fork guard, canonical JSON, timezone-aware timestamps, ORM identity map vs fresh reads, OVERRIDING SYSTEM VALUE, mutation checks
 - M04.1: ORM vs Core, declarative models (Mapped, mapped_column), Session, flush vs commit, savepoints (join_transaction_mode), repository pattern, metadata vs schema drift (compare_metadata), exclusion constraints with expressions (coalesce), NULL vs IS NOT DISTINCT FROM, parse_float=Decimal, equivalence (differential) testing, mutation checks, CI service containers and healthchecks
 - M03.2: Alembic (revision, upgrade/downgrade), primary, foreign and unique keys, CHECK constraints, identity columns (GENERATED ALWAYS), NUMERIC vs float, jsonb and jsonb_path, reserved words and quoting, EXCLUDE USING gist (btree_gist), inclusive date ranges, idempotency key, transaction rollback in tests
@@ -98,6 +102,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M05.1 - FastAPI read endpoints (2026-10-16)
+**Phase / milestone:** Phase 1 / M05 API
+**Goal:** Create a case from a synthetic scenario and read it and its findings over HTTP, with one error format
+**Gate:** API tests pass; the OpenAPI page loads - MET (evidence: `REQUIRE_DB=1 uv run pytest -v --cov` -> `975 passed in 6.26s`, 0 skipped; tests/test_api.py 26 PASSED incl. test_create_case, test_findings_have_evidence_and_no_json_numbers, test_audit_chain_written_and_intact, test_empty_rate_table_escalates, test_invalid_body_422 (11 cases incl. `../data`, `/etc/passwd`), test_docs_page_loads; coverage settlement+rates `TOTAL 147 0 40 0 100%` exit 0; ruff `All checks passed!`, `41 files already formatted`. Live: `uv run uvicorn freight_exceptions.api:app --port 8765` -> `curl /docs` `docs 200`; `/openapi.json` paths `['/cases', '/cases/{case_ref}', '/cases/{case_ref}/findings']`; `POST /cases` -> `201`; `GET /cases/LIVE-M051/findings` -> 3 findings with evidence; `GET /cases/NOPE` -> `{"error":{"code":"not_found","message":"case 'NOPE' not found","details":[]}} 404`. Mutation checks: removing the duplicate check fails 1 test, validation status 400 fails 12, dropping findings fails 4, removing the scenario check fails 1)
+**Files:** src/freight_exceptions/api.py - create_app, POST /cases, GET /cases/{case_ref}, GET /cases/{case_ref}/findings, error handlers, get_session; src/freight_exceptions/schemas.py - CaseCreate, CaseOut, FindingOut, ErrorOut; tests/test_api.py - 26 tests; pyproject.toml, uv.lock - fastapi, uvicorn, dev httpx2; README.md - run command, layout; docs/decisions/ADRs.md - ADR-011
+**Concepts used:** FastAPI, Pydantic, dependency injection, OpenAPI, status codes, error format, allowlist
+**Decisions:** scenario by name matched to `^scenario_[a-z0-9_]+$` under data/ - no client path reaches the filesystem - free path rejected; cases addressed by case_ref - stable business id - internal id rejected; investigate only, proposals in M05.2 - approve needs them there; workflow audit entries copied into the Postgres chain in the same transaction (ADR-011)
+**How to run:** `docker compose up -d --wait` ; `set -a; . ./.env; set +a` ; `uv run alembic upgrade head` ; `REQUIRE_DB=1 uv run pytest -v tests/test_api.py` ; `uv run uvicorn freight_exceptions.api:app` then open http://127.0.0.1:8000/docs
+**Tests:** added 26, total passing 975; settlement.py and rates.py coverage still 100%
+**Numbers:** tests passing 975; 26 API tests; 3 endpoints
+**Problems and fixes:** ruff B008 on `Depends()` defaults - `DbSession = Annotated[Session, Depends(get_session)]`; TestClient warned that httpx is deprecated - dev dependency switched to httpx2; the live compose DB has an empty rates table, so the live case LIVE-M051 is ESCALATED (no fallback rate, as intended) and stays in the dev DB (audit rows are append-only)
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M05.2 - Approve and execute endpoints (Gate 1)
 
 ## M04.2 - Audit hash chain on Postgres (2026-10-16)
 **Phase / milestone:** Phase 1 / M04 Repository layer

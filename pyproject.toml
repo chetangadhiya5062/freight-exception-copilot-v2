@@ -6,8 +6,10 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.0",
+    "fastapi>=0.143.2",
     "psycopg[binary]>=3.3.6",
     "sqlalchemy>=2.1.4",
+    "uvicorn>=0.54.0",
 ]
 
 [build-system]
@@ -19,6 +21,7 @@ packages = ["src/freight_exceptions"]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.13.1",
     "pre-commit>=4",
     "pytest>=8",
     "pytest-cov>=6",
