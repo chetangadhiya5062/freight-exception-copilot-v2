@@ -19,7 +19,7 @@ def check_digit(first10: str) -> int:
     total = 0
     for i, ch in enumerate(first10):
         value = _LETTER_VALUES[ch] if ch.isalpha() else int(ch)
-        total += value * (2 ** i)
+        total += value * (2**i)
     return total % 11 % 10
 
 

@@ -39,9 +39,16 @@ class AuditLog:
 
     def append(self, case_id: str, actor: str, event: str, data: Any) -> dict:
         prev = self.entries[-1]["entry_hash"] if self.entries else GENESIS
-        body = {"seq": len(self.entries) + 1, "ts": self.clock(), "case_id": case_id,
-                "actor": actor, "event": event, "data_hash": sha256(canonical(data)),
-                "data": json.loads(canonical(data)), "prev_hash": prev}
+        body = {
+            "seq": len(self.entries) + 1,
+            "ts": self.clock(),
+            "case_id": case_id,
+            "actor": actor,
+            "event": event,
+            "data_hash": sha256(canonical(data)),
+            "data": json.loads(canonical(data)),
+            "prev_hash": prev,
+        }
         body["entry_hash"] = sha256(canonical({k: v for k, v in body.items() if k != "data"}))
         self.entries.append(body)
         if self.path:
@@ -54,7 +61,9 @@ class AuditLog:
         for e in self.entries:
             if e["prev_hash"] != prev or e["data_hash"] != sha256(canonical(e["data"])):
                 return False, e["seq"]
-            expect = sha256(canonical({k: v for k, v in e.items() if k not in ("data", "entry_hash")}))
+            expect = sha256(
+                canonical({k: v for k, v in e.items() if k not in ("data", "entry_hash")})
+            )
             if e["entry_hash"] != expect:
                 return False, e["seq"]
             prev = e["entry_hash"]

@@ -38,14 +38,22 @@ JSON. Example with the Anthropic SDK (`pip install anthropic`, set `ANTHROPIC_AP
 ```python
 import anthropic, json
 from freight_exceptions.tariff_tree import LLMNavigator, load_tree, search, ProductFacts
+
 client = anthropic.Anthropic()
+
+
 def complete(prompt):
-    msg = client.messages.create(model="<your-model-id>", max_tokens=400,
-                                 messages=[{"role": "user", "content": prompt}])
+    msg = client.messages.create(
+        model="<your-model-id>", max_tokens=400, messages=[{"role": "user", "content": prompt}]
+    )
     return msg.content[0].text
-res = search(load_tree("data/tariff_tree_subset.json"),
-             ProductFacts("rack-mount server ...", {"portable": False, "unit_weight_kg": 46}),
-             navigator=LLMNavigator(complete))
+
+
+res = search(
+    load_tree("data/tariff_tree_subset.json"),
+    ProductFacts("rack-mount server ...", {"portable": False, "unit_weight_kg": 46}),
+    navigator=LLMNavigator(complete),
+)
 ```
 
 Code still enforces the constraint checks. An LLM cannot bring back a branch the legal notes exclude, and any code it makes up is ignored.

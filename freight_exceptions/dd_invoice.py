@@ -59,22 +59,33 @@ def check_invoice(inv: dict, rule: FreeTimeRule, discharge: date) -> InvoiceChec
         issued = date.fromisoformat(inv["invoice_date"])
         last_charge = date.fromisoformat(inv["charge_end"])
         if (issued - last_charge).days > 30:
-            res.defects.append(f"Issued {(issued - last_charge).days} days after last charge (limit 30)")
+            res.defects.append(
+                f"Issued {(issued - last_charge).days} days after last charge (limit 30)"
+            )
             res.enforceable = False
         res.dispute_by = issued + timedelta(days=30)
 
     if inv.get("free_time_days") is not None and int(inv["free_time_days"]) != rule.free_days:
-        res.defects.append(f"Invoice applies {inv['free_time_days']} free days; contract gives {rule.free_days}")
+        res.defects.append(
+            f"Invoice applies {inv['free_time_days']} free days; contract gives {rule.free_days}"
+        )
 
     if inv.get("total_amount_usd") is not None and inv.get("charge_end"):
         ours = demurrage(rule, discharge, date.fromisoformat(inv["charge_end"]))
         res.recomputed_total = ours.total
         res.billed_total = Decimal(str(inv["total_amount_usd"]))
         if res.billed_total != ours.total:
-            res.defects.append(f"Billed USD {res.billed_total} but contract gives USD {ours.total} "
-                               f"(last free day {ours.last_free_day}, {ours.chargeable_days} chargeable days)")
-        if inv.get("charge_start") and date.fromisoformat(inv["charge_start"]) <= ours.last_free_day:
-            res.defects.append(f"Charges start on {inv['charge_start']}, still within free time (last free day {ours.last_free_day})")
+            res.defects.append(
+                f"Billed USD {res.billed_total} but contract gives USD {ours.total} "
+                f"(last free day {ours.last_free_day}, {ours.chargeable_days} chargeable days)"
+            )
+        if (
+            inv.get("charge_start")
+            and date.fromisoformat(inv["charge_start"]) <= ours.last_free_day
+        ):
+            res.defects.append(
+                f"Charges start on {inv['charge_start']}, still within free time (last free day {ours.last_free_day})"
+            )
 
     if any(d.startswith("Missing required content") for d in res.defects):
         res.enforceable = False

@@ -13,12 +13,12 @@ from datetime import date
 from decimal import Decimal
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 from .audit import AuditLog, canonical, sha256
 from .dd_invoice import check_invoice
 from .models import Document, Finding, Proposal, ProposedAction
-from .rates import RateTable, RateNotFound
+from .rates import RateNotFound, RateTable
 from .reconcile import reconcile
 from .settlement import FreeTimeRule, demurrage, duty, hmf, mpf
 from .tariff_tree import ProductFacts, load_tree, search
@@ -72,12 +72,13 @@ class Approval:
     action_index: int
     approver: str
     role: str
-    decision: str          # approve | reject
+    decision: str  # approve | reject
     payload_hash: str
     licence_id: Optional[str] = None
 
 
 # ------------------------------------------------------------------ mock tools
+
 
 class MockToolServer:
     """Stands in for MCP servers (TMS, broker system, carrier). Writes are
@@ -91,7 +92,7 @@ class MockToolServer:
 
     def execute(self, action_type: str, payload: dict, idem_key: str) -> dict:
         self.calls.append((action_type, idem_key))
-        if idem_key in self.applied:          # server-side idempotency
+        if idem_key in self.applied:  # server-side idempotency
             return {"status": "already_applied", "ref": self.applied[idem_key]["ref"]}
         ref = f"{action_type.upper()}-{len(self.applied) + 1:04d}"
         self.applied[idem_key] = {"action_type": action_type, "payload": payload, "ref": ref}
@@ -105,6 +106,7 @@ class MockToolServer:
 
 
 # ------------------------------------------------------------------ case
+
 
 @dataclass
 class Case:
@@ -122,24 +124,41 @@ class Case:
     def move(self, to: State, actor: str = "workflow", why: str = "") -> None:
         if to not in ALLOWED[self.state]:
             raise InvalidTransition(f"{self.state.value} -> {to.value} not allowed")
-        self.audit.append(self.case_id, actor, "state_change",
-                          {"from": self.state.value, "to": to.value, "why": why})
+        self.audit.append(
+            self.case_id,
+            actor,
+            "state_change",
+            {"from": self.state.value, "to": to.value, "why": why},
+        )
         self.state = to
 
 
 # ------------------------------------------------------------------ steps
 
+
 def load_scenario(folder: str | Path) -> dict:
     folder = Path(folder)
-    read = lambda name: json.loads((folder / name).read_text(encoding="utf-8"))
-    docs = [Document.from_json(json.loads(p.read_text(encoding="utf-8")))
-            for p in sorted((folder / "documents").glob("*.json"))]
-    return {"shipment": read("shipment.json"), "events": read("events.json"),
-            "contract": read("contract.json"), "dd_invoice": read("dd_invoice.json"),
-            "product": read("product_facts.json"), "documents": docs}
+
+    def read(name: str) -> Any:
+        return json.loads((folder / name).read_text(encoding="utf-8"))
+
+    docs = [
+        Document.from_json(json.loads(p.read_text(encoding="utf-8")))
+        for p in sorted((folder / "documents").glob("*.json"))
+    ]
+    return {
+        "shipment": read("shipment.json"),
+        "events": read("events.json"),
+        "contract": read("contract.json"),
+        "dd_invoice": read("dd_invoice.json"),
+        "product": read("product_facts.json"),
+        "documents": docs,
+    }
 
 
-def investigate(case: Case, scenario: dict, rates: RateTable, tree_path: str | Path, as_of: date) -> Case:
+def investigate(
+    case: Case, scenario: dict, rates: RateTable, tree_path: str | Path, as_of: date
+) -> Case:
     """Read-only investigation: everything here is safe to run without approval."""
     case.move(State.INVESTIGATING, "supervisor", "event classified as " + case.exception_type)
     docs: list[Document] = scenario["documents"]
@@ -151,16 +170,21 @@ def investigate(case: Case, scenario: dict, rates: RateTable, tree_path: str | P
 
     # 1. reconcile documents
     case.findings = reconcile(docs)
-    case.audit.append(case.case_id, "document_audit", "reconciled",
-                      [f.to_dict() for f in case.findings])
+    case.audit.append(
+        case.case_id, "document_audit", "reconciled", [f.to_dict() for f in case.findings]
+    )
 
     # 2. classification by vectorless tree search
     tree = load_tree(tree_path)
     p = scenario["product"]
     sr = search(tree, ProductFacts(p["description"], p.get("attributes", {})))
     case.context["classification"] = sr
-    case.audit.append(case.case_id, "customs_compliance", "tree_search",
-                      {"candidates": [(c.code, c.path) for c in sr.candidates], "rejected": sr.rejected})
+    case.audit.append(
+        case.case_id,
+        "customs_compliance",
+        "tree_search",
+        {"candidates": [(c.code, c.path) for c in sr.candidates], "rejected": sr.rejected},
+    )
 
     # 3. deterministic settlement
     ship = scenario["shipment"]
@@ -179,7 +203,7 @@ def investigate(case: Case, scenario: dict, rates: RateTable, tree_path: str | P
             money["duty_delta"] = d_best.total_duty - d_declared.total_duty
         money["mpf"] = mpf(rates, value, entry_date)
         money["hmf"] = hmf(rates, value, entry_date)
-    except RateNotFound as e:   # never fall back to a guess
+    except RateNotFound as e:  # never fall back to a guess
         case.context["rate_error"] = str(e)
         case.move(State.ESCALATED, "settlement", str(e))
         return case
@@ -206,48 +230,104 @@ def propose(case: Case, scenario: dict) -> Case:
 
     if "WEIGHT_VARIANCE" in by_rule:
         f = by_rule["WEIGHT_VARIANCE"]
-        actions.append(ProposedAction(
-            "request_bl_correction", "carrier",
-            {"bl_number": ship["house_bl"], "field": "gross_weight_kg",
-             "current": f.values.get("house_bl"), "requested": f.values.get("packing_list")},
-            "write", "coordinator",
-            f.hypothesis or "B/L weight differs from packing list"))
+        actions.append(
+            ProposedAction(
+                "request_bl_correction",
+                "carrier",
+                {
+                    "bl_number": ship["house_bl"],
+                    "field": "gross_weight_kg",
+                    "current": f.values.get("house_bl"),
+                    "requested": f.values.get("packing_list"),
+                },
+                "write",
+                "coordinator",
+                f.hypothesis or "B/L weight differs from packing list",
+            )
+        )
     if "HTS_MISMATCH" in by_rule and sr.candidates:
         best = sr.candidates[0]
-        actions.append(ProposedAction(
-            "correct_entry_classification", "broker_system",
-            {"entry_no": ship["entry_no"], "line": 1, "from_hts": by_rule["HTS_MISMATCH"].values["entry_summary_draft"],
-             "to_hts": best.code,
-             "mechanism": "amend before summary filing; PSC if already filed (300-day window, before liquidation)"},
-            "regulated_write", "licensed_broker",
-            "Tree search path " + " > ".join(c for c, _ in best.path)))
+        actions.append(
+            ProposedAction(
+                "correct_entry_classification",
+                "broker_system",
+                {
+                    "entry_no": ship["entry_no"],
+                    "line": 1,
+                    "from_hts": by_rule["HTS_MISMATCH"].values["entry_summary_draft"],
+                    "to_hts": best.code,
+                    "mechanism": "amend before summary filing; PSC if already filed (300-day window, before liquidation)",
+                },
+                "regulated_write",
+                "licensed_broker",
+                "Tree search path " + " > ".join(c for c, _ in best.path),
+            )
+        )
     if dd.disputable:
-        actions.append(ProposedAction(
-            "send_dd_dispute", "carrier",
-            {"invoice_id": dd.invoice_id, "defects": dd.defects, "dispute_by": str(dd.dispute_by)},
-            "write", "finance", "Invoice fails FMC billing-rule checks"))
-    actions.append(ProposedAction(
-        "update_erp_status", "erp",
-        {"container_no": case.container_no, "status": "HOLD_UNDER_RESOLUTION",
-         "free_time_ended": str(dem.last_free_day)},
-        "write", "coordinator", "Keep ERP in step with the case"))
+        actions.append(
+            ProposedAction(
+                "send_dd_dispute",
+                "carrier",
+                {
+                    "invoice_id": dd.invoice_id,
+                    "defects": dd.defects,
+                    "dispute_by": str(dd.dispute_by),
+                },
+                "write",
+                "finance",
+                "Invoice fails FMC billing-rule checks",
+            )
+        )
+    actions.append(
+        ProposedAction(
+            "update_erp_status",
+            "erp",
+            {
+                "container_no": case.container_no,
+                "status": "HOLD_UNDER_RESOLUTION",
+                "free_time_ended": str(dem.last_free_day),
+            },
+            "write",
+            "coordinator",
+            "Keep ERP in step with the case",
+        )
+    )
 
     facts = [f"{f.rule_id}: {f.message} {f.values}" for f in case.findings if f.severity != "info"]
     facts.append(f"Last free day {dem.last_free_day}; {dem.chargeable_days} chargeable days so far")
     assumptions = [f.hypothesis for f in case.findings if f.hypothesis]
     if sr.candidates and sr.candidates[0].unknown_attributes:
-        assumptions.append("Unverified product attributes: " + ", ".join(sr.candidates[0].unknown_attributes))
-    case.proposal = Proposal(case.case_id, facts, assumptions, case.findings, case.context["money"], actions,
-                             open_questions=["Has the entry summary already been filed? (decides amend vs PSC)"])
-    case.audit.append(case.case_id, "supervisor", "proposal",
-                      {"actions": [a.__dict__ for a in actions], "assumptions": assumptions})
+        assumptions.append(
+            "Unverified product attributes: " + ", ".join(sr.candidates[0].unknown_attributes)
+        )
+    case.proposal = Proposal(
+        case.case_id,
+        facts,
+        assumptions,
+        case.findings,
+        case.context["money"],
+        actions,
+        open_questions=["Has the entry summary already been filed? (decides amend vs PSC)"],
+    )
+    case.audit.append(
+        case.case_id,
+        "supervisor",
+        "proposal",
+        {"actions": [a.__dict__ for a in actions], "assumptions": assumptions},
+    )
     case.move(State.PROPOSED, "supervisor", f"{len(actions)} actions proposed")
     case.move(State.AWAITING_APPROVAL, "supervisor", "waiting for human decision")
     return case
 
 
-def approve(case: Case, action_index: int, approver: str, role: str, decision: str = "approve",
-            licence_id: Optional[str] = None) -> Approval:
+def approve(
+    case: Case,
+    action_index: int,
+    approver: str,
+    role: str,
+    decision: str = "approve",
+    licence_id: Optional[str] = None,
+) -> Approval:
     if case.state != State.AWAITING_APPROVAL:
         raise ApprovalError(f"case is {case.state.value}, not awaiting approval")
     action = case.proposal.actions[action_index]
@@ -277,10 +357,15 @@ def execute(case: Case, tools: MockToolServer) -> Case:
             # never blind-retry a write: ask the target whether it was applied
             case.audit.append(case.case_id, "workflow", "timeout", {"action": idx, "error": str(e)})
             status = tools.status(key)
-            result = ({"status": "applied_confirmed_after_timeout", "ref": status["ref"]} if status
-                      else tools.execute(action.action_type, action.payload, key))
+            result = (
+                {"status": "applied_confirmed_after_timeout", "ref": status["ref"]}
+                if status
+                else tools.execute(action.action_type, action.payload, key)
+            )
         case.executions[idx] = {"key": key, **result}
-        case.audit.append(case.case_id, "workflow", "executed", {"action": idx, **case.executions[idx]})
+        case.audit.append(
+            case.case_id, "workflow", "executed", {"action": idx, **case.executions[idx]}
+        )
     case.move(State.VERIFYING, "workflow", "re-reading external state")
     return case
 

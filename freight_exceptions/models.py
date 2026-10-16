@@ -3,7 +3,7 @@ bounding box, confidence) so any finding can be traced back to its evidence."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from typing import Any, Optional
 

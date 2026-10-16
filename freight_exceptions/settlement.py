@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Iterable, Optional
 
 from .rates import RateTable
@@ -21,6 +21,7 @@ def money(x: Decimal) -> Decimal:
 
 # ---------------------------------------------------------------- duties & fees
 
+
 @dataclass
 class DutyResult:
     hts: str
@@ -31,11 +32,15 @@ class DutyResult:
     total_duty: Decimal
 
 
-def duty(table: RateTable, hts10: str, entered_value: Decimal, entry_date: date, origin: str) -> DutyResult:
+def duty(
+    table: RateTable, hts10: str, entered_value: Decimal, entry_date: date, origin: str
+) -> DutyResult:
     base = table.lookup(f"duty:{hts10}", entry_date, origin=None)
     base_amt = money(entered_value * base.rate)
-    addl = [(e.key, e.rate, money(entered_value * e.rate))
-            for e in table.additional_duties(hts10, entry_date, origin)]
+    addl = [
+        (e.key, e.rate, money(entered_value * e.rate))
+        for e in table.additional_duties(hts10, entry_date, origin)
+    ]
     total = base_amt + sum((a[2] for a in addl), Decimal("0"))
     return DutyResult(hts10, entered_value, base.rate, base_amt, addl, money(total))
 
@@ -58,10 +63,11 @@ def hmf(table: RateTable, entered_value: Decimal, entry_date: date) -> Decimal:
 
 # ---------------------------------------------------------------- free time & D&D
 
+
 @dataclass(frozen=True)
 class Tier:
-    from_day: int            # 1-based chargeable day
-    to_day: Optional[int]    # inclusive; None = open-ended
+    from_day: int  # 1-based chargeable day
+    to_day: Optional[int]  # inclusive; None = open-ended
     rate_per_day: Decimal
 
 
@@ -69,7 +75,7 @@ class Tier:
 class FreeTimeRule:
     free_days: int
     tiers: list[Tier]
-    starts: str = "day_after_discharge"   # or "discharge_day"
+    starts: str = "day_after_discharge"  # or "discharge_day"
     exclude_weekends: bool = False
     holidays: frozenset = field(default_factory=frozenset)
 
@@ -77,7 +83,10 @@ class FreeTimeRule:
     def from_json(obj: dict) -> "FreeTimeRule":
         return FreeTimeRule(
             free_days=int(obj["free_days"]),
-            tiers=[Tier(t["from_day"], t.get("to_day"), Decimal(str(t["rate_per_day"]))) for t in obj["tiers"]],
+            tiers=[
+                Tier(t["from_day"], t.get("to_day"), Decimal(str(t["rate_per_day"])))
+                for t in obj["tiers"]
+            ],
             starts=obj.get("starts", "day_after_discharge"),
             exclude_weekends=bool(obj.get("exclude_weekends", False)),
             holidays=frozenset(date.fromisoformat(h) for h in obj.get("holidays", [])),
@@ -123,8 +132,9 @@ def rate_for_day(rule: FreeTimeRule, n: int) -> Decimal:
     raise ValueError(f"No tier covers chargeable day {n}")
 
 
-def demurrage(rule: FreeTimeRule, discharge: date, as_of: date,
-              picked_up: Optional[date] = None) -> DemurrageResult:
+def demurrage(
+    rule: FreeTimeRule, discharge: date, as_of: date, picked_up: Optional[date] = None
+) -> DemurrageResult:
     """Charges accrue for each counted day after the last free day, up to and
     including `as_of` (or the pickup date if earlier)."""
     lfd = last_free_day(rule, discharge)

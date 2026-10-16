@@ -20,9 +20,42 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional, Protocol
 
-_STOP = {"of", "the", "and", "or", "for", "a", "an", "in", "to", "with", "whether", "not",
-         "other", "than", "those", "at", "least", "one", "two", "following", "types", "same",
-         "thereof", "such", "be", "by", "on", "as", "its", "their", "units", "unit", "use", "used", "for"}
+_STOP = {
+    "of",
+    "the",
+    "and",
+    "or",
+    "for",
+    "a",
+    "an",
+    "in",
+    "to",
+    "with",
+    "whether",
+    "not",
+    "other",
+    "than",
+    "those",
+    "at",
+    "least",
+    "one",
+    "two",
+    "following",
+    "types",
+    "same",
+    "thereof",
+    "such",
+    "be",
+    "by",
+    "on",
+    "as",
+    "its",
+    "their",
+    "units",
+    "unit",
+    "use",
+    "used",
+}
 
 
 def tokens(text: str) -> set[str]:
@@ -46,10 +79,14 @@ class Node:
 
     @staticmethod
     def from_json(obj: dict) -> "Node":
-        return Node(code=obj["code"], description=obj["description"],
-                    keywords=obj.get("keywords", []), notes=obj.get("notes", ""),
-                    constraints=obj.get("constraints", {}),
-                    children=[Node.from_json(c) for c in obj.get("children", [])])
+        return Node(
+            code=obj["code"],
+            description=obj["description"],
+            keywords=obj.get("keywords", []),
+            notes=obj.get("notes", ""),
+            constraints=obj.get("constraints", {}),
+            children=[Node.from_json(c) for c in obj.get("children", [])],
+        )
 
     @property
     def is_leaf(self) -> bool:
@@ -91,21 +128,29 @@ class Choice:
 
 
 class Navigator(Protocol):
-    def choose(self, parent: Node, children: list[Node], facts: ProductFacts, k: int) -> list[Choice]: ...
+    def choose(
+        self, parent: Node, children: list[Node], facts: ProductFacts, k: int
+    ) -> list[Choice]: ...
 
 
 class KeywordNavigator:
     """Deterministic relevance: overlap between product tokens and the node's
     official description + curated keywords (the 'node summary')."""
 
-    def choose(self, parent: Node, children: list[Node], facts: ProductFacts, k: int) -> list[Choice]:
-        q = tokens(facts.description) | {str(a).lower() for a, v in facts.attributes.items() if v is True}
+    def choose(
+        self, parent: Node, children: list[Node], facts: ProductFacts, k: int
+    ) -> list[Choice]:
+        q = tokens(facts.description) | {
+            str(a).lower() for a, v in facts.attributes.items() if v is True
+        }
         scored = []
         for c in children:
             vocab = tokens(c.description) | {kw.lower() for kw in c.keywords}
             hits = sorted(q & vocab)
             score = len(hits) / (1 + 0.05 * len(vocab))
-            reason = (f"matched {', '.join(hits)}" if hits else "no term overlap") + f' (description + node summary) -> "{c.description[:80]}"'
+            reason = (
+                f"matched {', '.join(hits)}" if hits else "no term overlap"
+            ) + f' (description + node summary) -> "{c.description[:80]}"'
             scored.append(Choice(c, score, reason))
         scored.sort(key=lambda ch: (-ch.score, ch.node.code))
         return scored[:k]
@@ -119,9 +164,13 @@ class LLMNavigator:
     def __init__(self, complete: Callable[[str], str]):
         self.complete = complete
 
-    def choose(self, parent: Node, children: list[Node], facts: ProductFacts, k: int) -> list[Choice]:
-        listing = "\n".join(f"- {c.code}: {c.description}" + (f" [notes: {c.notes}]" if c.notes else "")
-                            for c in children)
+    def choose(
+        self, parent: Node, children: list[Node], facts: ProductFacts, k: int
+    ) -> list[Choice]:
+        listing = "\n".join(
+            f"- {c.code}: {c.description}" + (f" [notes: {c.notes}]" if c.notes else "")
+            for c in children
+        )
         prompt = (
             "You are navigating the Harmonized Tariff Schedule like a licensed customs broker.\n"
             f"Current node: {parent.code} - {parent.description}\n"
@@ -145,7 +194,7 @@ class LLMNavigator:
 class Candidate:
     code: str
     description: str
-    path: list[tuple[str, str]]          # (code, reason) from root to leaf
+    path: list[tuple[str, str]]  # (code, reason) from root to leaf
     score: float
     unknown_attributes: list[str]
 
@@ -153,12 +202,17 @@ class Candidate:
 @dataclass
 class SearchResult:
     candidates: list[Candidate]
-    rejected: list[tuple[str, str]]      # (code, why)
+    rejected: list[tuple[str, str]]  # (code, why)
     llm_or_rule_calls: int
 
 
-def search(root: Node, facts: ProductFacts, navigator: Optional[Navigator] = None,
-           beam: int = 2, max_candidates: int = 3) -> SearchResult:
+def search(
+    root: Node,
+    facts: ProductFacts,
+    navigator: Optional[Navigator] = None,
+    beam: int = 2,
+    max_candidates: int = 3,
+) -> SearchResult:
     nav = navigator or KeywordNavigator()
     rejected: list[tuple[str, str]] = []
     candidates: list[Candidate] = []
@@ -185,8 +239,14 @@ def search(root: Node, facts: ProductFacts, navigator: Optional[Navigator] = Non
         for p in picks:
             if p.score <= 0 and len(picks) > 1 and p is not picks[0]:
                 continue  # don't expand irrelevant siblings
-            frontier.append((p.node, path + [(p.node.code, p.reason)], acc + p.score,
-                             unk + unknown_map.get(p.node.code, [])))
+            frontier.append(
+                (
+                    p.node,
+                    path + [(p.node.code, p.reason)],
+                    acc + p.score,
+                    unk + unknown_map.get(p.node.code, []),
+                )
+            )
         frontier.sort(key=lambda t: -t[2])
         frontier = frontier[: beam * 2]
     candidates.sort(key=lambda c: (-c.score, c.code))

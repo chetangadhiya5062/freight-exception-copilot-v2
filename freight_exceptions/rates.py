@@ -20,8 +20,8 @@ class RateNotFound(LookupError):
 
 @dataclass(frozen=True)
 class RateEntry:
-    key: str            # e.g. "duty:8471.50.0150", "fee:MPF", "addl:EXAMPLE"
-    rate: Decimal       # ad valorem fraction, e.g. 0.003464
+    key: str  # e.g. "duty:8471.50.0150", "fee:MPF", "addl:EXAMPLE"
+    rate: Decimal  # ad valorem fraction, e.g. 0.003464
     valid_from: date
     valid_to: Optional[date]  # inclusive; None = open-ended
     minimum: Optional[Decimal] = None
@@ -56,16 +56,20 @@ class RateTable:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         entries = []
         for r in raw["rates"]:
-            entries.append(RateEntry(
-                key=r["key"],
-                rate=Decimal(str(r["rate"])),
-                valid_from=_date(r["valid_from"]),
-                valid_to=_date(r.get("valid_to")),
-                minimum=_d(r.get("minimum")),
-                maximum=_d(r.get("maximum")),
-                applies_to_origins=tuple(r["applies_to_origins"]) if r.get("applies_to_origins") else None,
-                source=r.get("source", ""),
-            ))
+            entries.append(
+                RateEntry(
+                    key=r["key"],
+                    rate=Decimal(str(r["rate"])),
+                    valid_from=_date(r["valid_from"]),
+                    valid_to=_date(r.get("valid_to")),
+                    minimum=_d(r.get("minimum")),
+                    maximum=_d(r.get("maximum")),
+                    applies_to_origins=tuple(r["applies_to_origins"])
+                    if r.get("applies_to_origins")
+                    else None,
+                    source=r.get("source", ""),
+                )
+            )
         return RateTable(entries)
 
     def lookup(self, key: str, on: date, origin: Optional[str] = None) -> RateEntry:
