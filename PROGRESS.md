@@ -4,9 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M01.1 - uv project
-- **Next step:** M01.2 - pre-commit and CI
-- **Building ahead of learning:** 0 milestones (limit: 1)
+- **Current step:** M01.2 - pre-commit and CI
+- **Next step:** M02.1 - src layout and pytest
+- **Building ahead of learning:** 1 milestone (M01 built while M00 not Learned; limit: 1)
 
 ## Status board
 
@@ -14,7 +14,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | --- | --- | --- | --- | --- | --- |
 | M00.1 | Starter in repo, 31 tests | [x] | 2026-10-14 | [ ] |  |
 | M00.2 | Domain primer (learn-only) | [ ] |  | [ ] |  |
-| M01.1 | uv project | [ ] |  | [ ] |  |
+| M01.1 | uv project | [x] | 2026-10-16 | [ ] |  |
 | M01.2 | pre-commit and CI | [ ] |  | [ ] |  |
 | M02.1 | src layout and pytest | [ ] |  | [ ] |  |
 | M02.2 | Coverage and edge-case tests | [ ] |  | [ ] |  |
@@ -65,14 +65,30 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing | 31 | M01.1 | 2026-10-16 | tests/ (`uv run python -m unittest`) |
 | Tests passing | 31 | M00.1 | 2026-10-14 | tests/ |
 
 ## Learning backlog
 Concepts from Built steps that are not yet Learned. Remove a line once you own it.
 
-- (empty)
+- M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M01.1 - uv project (2026-10-16)
+**Phase / milestone:** Phase 1 / M01 Repo and CI
+**Goal:** Run the starter and its tests under uv on Python 3.12
+**Gate:** `uv run python -m unittest` passes 31 tests - MET (evidence: `Ran 31 tests in 0.014s` / `OK`)
+**Files:** pyproject.toml - project metadata, Python >=3.12, no dependencies, not packaged; .python-version - pins 3.12; uv.lock - lock file; tests/__init__.py - makes bare unittest discovery find tests/; .gitignore - checked, already lists .venv/ and .commit-msg
+**Concepts used:** uv, pyproject.toml, virtual environment, lock file, unittest discovery
+**Decisions:** `[tool.uv] package = false` - starter runs as `python -m` from the repo root - src layout/build backend deferred to M02.1
+**How to run:** `uv run python -m unittest` ; `uv run python -m freight_exceptions.cli data/scenario_mscu8849201`
+**Tests:** added 0, total passing 31 (also `python -m unittest discover -s tests -v`: 31 OK)
+**Numbers:** tests passing 31
+**Problems and fixes:** bare `python -m unittest` found 0 tests because tests/ was not a package - added tests/__init__.py
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M01.2 - pre-commit and CI
 
 ## M00.1 - Starter in the repo (2026-10-14)
 **Phase / milestone:** Phase 0 / M00 Foundations
