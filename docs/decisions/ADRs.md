@@ -31,3 +31,9 @@
 - **Context:** The package sat at the repo root, and the tests imported it by adding the root to `sys.path`. That can hide packaging mistakes, because tests import the source folder instead of the installed package.
 - **Decision:** Move the package to `src/freight_exceptions/`, build it with hatchling, and let uv install it in editable mode. Tests use pytest with shared fixtures in `tests/conftest.py` and `--import-mode=importlib`.
 - **Consequences:** Tests import the installed package exactly as users would. `python -m unittest` no longer finds the tests; run `uv run pytest`.
+
+## ADR-007 - Postgres in Docker Compose, settings from environment variables
+- **Status:** accepted (2026-10-16)
+- **Context:** M03 needs a local database that CI and every developer can start the same way, without secrets in the repo.
+- **Decision:** `docker-compose.yml` runs the `pgvector/pgvector:pg16` image with a healthcheck. Connection settings come only from environment variables (`.env` locally, git-ignored; `.env.example` is committed with placeholders). `settings.py` reads them with the standard library and raises `SettingsError` when one is missing. The port binds to 127.0.0.1.
+- **Consequences:** No default password and no silent fallback. Compose refuses to start without `.env`. A settings library (pydantic-settings) is deferred until the API needs it (M05).

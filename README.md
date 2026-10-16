@@ -13,7 +13,9 @@ uv sync                                                     # install the packag
 uv run python -m freight_exceptions.cli                     # investigation + proposal
 uv run python -m freight_exceptions.cli --demo-approve      # + simulated approvals, timeout, verification
 uv run python -m freight_exceptions.cli --as-of 2026-10-10  # see money at risk grow
-uv run pytest -v --cov --cov-report=term-missing         # 51 tests + coverage
+uv run pytest -v --cov --cov-report=term-missing         # 60 tests + coverage
+cp .env.example .env                                      # once; edit the placeholder password
+docker compose up -d --wait                              # Postgres (pgvector) healthy on 127.0.0.1:5432
 ```
 
 Outputs go to `out/CASE-0001_report.md` and `out/CASE-0001_audit.jsonl`.
@@ -62,9 +64,10 @@ Code still enforces the constraint checks. An LLM cannot bring back a branch the
 
 ```
 src/freight_exceptions/  models, containers (ISO 6346), rates, settlement, reconcile,
-                         tariff_tree (vectorless RAG), dd_invoice (FMC rule), audit, workflow, cli
+                         tariff_tree (vectorless RAG), dd_invoice (FMC rule), audit, workflow, settings, cli
+docker-compose.yml    Postgres with pgvector; .env.example lists the settings
 data/                 rates.json, tariff_tree_subset.json, scenario_mscu8849201/
-tests/                51 pytest unit, edge-case and workflow tests
+tests/                60 pytest unit, edge-case and workflow tests
 docs/decisions/       architecture decision records (ADRs)
 CLAUDE.md             engineering rules for AI coding agents working in this repo
 ```

@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M03.1 - Docker Compose Postgres
-- **Next step:** M03.2 - Schema and Alembic
+- **Current step:** M03.2 - Schema and Alembic
+- **Next step:** M04.1 - SQLAlchemy repositories
 
 ## Status board
 
@@ -17,7 +17,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M01.2 | pre-commit and CI | [x] | 2026-10-16 | [ ] |  |
 | M02.1 | src layout and pytest | [x] | 2026-10-16 | [ ] |  |
 | M02.2 | Coverage and edge-case tests | [x] | 2026-10-16 | [ ] |  |
-| M03.1 | Docker Compose Postgres | [ ] |  | [ ] |  |
+| M03.1 | Docker Compose Postgres | [x] | 2026-10-16 | [ ] |  |
 | M03.2 | Schema and Alembic | [ ] |  | [ ] |  |
 | M04.1 | SQLAlchemy repositories | [ ] |  | [ ] |  |
 | M04.2 | Audit hash chain on Postgres | [ ] |  | [ ] |  |
@@ -64,6 +64,8 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest) | 60 | M03.1 | 2026-10-16 | tests/ (`uv run pytest -v`) |
+| Postgres container healthy (pgvector 0.8.7) | 1 | M03.1 | 2026-10-16 | `docker compose up -d --wait` |
 | Coverage, settlement.py + rates.py (branch) | 100% | M02.2 | 2026-10-16 | `uv run coverage report --include="*/settlement.py,*/rates.py"` |
 | Tests passing (pytest) | 51 | M02.2 | 2026-10-16 | tests/ (`uv run pytest -v`) |
 | Tests passing (pytest) | 32 | M02.1 | 2026-10-16 | tests/ (`uv run pytest -v`) |
@@ -74,12 +76,28 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M03.1: Docker image vs container vs volume, Docker Compose, healthchecks (`pg_isready`), environment variables and `.env` files, port binding to 127.0.0.1, pgvector, never committing secrets
 - M02.2: test coverage (line vs branch), pytest-cov, coverage gate (`--fail-under`), boundary-value tests, hand-computed expected values, leap years, half-up rounding
 - M02.1: src layout, editable install, build backend (hatchling), pytest (fixtures, conftest.py, parametrize, pytest.raises), import modes
 - M01.2: pre-commit hooks, ruff (lint vs format), GitHub Actions (workflow, job, step, runner), CI, `uv sync --locked`, shell script basics (`set -euo pipefail`, `read`)
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M03.1 - Docker Compose Postgres (2026-10-16)
+**Phase / milestone:** Phase 1 / M03 Database
+**Goal:** A local Postgres with pgvector that starts healthy, configured only by environment variables
+**Gate:** `docker compose up` shows a healthy database - MET (evidence: `docker compose up -d --wait` -> `Container freight-exception-copilot-db-1 Healthy`; `docker compose ps` -> `Up 5 seconds (healthy)  127.0.0.1:5432->5432/tcp`; `CREATE EXTENSION vector` -> extversion 0.8.7)
+**Files:** docker-compose.yml - pgvector/pgvector:pg16, healthcheck, volume, 127.0.0.1 port; .env.example - placeholder settings (real .env is git-ignored); src/freight_exceptions/settings.py - DbSettings from env vars, SettingsError if missing; tests/test_settings.py - 9 tests; README.md - run commands and layout; docs/decisions/ADRs.md - ADR-007
+**Concepts used:** Docker Compose, healthcheck, environment variables, pgvector
+**Decisions:** no default password and compose fails without .env - no silent fallback - hard-coded dev password rejected; stdlib settings dataclass - no new dependency - pydantic-settings deferred to M05; port bound to 127.0.0.1 - db not reachable from the network (ADR-007)
+**How to run:** `cp .env.example .env` ; `docker compose up -d --wait` ; `docker compose ps` ; `docker compose down` ; `uv run pytest -v`
+**Tests:** added 9, total passing 60 (settlement.py and rates.py coverage still 100%)
+**Numbers:** tests passing 60; Postgres healthy, pgvector 0.8.7
+**Problems and fixes:** none. CI does not start the database yet; it is added with the repository tests in M04.1
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M03.2 - Schema and Alembic
 
 ## M02.2 - Coverage and edge-case tests (2026-10-16)
 **Phase / milestone:** Phase 1 / M02 Package layout and tests
