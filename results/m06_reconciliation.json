@@ -1,0 +1,1821 @@
+{
+ "bundles": [
+  {
+   "bundle": "bundle_0001",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0002",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0003",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0004",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0005",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0006",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0007",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0008",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0009",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0010",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0011",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0012",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0013",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0014",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0015",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0016",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0017",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0018",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0019",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0020",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0021",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0022",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0023",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0024",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0025",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0026",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0027",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0028",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0029",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0030",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0031",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0032",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0033",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0034",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0035",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0036",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0037",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0038",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0039",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0040",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0041",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0042",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0043",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0044",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0045",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0046",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0047",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0048",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0049",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0050",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0051",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0052",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0053",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0054",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0055",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0056",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0057",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0058",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0059",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0060",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0061",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0062",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0063",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0064",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0065",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0066",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0067",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0068",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0069",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0070",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0071",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0072",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0073",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0074",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0075",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0076",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0077",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0078",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0079",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0080",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0081",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0082",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0083",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0084",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0085",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0086",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0087",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0088",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0089",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0090",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0091",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0092",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0093",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0094",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0095",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0096",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0097",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0098",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0099",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0100",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0101",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0102",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0103",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0104",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0105",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0106",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0107",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0108",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0109",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0110",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0111",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0112",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0113",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0114",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0115",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0116",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0117",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0118",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0119",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0120",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0121",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0122",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0123",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0124",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0125",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0126",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0127",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0128",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0129",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0130",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0131",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0132",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0133",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0134",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0135",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0136",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0137",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0138",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0139",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0140",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0141",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0142",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0143",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0144",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0145",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0146",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0147",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0148",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0149",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0150",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0151",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0152",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0153",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0154",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0155",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0156",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0157",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0158",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0159",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0160",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0161",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0162",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0163",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0164",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0165",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0166",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0167",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0168",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0169",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0170",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0171",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0172",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0173",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0174",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0175",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0176",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0177",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0178",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0179",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0180",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0181",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0182",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0183",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0184",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0185",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0186",
+   "control": null,
+   "error": "FREE_TIME_WRONG",
+   "expected": [
+    "FREE_TIME_MISMATCH"
+   ],
+   "predicted": [
+    "FREE_TIME_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0187",
+   "control": "CONSIGNEE_FORMAT",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0188",
+   "control": null,
+   "error": "FMC_STATEMENT_MISSING",
+   "expected": [
+    "MISSING_CONTENT"
+   ],
+   "predicted": [
+    "MISSING_CONTENT"
+   ]
+  },
+  {
+   "bundle": "bundle_0189",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0190",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0191",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0192",
+   "control": null,
+   "error": "INVOICE_LATE",
+   "expected": [
+    "LATE_ISSUE"
+   ],
+   "predicted": [
+    "LATE_ISSUE"
+   ]
+  },
+  {
+   "bundle": "bundle_0193",
+   "control": null,
+   "error": "HOUSE_BL_MISSING",
+   "expected": [
+    "WAITING_DOCS"
+   ],
+   "predicted": [
+    "WAITING_DOCS"
+   ]
+  },
+  {
+   "bundle": "bundle_0194",
+   "control": "CONTAINER_SPACED",
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0195",
+   "control": null,
+   "error": "WEIGHT_TRANSPOSED",
+   "expected": [
+    "WEIGHT_VARIANCE"
+   ],
+   "predicted": [
+    "WEIGHT_VARIANCE"
+   ]
+  },
+  {
+   "bundle": "bundle_0196",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0197",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  },
+  {
+   "bundle": "bundle_0198",
+   "control": null,
+   "error": "HTS_SWAPPED",
+   "expected": [
+    "HTS_MISMATCH"
+   ],
+   "predicted": [
+    "HTS_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0199",
+   "control": null,
+   "error": "QUANTITY_CHANGED",
+   "expected": [
+    "QUANTITY_MISMATCH"
+   ],
+   "predicted": [
+    "QUANTITY_MISMATCH"
+   ]
+  },
+  {
+   "bundle": "bundle_0200",
+   "control": null,
+   "error": null,
+   "expected": [],
+   "predicted": []
+  }
+ ],
+ "count": 200,
+ "dataset_hash": "e3858a9ba6d66b1efe23101acd090da76342f3bd58d8c9e8324025ea1a088950",
+ "generator_version": "synth-v1",
+ "metrics": {
+  "clean_bundles_with_false_alarm": 0,
+  "negative_controls": {
+   "CONSIGNEE_FORMAT": {
+    "bundles": 15,
+    "false_alarms": 0
+   },
+   "CONTAINER_SPACED": {
+    "bundles": 15,
+    "false_alarms": 0
+   }
+  },
+  "overall": {
+   "f1": "1.000",
+   "fn": 0,
+   "fp": 0,
+   "precision": "1.000",
+   "recall": "1.000",
+   "tp": 80
+  },
+  "per_error_type": {
+   "FMC_STATEMENT_MISSING": {
+    "bundles": 11,
+    "fn": 0,
+    "fp": 0,
+    "label": "MISSING_CONTENT",
+    "precision": "1.000",
+    "recall": "1.000",
+    "tp": 11
+   },
+   "FREE_TIME_WRONG": {
+    "bundles": 11,
+    "fn": 0,
+    "fp": 0,
+    "label": "FREE_TIME_MISMATCH",
+    "precision": "1.000",
+    "recall": "1.000",
+    "tp": 11
+   },
+   "HOUSE_BL_MISSING": {
+    "bundles": 11,
+    "fn": 0,
+    "fp": 0,
+    "label": "WAITING_DOCS",
+    "precision": "1.000",
+    "recall": "1.000",
+    "tp": 11
+   },
+   "HTS_SWAPPED": {
+    "bundles": 12,
+    "fn": 0,
+    "fp": 0,
+    "label": "HTS_MISMATCH",
+    "precision": "1.000",
+    "recall": "1.000",
+    "tp": 12
+   },
+   "INVOICE_LATE": {
+    "bundles": 11,
+    "fn": 0,
+    "fp": 0,
+    "label": "LATE_ISSUE",
+    "precision": "1.000",
+    "recall": "1.000",
+    "tp": 11
+   },
+   "QUANTITY_CHANGED": {
+    "bundles": 12,
+    "fn": 0,
+    "fp": 0,
+    "label": "QUANTITY_MISMATCH",
+    "precision": "1.000",
+    "recall": "1.000",
+    "tp": 12
+   },
+   "WEIGHT_TRANSPOSED": {
+    "bundles": 12,
+    "fn": 0,
+    "fp": 0,
+    "label": "WEIGHT_VARIANCE",
+    "precision": "1.000",
+    "recall": "1.000",
+    "tp": 12
+   }
+  },
+  "unexpected_labels": {},
+  "weight_transposition_hint": {
+   "findings": 12,
+   "with_hint": 12
+  }
+ },
+ "seed": 42,
+ "step": "M06.2",
+ "system": "workflow.investigate (reconcile + check_invoice + required documents)"
+}

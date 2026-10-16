@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M06.2 - Reconciliation scoring
-- **Next step:** M07.1 - Rendered PDFs and PNGs
+- **Current step:** M07.1 - Rendered PDFs and PNGs
+- **Next step:** M08.1 - VLM extraction
 
 ## Status board
 
@@ -24,7 +24,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M05.1 | FastAPI read endpoints | [x] | 2026-10-16 | [ ] |  |
 | M05.2 | Approve and execute endpoints (Gate 1) | [x] | 2026-10-16 | [ ] |  |
 | M06.1 | Synthetic generator | [x] | 2026-10-16 | [ ] |  |
-| M06.2 | Reconciliation scoring | [ ] |  | [ ] |  |
+| M06.2 | Reconciliation scoring | [x] | 2026-10-16 | [ ] |  |
 | M07.1 | Rendered PDFs and PNGs | [ ] |  | [ ] |  |
 | M08.1 | VLM extraction | [ ] |  | [ ] |  |
 | M08.2 | E1 evaluation | [ ] |  | [ ] |  |
@@ -64,6 +64,12 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1071 | M06.2 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
+| Reconciliation precision / recall, all labels (80 expected, 200 bundles, rule-based, synth-v1 seed 42) | 1.000 / 1.000 (F1 1.000) | M06.2 | 2026-10-16 | results/m06_reconciliation.json (`make score`) |
+| Precision / recall per error type (7 types: WEIGHT, HTS, QUANTITY, FREE_TIME, FMC_STATEMENT, LATE, HOUSE_BL_MISSING) | 1.000 / 1.000 each | M06.2 | 2026-10-16 | results/m06_reconciliation.md |
+| False alarms on negative controls (CONSIGNEE_FORMAT 0/15, CONTAINER_SPACED 0/15) | 0 / 30 | M06.2 | 2026-10-16 | results/m06_reconciliation.json |
+| WEIGHT_VARIANCE findings with transposition hint | 12 / 12 | M06.2 | 2026-10-16 | results/m06_reconciliation.json |
+| Flag-everything baseline precision (recall 1.000; fires on 30/30 controls) | < 0.1 | M06.2 | 2026-10-16 | tests/test_score.py::test_flag_everything_scores_badly_on_controls |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1048 | M06.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
 | Synthetic bundles (seed 42): clean / with errors | 120 / 80 | M06.1 | 2026-10-16 | data/synthetic/v1/ (`make data`) |
 | Injected error types (11-12 bundles each) | 7 | M06.1 | 2026-10-16 | data/synthetic/v1/*/ground_truth.json |
@@ -101,6 +107,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M06.2: precision, recall and F1 from TP/FP/FN, per-class vs micro-averaged metrics, zero-denominator handling, negative controls as false-alarm probes, flag-everything baseline, label mapping (findings -> labels), byte-stable results (Decimal ratios, no timestamps), regression test on committed results, mutation checks on the system under test, why perfect scores on synthetic data are a warning sign
 - M06.1: test oracles and ground truth, seeds and reproducibility (per-item RNG vs global RNG), deterministic serialisation (sorted keys, no timestamps), manifest hashing, negative controls, error injection, round-robin stratification, ISO 6346 check digit, differential testing (two implementations of one sum), Makefile targets, why generated data is not committed
 - M05.2: idempotency over HTTP (Idempotency-Key header, replay vs conflict), request fingerprint, approval bound to a payload hash, canonical JSON hashing, 200 vs 201 vs 403 vs 409, custom response headers, pending-before-send (record then write), status check after a timeout, unique constraints as race guards, state machine transitions from an API, role and licence checks
 - M05.1: HTTP methods and status codes (201, 404, 405, 409, 422), REST resources, FastAPI routes, dependency injection (Depends, Annotated, dependency_overrides), Pydantic models and validation (extra=forbid, patterns), OpenAPI and Swagger UI, one error format, Location header, lifespan, TestClient, path traversal and allowlists, uvicorn (ASGI)
@@ -114,6 +121,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M06.2 - Reconciliation scoring (2026-10-16)
+**Phase / milestone:** Phase 2 / M06 Synthetic data v1
+**Goal:** Score reconciliation (findings, D&D defects, missing documents) against ground truth: precision and recall per injected error type
+**Gate:** Numbers written to `results/` and to the Numbers ledger - MET (evidence: `make data` -> `e3858a9b...a088950  data/synthetic/v1 (seed=42, count=200, synth-v1)`; `make score` -> 7 lines `precision 1.000 recall 1.000`, `overall precision 1.000 recall 1.000 f1 1.000`, `wrote results/m06_reconciliation.json and results/m06_reconciliation.md`; second `make score` -> same sha256 (`d4b8a0f6...` json, `0bf0e7b5...` md); table: 80 TP, 0 FP, 0 FN; controls CONSIGNEE_FORMAT 0/15, CONTAINER_SPACED 0/15; hint 12/12; ledger rows added. Tests: `REQUIRE_DB=1 uv run pytest -q --cov` -> `1071 passed`; tests/test_score.py 23 passed incl. test_metrics_hand_computed, test_flag_everything_scores_badly_on_controls, test_rule_based_reconciliation_is_perfect_on_v1, test_committed_results_match_fresh_run; coverage settlement+rates 100%, score.py 97%; ruff `All checks passed!`, `30 files already formatted`. Mutation checks: consignee normaliser removed -> precision 0.842, CONSIGNEE_FORMAT 15/15 false alarms, 3 tests fail; weight floor 50 -> 5000 kg -> WEIGHT_TRANSPOSED recall 0.000)
+**Files:** src/freight_exceptions/score.py - labels, metrics, score_dataset, write_results, CLI; tests/test_score.py - 23 tests; results/m06_reconciliation.json, results/m06_reconciliation.md - committed results; Makefile - `score`; README.md; docs/decisions/ADRs.md - ADR-014
+**Concepts used:** precision, recall, F1, TP/FP/FN, negative controls, flag-everything baseline, mutation checks
+**Decisions:** score `workflow.investigate`, not `reconcile()` alone - covers D&D and WAITING_DOCS - reconcile-only rejected; FP counted over all bundles - a label on the wrong bundle is a false alarm; Decimal ratio strings, no timestamps - results byte-stable and committed - floats rejected; unknown D&D defect raises - never dropped silently (ADR-014)
+**How to run:** `make data` ; `make score` ; `uv run pytest -v tests/test_score.py`
+**Tests:** added 23, total passing 1071; settlement.py and rates.py coverage still 100%
+**Numbers:** precision 1.000 / recall 1.000 per error type (7) and overall (F1 1.000); 0/30 control false alarms; transposition hint 12/12; flag-everything precision < 0.1; tests passing 1071
+**Problems and fixes:** CLI printed `None` for an empty ratio under mutation - now `n/a`. Scores are perfect because rules and generator were written together; they become informative with extraction noise in M07/M08
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M07.1 - Rendered PDFs and PNGs
 
 ## M06.1 - Synthetic generator (2026-10-16)
 **Phase / milestone:** Phase 2 / M06 Synthetic data v1
