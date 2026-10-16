@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M01.2 - pre-commit and CI (code done; gate waits for a push and a green CI run)
-- **Next step:** M02.1 - src layout and pytest
+- **Current step:** M02.1 - src layout and pytest (blocked by rule 2 until M00 is Learned)
+- **Next step:** M02.2 - Coverage and edge-case tests
 - **Building ahead of learning:** 1 milestone (M01 built while M00 not Learned; limit: 1)
 
 ## Status board
@@ -15,7 +15,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M00.1 | Starter in repo, 31 tests | [x] | 2026-10-14 | [ ] |  |
 | M00.2 | Domain primer (learn-only) | [ ] |  | [ ] |  |
 | M01.1 | uv project | [x] | 2026-10-16 | [ ] |  |
-| M01.2 | pre-commit and CI | [ ] |  | [ ] |  |
+| M01.2 | pre-commit and CI | [x] | 2026-10-16 | [ ] |  |
 | M02.1 | src layout and pytest | [ ] |  | [ ] |  |
 | M02.2 | Coverage and edge-case tests | [ ] |  | [ ] |  |
 | M03.1 | Docker Compose Postgres | [ ] |  | [ ] |  |
@@ -65,6 +65,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| CI runs green | 1 | M01.2 | 2026-10-16 | https://github.com/chetangadhiya5062/freight-exception-copilot-v2/actions/runs/38849390190 |
 | Tests passing | 31 | M01.1 | 2026-10-16 | tests/ (`uv run python -m unittest`) |
 | Tests passing | 31 | M00.1 | 2026-10-14 | tests/ |
 
@@ -79,7 +80,7 @@ Concepts from Built steps that are not yet Learned. Remove a line once you own i
 ## M01.2 - pre-commit and CI (2026-10-16)
 **Phase / milestone:** Phase 1 / M01 Repo and CI
 **Goal:** Lint and format on every commit, and CI on every push
-**Gate:** A push triggers a green CI run - NOT MET (pending your push via `./scripts/commit.sh`). Local evidence: `uv run pre-commit run --all-files` -> ruff check Passed, ruff format Passed; `uv run python -m unittest` -> Ran 31 tests OK; commit.sh tested in a throwaway clone with a local bare remote (n -> "Aborted.", y -> committed and pushed, .commit-msg removed, missing .commit-msg -> refused; no stdin -> clear error, `-y` skips the prompt)
+**Gate:** A push triggers a green CI run - MET (evidence: `gh run list` -> push of 2e89888, status completed, conclusion success, https://github.com/chetangadhiya5062/freight-exception-copilot-v2/actions/runs/38849390190). Local evidence: `uv run pre-commit run --all-files` -> ruff check Passed, ruff format Passed; `uv run python -m unittest` -> Ran 31 tests OK; commit.sh tested in a throwaway clone with a local bare remote (n -> "Aborted.", y -> committed and pushed, .commit-msg removed, missing .commit-msg -> refused; no stdin -> clear error, `-y` skips the prompt)
 **Files:** pyproject.toml - dev group (ruff, pre-commit) and ruff config; uv.lock - re-locked; .pre-commit-config.yaml - local ruff check/format hooks via uv; .github/workflows/ci.yml - uv sync, lint, format check, tests; scripts/commit.sh - shows files and message, lints, tests, asks y/N, commits, pushes; freight_exceptions/, tests/, README.md - one-time ruff fix and format (no logic change; lambda in load_scenario made a def)
 **Concepts used:** pre-commit, ruff, GitHub Actions, CI, lock file
 **Decisions:** pre-commit hooks run `uv run ruff` - one ruff version from uv.lock for hooks and CI - ruff-pre-commit mirror rejected (second pinned version); rules E,F,I,B with E501 ignored - formatter owns line length - wider UP/RUF sets deferred
@@ -89,7 +90,7 @@ Concepts from Built steps that are not yet Learned. Remove a line once you own i
 **Problems and fixes:** 76 ruff findings under the user default rule set - project config selects E,F,I,B; ruff 0.17 also formats Python blocks in README.md (accepted); commit.sh exited silently from the `!` prompt (no stdin for y/N) - added an error message and a `-y` flag
 **Time:** -
 **Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
-**Next step:** after a green CI run, tick Built for M01.2; then M02.1 - src layout and pytest
+**Next step:** M02.1 - src layout and pytest (needs M00 Learned first, rule 2)
 
 ## M01.1 - uv project (2026-10-16)
 **Phase / milestone:** Phase 1 / M01 Repo and CI
