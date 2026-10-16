@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from .audit import AuditLog, canonical, sha256
 from .dd_invoice import check_invoice
@@ -320,6 +320,35 @@ def propose(case: Case, scenario: dict) -> Case:
     return case
 
 
+def check_approver(
+    action_type: str, risk: str, required_role: str, role: str, licence_id: Optional[str]
+) -> None:
+    if role != required_role:
+        raise ApprovalError(f"{action_type} needs role {required_role}, got {role}")
+    if risk == "regulated_write" and not licence_id:
+        raise ApprovalError("regulated customs action requires a licensed broker licence id")
+
+
+def run_write(
+    tools: MockToolServer,
+    action_type: str,
+    payload: dict,
+    key: str,
+    on_timeout: Optional[Callable[[str], None]] = None,
+) -> dict:
+    """One external write. After a timeout, ask the target whether it was applied before any
+    retry; the retry reuses the same key, so the target cannot apply it twice."""
+    try:
+        return tools.execute(action_type, payload, key)
+    except TimeoutError as e:
+        if on_timeout:
+            on_timeout(str(e))
+        status = tools.status(key)
+        if status:
+            return {"status": "applied_confirmed_after_timeout", "ref": status["ref"]}
+        return tools.execute(action_type, payload, key)
+
+
 def approve(
     case: Case,
     action_index: int,
@@ -331,10 +360,7 @@ def approve(
     if case.state != State.AWAITING_APPROVAL:
         raise ApprovalError(f"case is {case.state.value}, not awaiting approval")
     action = case.proposal.actions[action_index]
-    if role != action.required_role:
-        raise ApprovalError(f"{action.action_type} needs role {action.required_role}, got {role}")
-    if action.risk == "regulated_write" and not licence_id:
-        raise ApprovalError("regulated customs action requires a licensed broker licence id")
+    check_approver(action.action_type, action.risk, action.required_role, role, licence_id)
     a = Approval(action_index, approver, role, decision, payload_hash(action.payload), licence_id)
     case.approvals.append(a)
     case.audit.append(case.case_id, approver, "approval", a.__dict__)
@@ -351,17 +377,15 @@ def execute(case: Case, tools: MockToolServer) -> Case:
         if payload_hash(action.payload) != appr.payload_hash:
             raise ApprovalError(f"payload of action {idx} changed after approval")
         key = idempotency_key(case.case_id, action.action_type, action.payload)
-        try:
-            result = tools.execute(action.action_type, action.payload, key)
-        except TimeoutError as e:
-            # never blind-retry a write: ask the target whether it was applied
-            case.audit.append(case.case_id, "workflow", "timeout", {"action": idx, "error": str(e)})
-            status = tools.status(key)
-            result = (
-                {"status": "applied_confirmed_after_timeout", "ref": status["ref"]}
-                if status
-                else tools.execute(action.action_type, action.payload, key)
-            )
+        result = run_write(
+            tools,
+            action.action_type,
+            action.payload,
+            key,
+            lambda err, idx=idx: case.audit.append(
+                case.case_id, "workflow", "timeout", {"action": idx, "error": err}
+            ),
+        )
         case.executions[idx] = {"key": key, **result}
         case.audit.append(
             case.case_id, "workflow", "executed", {"action": idx, **case.executions[idx]}

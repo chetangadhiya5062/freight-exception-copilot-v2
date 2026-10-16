@@ -3,9 +3,9 @@
 Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current position, the status board (Built), the Numbers ledger and the Learning backlog after every step. Chetan ticks Learned (optional; it never blocks building).
 
 ## Current position
-- **Phase:** 1 - Engineering base
-- **Current step:** M05.2 - Approve and execute endpoints (Gate 1)
-- **Next step:** M06.1 - Synthetic generator
+- **Phase:** 2 - Research prototype
+- **Current step:** M06.1 - Synthetic generator
+- **Next step:** M06.2 - Reconciliation scoring
 
 ## Status board
 
@@ -22,7 +22,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M04.1 | SQLAlchemy repositories | [x] | 2026-10-16 | [ ] |  |
 | M04.2 | Audit hash chain on Postgres | [x] | 2026-10-16 | [ ] |  |
 | M05.1 | FastAPI read endpoints | [x] | 2026-10-16 | [ ] |  |
-| M05.2 | Approve and execute endpoints (Gate 1) | [ ] |  | [ ] |  |
+| M05.2 | Approve and execute endpoints (Gate 1) | [x] | 2026-10-16 | [ ] |  |
 | M06.1 | Synthetic generator | [ ] |  | [ ] |  |
 | M06.2 | Reconciliation scoring | [ ] |  | [ ] |  |
 | M07.1 | Rendered PDFs and PNGs | [ ] |  | [ ] |  |
@@ -55,7 +55,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Gate | Test | Status | Date |
 | --- | --- | --- | --- |
-| Gate 1 | Slice reproducible; settlement math fully tested; evidence on every finding; case runs end to end through the API on Postgres in CI | not yet | |
+| Gate 1 | Slice reproducible; settlement math fully tested; evidence on every finding; case runs end to end through the API on Postgres in CI | met locally and in a CI replay (test_end_to_end_mscu8849201_resolves on Postgres); GitHub CI run follows the push | 2026-10-16 |
 | Gate 2 | Each AI part beats its baseline or is dropped; E1 and E2 in results/ | not yet | |
 | Gate 3 | 0 duplicate writes under crashes; 0 unauthorised writes from injected documents; proposal < 5 min | not yet | |
 | Gate 4 | Partner-measured savings | not yet | |
@@ -64,6 +64,11 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1018 | M05.2 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
+| Approve/execute API tests passing | 39 | M05.2 | 2026-10-16 | tests/test_api_execute.py |
+| API endpoints (OpenAPI paths) | 6 | M05.2 | 2026-10-16 | `curl localhost:8765/openapi.json` |
+| Live MSCU8849201 writes after 4 executes + 1 repeat (repeat replayed, no second write) | 4 | M05.2 | 2026-10-16 | `executions` rows for LIVE-M052 |
+| Alembic revisions at head | 4 | M05.2 | 2026-10-16 | migrations/versions/ |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 975 | M05.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
 | API tests passing | 26 | M05.1 | 2026-10-16 | tests/test_api.py |
 | API endpoints (OpenAPI paths) | 3 | M05.1 | 2026-10-16 | `curl localhost:8765/openapi.json` |
@@ -91,6 +96,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M05.2: idempotency over HTTP (Idempotency-Key header, replay vs conflict), request fingerprint, approval bound to a payload hash, canonical JSON hashing, 200 vs 201 vs 403 vs 409, custom response headers, pending-before-send (record then write), status check after a timeout, unique constraints as race guards, state machine transitions from an API, role and licence checks
 - M05.1: HTTP methods and status codes (201, 404, 405, 409, 422), REST resources, FastAPI routes, dependency injection (Depends, Annotated, dependency_overrides), Pydantic models and validation (extra=forbid, patterns), OpenAPI and Swagger UI, one error format, Location header, lifespan, TestClient, path traversal and allowlists, uvicorn (ASGI)
 - M04.2: hash chains (prev hash, entry hash, genesis), tamper evidence vs tamper prevention, append-only tables, triggers (statement vs row level, BEFORE, TRUNCATE), plpgsql RAISE EXCEPTION, advisory locks (pg_advisory_xact_lock), race conditions on "read last then insert", UNIQUE as a fork guard, canonical JSON, timezone-aware timestamps, ORM identity map vs fresh reads, OVERRIDING SYSTEM VALUE, mutation checks
 - M04.1: ORM vs Core, declarative models (Mapped, mapped_column), Session, flush vs commit, savepoints (join_transaction_mode), repository pattern, metadata vs schema drift (compare_metadata), exclusion constraints with expressions (coalesce), NULL vs IS NOT DISTINCT FROM, parse_float=Decimal, equivalence (differential) testing, mutation checks, CI service containers and healthchecks
@@ -102,6 +108,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M05.2 - Approve and execute endpoints (2026-10-16)
+**Phase / milestone:** Phase 1 / M05 API
+**Goal:** Drive MSCU8849201 from proposal to RESOLVED over HTTP, with approvals bound to the payload hash and idempotent execution
+**Gate:** You can drive MSCU8849201 end to end in `/docs`; a repeated execute returns the same result with no second write. **Gate 1 check.** - MET (evidence: `REQUIRE_DB=1 uv run pytest -v --cov` -> `1018 passed`, 0 skipped; tests/test_api_execute.py 39 PASSED incl. test_end_to_end_mscu8849201_resolves (4 approvals, 4 executes, 4 repeats -> 4 tool writes, RESOLVED, audit verify (True, None)), test_repeat_execute_same_result_no_second_write, test_same_key_changed_payload_409, test_new_key_for_executed_action_409_no_write, test_timeout_after_apply_checks_status_one_write, test_execute_payload_changed_after_approval_409; coverage settlement+rates `TOTAL 147 0 40 0 100%` exit 0; ruff `All checks passed!`, `43 files already formatted`. Live (dev DB, `alembic current` `0004 (head)`, `--import-rates` -> `imported 5 rate rows`, `uvicorn ... --port 8765`), the same requests `/docs` sends, via curl: `/docs` 200; 6 OpenAPI paths; `POST /cases` LIVE-M052 -> `AWAITING_APPROVAL` 201; proposal money `mpf 519.60, hmf 187.50, demurrage_accrued 1000.00`; 4 approvals 201; 4 executes 201 (`REQUEST_BL_CORRECTION-0001` ... `UPDATE_ERP_STATUS-0004`); repeat with key `live-m052-0` -> `HTTP/1.1 200 OK`, `idempotent-replayed: true`, identical body; same key + changed hash -> `idempotency_key_reused` 409; case `RESOLVED`; 4 execution rows; audit verify `(True, None)`. Driven with curl, not by clicking in the browser. Mutation checks: no replay branch fails 4 tests, no already_executed 1, no current-payload check 1, no pending check 1, blind retry after timeout 2. CI replay in a throwaway `pgvector/pgvector:pg16` (port 55432): `uv sync --locked`, ruff clean, Migrate `-> 0001` ... `0003 -> 0004`, `0004 (head)`, `1018 passed`, coverage 100% exit 0; container removed. GitHub CI run follows the push)
+**Files:** src/freight_exceptions/api.py - GET proposal, POST approvals, POST executions (Idempotency-Key), state moves; src/freight_exceptions/schemas.py - ProposalOut, ActionOut, ApprovalCreate/Out, ExecutionCreate/Out; src/freight_exceptions/repositories.py - ProposalRepository, ApprovalRepository, ExecutionRepository; src/freight_exceptions/workflow.py - check_approver, run_write (shared); src/freight_exceptions/orm.py - 2 unique constraints; migrations/versions/0004_approval_execution_guards.py; src/freight_exceptions/cli.py - --import-rates; tests/test_api_execute.py - 39 tests; tests/test_api.py, tests/test_migrations.py - updated, +4; README.md; docs/decisions/ADRs.md - ADR-012
+**Concepts used:** Idempotency-Key, payload-hash binding, replay, pending-before-send, unique constraints, state machine
+**Decisions:** one action per execute request - one key per write keeps replay exact - batch execute rejected; hash recomputed from the stored payload - an edit after approval is caught - trusting the stored hash rejected; client sends only index and hash - payload never from the client; propose inside POST /cases - one fewer call to drive - separate propose endpoint rejected (ADR-012)
+**How to run:** `docker compose up -d --wait` ; `set -a; . ./.env; set +a` ; `uv run alembic upgrade head` ; `uv run python -m freight_exceptions.cli --import-rates` ; `REQUIRE_DB=1 uv run pytest -v tests/test_api_execute.py` ; `uv run uvicorn freight_exceptions.api:app` then open http://127.0.0.1:8000/docs
+**Tests:** added 43 (39 approve/execute, 3 migration, 1 rate import), total passing 1018; settlement.py and rates.py coverage still 100%
+**Numbers:** tests passing 1018; 39 approve/execute tests; 6 endpoints; 4 writes for 5 live executes; 4 Alembic revisions
+**Problems and fixes:** two tests used 7-character keys and failed the 8-character key pattern - longer keys and status asserts added; the existing duplicate-key migration test would also hit the new one-execution-per-approval constraint - it now uses two approvals. The mock tool server is in memory, so it forgets writes on restart; the `executions` table is the durable record
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M06.1 - Synthetic generator
 
 ## M05.1 - FastAPI read endpoints (2026-10-16)
 **Phase / milestone:** Phase 1 / M05 API

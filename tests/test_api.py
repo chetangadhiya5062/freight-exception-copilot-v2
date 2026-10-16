@@ -7,6 +7,7 @@ import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
 from freight_exceptions.api import create_app, get_session
+from freight_exceptions.cli import import_rates
 from freight_exceptions.orm import AuditEventRow
 from freight_exceptions.repositories import AuditRepository, RateRepository
 
@@ -54,7 +55,7 @@ def test_create_case(client):
     body = r.json()
     assert body["case_ref"] == "CASE-0001"
     assert body["container_no"] == "MSCU8849201"
-    assert body["state"] == "INVESTIGATING"
+    assert body["state"] == "AWAITING_APPROVAL"
     assert body["finding_count"] == 3
     assert body["created_at"]
 
@@ -98,6 +99,9 @@ def test_audit_chain_written_and_intact(client, session):
         "reconciled",
         "tree_search",
         "computed",
+        "proposal",
+        "state_change",
+        "state_change",
     ]
     assert _audit(session)[0].data == {
         "case_ref": "CASE-0001",
@@ -212,3 +216,9 @@ def test_docs_page_loads(client):
 def test_framework_errors_use_error_format(client):
     _assert_error(client.delete("/cases/CASE-0001"), 405, "method_not_allowed")
     _assert_error(client.get("/nope"), 404, "not_found")
+
+
+def test_import_rates_once(session, data_dir):
+    assert import_rates(session, data_dir / "rates.json") == 5
+    assert import_rates(session, data_dir / "rates.json") == 0
+    assert len(RateRepository(session).table().entries) == 5

@@ -18,8 +18,9 @@ docker compose up -d --wait                              # Postgres (pgvector) h
 set -a; . ./.env; set +a                                  # load POSTGRES_* into the shell
 uv run alembic upgrade head                               # create the schema
 uv run alembic downgrade base                             # drop it again
-uv run pytest -v --cov --cov-report=term-missing         # 975 tests with .env loaded (database tests skip, with a reason, without it)
+uv run pytest -v --cov --cov-report=term-missing         # 1018 tests with .env loaded (database tests skip, with a reason, without it)
 REQUIRE_DB=1 uv run pytest -v                            # as CI: database tests fail instead of skipping
+uv run python -m freight_exceptions.cli --import-rates    # data/rates.json -> rates table (once)
 uv run uvicorn freight_exceptions.api:app                # API on 127.0.0.1:8000; OpenAPI page at /docs
 ```
 
@@ -71,11 +72,13 @@ Code still enforces the constraint checks. An LLM cannot bring back a branch the
 src/freight_exceptions/  models, containers (ISO 6346), rates, settlement, reconcile,
                          tariff_tree (vectorless RAG), dd_invoice (FMC rule), audit, workflow, settings, cli,
                          orm (SQLAlchemy models), repositories (cases, findings, rates from the table, audit chain),
-                         api (FastAPI: POST /cases, GET /cases/{id}, GET /cases/{id}/findings), schemas (Pydantic)
+                         api (FastAPI: POST /cases, GET /cases/{id}, .../findings, .../proposal,
+                         POST .../approvals, POST .../executions with Idempotency-Key), schemas (Pydantic)
 docker-compose.yml    Postgres with pgvector; .env.example lists the settings
-migrations/           Alembic migrations (0001 = initial schema, 0002 = rate origin, 0003 = append-only audit)
+migrations/           Alembic migrations (0001 = initial schema, 0002 = rate origin, 0003 = append-only audit,
+                      0004 = one decision per action, one execution per approval)
 data/                 rates.json, tariff_tree_subset.json, scenario_mscu8849201/
-tests/                975 pytest unit, edge-case, workflow, migration, repository and API tests;
+tests/                1018 pytest unit, edge-case, workflow, migration, repository and API tests;
                       tests/fixtures/ holds synthetic test-only rates
 docs/decisions/       architecture decision records (ADRs)
 CLAUDE.md             engineering rules for AI coding agents working in this repo

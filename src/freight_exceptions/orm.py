@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001-0003); a test compares
+"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001-0004); a test compares
 this metadata with the migrated database, so the two cannot drift apart silently."""
 
 from __future__ import annotations
@@ -118,6 +118,7 @@ class ApprovalRow(Base):
     __tablename__ = "approvals"
     __table_args__ = (
         sa.CheckConstraint("decision IN ('approve', 'reject')", name="ck_approvals_decision"),
+        sa.UniqueConstraint("proposal_id", "action_index", name="uq_approvals_proposal_action"),
     )
     id: Mapped[int] = _id()
     proposal_id: Mapped[int] = _fk("proposals.id")
@@ -136,6 +137,7 @@ class ExecutionRow(Base):
         sa.CheckConstraint(
             "status IN ('pending', 'applied', 'failed', 'unknown')", name="ck_executions_status"
         ),
+        sa.UniqueConstraint("approval_id", name="uq_executions_approval_id"),
     )
     id: Mapped[int] = _id()
     approval_id: Mapped[int] = _fk("approvals.id")

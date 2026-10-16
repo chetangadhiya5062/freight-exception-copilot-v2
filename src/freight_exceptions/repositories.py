@@ -20,8 +20,17 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from .audit import GENESIS, canonical, sha256
-from .models import Finding
-from .orm import AuditEventRow, CaseRow, FindingRow, RateRow
+from .models import Finding, Proposal
+from .orm import (
+    ApprovalRow,
+    AuditEventRow,
+    CaseRow,
+    ExecutionRow,
+    FindingRow,
+    ProposalAmountRow,
+    ProposalRow,
+    RateRow,
+)
 from .rates import RateEntry, RateNotFound, RateTable
 
 
@@ -89,6 +98,126 @@ class FindingRepository:
             )
             for r in rows
         ]
+
+
+CENT = Decimal("0.01")
+
+
+class ProposalRepository:
+    """Each action is stored with the hash of its payload as stored, so the hash an approver
+    sees is the hash of the exact JSON the execution will send."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def add(self, case_id: int, proposal: Proposal, currency: str = "USD") -> ProposalRow:
+        actions = []
+        for a in proposal.actions:
+            _reject_floats(a.payload)
+            payload = json.loads(canonical(a.payload))
+            actions.append(
+                {
+                    "action_type": a.action_type,
+                    "target_system": a.target_system,
+                    "payload": payload,
+                    "payload_hash": sha256(canonical(payload)),
+                    "risk": a.risk,
+                    "required_role": a.required_role,
+                    "rationale": a.rationale,
+                }
+            )
+        row = ProposalRow(
+            case_id=case_id,
+            facts=list(proposal.facts),
+            assumptions=list(proposal.assumptions),
+            actions=actions,
+            open_questions=list(proposal.open_questions),
+        )
+        self.session.add(row)
+        self.session.flush()
+        for label, amount in proposal.money_at_risk.items():
+            if not isinstance(amount, Decimal):
+                raise ValueError(f"amount {label!r} is {type(amount).__name__}; use Decimal")
+            if amount != amount.quantize(CENT):
+                raise ValueError(f"amount {label!r} = {amount} has more than 2 decimal places")
+            self.session.add(
+                ProposalAmountRow(proposal_id=row.id, label=label, amount=amount, currency=currency)
+            )
+        self.session.flush()
+        return row
+
+    def latest(self, case_id: int) -> Optional[ProposalRow]:
+        return self.session.scalars(
+            sa.select(ProposalRow)
+            .where(ProposalRow.case_id == case_id)
+            .order_by(ProposalRow.id.desc())
+            .limit(1)
+        ).first()
+
+    def amounts(self, proposal_id: int) -> dict[str, Decimal]:
+        rows = self.session.scalars(
+            sa.select(ProposalAmountRow)
+            .where(ProposalAmountRow.proposal_id == proposal_id)
+            .order_by(ProposalAmountRow.id)
+        )
+        return {r.label: r.amount for r in rows}
+
+
+class ApprovalRepository:
+    def __init__(self, session: Session):
+        self.session = session
+
+    def add(self, proposal_id: int, action_index: int, **fields: Any) -> ApprovalRow:
+        row = ApprovalRow(proposal_id=proposal_id, action_index=action_index, **fields)
+        self.session.add(row)
+        self.session.flush()
+        return row
+
+    def get(self, proposal_id: int, action_index: int) -> Optional[ApprovalRow]:
+        return self.session.scalars(
+            sa.select(ApprovalRow).where(
+                ApprovalRow.proposal_id == proposal_id, ApprovalRow.action_index == action_index
+            )
+        ).first()
+
+    def list_for_proposal(self, proposal_id: int) -> list[ApprovalRow]:
+        return list(
+            self.session.scalars(
+                sa.select(ApprovalRow)
+                .where(ApprovalRow.proposal_id == proposal_id)
+                .order_by(ApprovalRow.action_index)
+            )
+        )
+
+
+class ExecutionRepository:
+    def __init__(self, session: Session):
+        self.session = session
+
+    def by_key(self, key: str) -> Optional[ExecutionRow]:
+        return self.session.scalars(
+            sa.select(ExecutionRow).where(ExecutionRow.idempotency_key == key)
+        ).first()
+
+    def for_approval(self, approval_id: int) -> Optional[ExecutionRow]:
+        return self.session.scalars(
+            sa.select(ExecutionRow).where(ExecutionRow.approval_id == approval_id)
+        ).first()
+
+    def add_pending(
+        self, approval_id: int, action_type: str, target_system: str, key: str, payload_hash: str
+    ) -> ExecutionRow:
+        row = ExecutionRow(
+            approval_id=approval_id,
+            action_type=action_type,
+            target_system=target_system,
+            idempotency_key=key,
+            payload_hash=payload_hash,
+            status="pending",
+        )
+        self.session.add(row)
+        self.session.flush()
+        return row
 
 
 def _dec(x: Any) -> Optional[Decimal]:

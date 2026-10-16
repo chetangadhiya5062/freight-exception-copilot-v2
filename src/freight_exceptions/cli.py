@@ -2,6 +2,7 @@
 
     python -m freight_exceptions.cli data/scenario_mscu8849201
     python -m freight_exceptions.cli data/scenario_mscu8849201 --demo-approve --out out
+    python -m freight_exceptions.cli --import-rates   # data/rates.json -> rates table (POSTGRES_*)
 
 Writes a Markdown case report and a hash-chained audit log (JSON lines).
 """
@@ -12,8 +13,14 @@ import argparse
 from datetime import date
 from pathlib import Path
 
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
 from .audit import canonical
+from .orm import RateRow
 from .rates import RateTable
+from .repositories import RateRepository
+from .settings import DbSettings
 from .workflow import (
     Case,
     MockToolServer,
@@ -98,6 +105,13 @@ def render(case: Case) -> str:
     return "\n".join(L)
 
 
+def import_rates(session: Session, path: Path) -> int:
+    """Load rates.json into an empty rates table; returns rows written (0 if already loaded)."""
+    if session.scalar(sa.select(sa.func.count()).select_from(RateRow)):
+        return 0
+    return RateRepository(session).import_json(path)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Run the freight exception vertical slice")
     ap.add_argument("scenario", nargs="?", default=str(ROOT / "data" / "scenario_mscu8849201"))
@@ -108,7 +122,21 @@ def main(argv=None) -> int:
         help="simulate human approvals + execution with an injected timeout",
     )
     ap.add_argument("--out", default="out")
+    ap.add_argument(
+        "--import-rates",
+        action="store_true",
+        help="load data/rates.json into the Postgres rates table and exit",
+    )
     args = ap.parse_args(argv)
+
+    if args.import_rates:
+        engine = sa.create_engine(DbSettings.from_env().sqlalchemy_url)
+        with Session(engine) as session:
+            n = import_rates(session, ROOT / "data" / "rates.json")
+            session.commit()
+        engine.dispose()
+        print(f"imported {n} rate rows" if n else "rates table already loaded; nothing imported")
+        return 0
 
     sc = load_scenario(args.scenario)
     as_of = date.fromisoformat(args.as_of or sc["shipment"]["as_of"])

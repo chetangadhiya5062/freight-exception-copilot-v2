@@ -96,22 +96,43 @@ def test_explicit_id_is_rejected(conn):
         conn.execute(sa.text("INSERT INTO cases (id, case_ref, state) VALUES (1, 'X', 'new')"))
 
 
-def test_duplicate_idempotency_key_rejected(conn):
-    pid = _proposal(conn)
-    aid = conn.execute(
+def _approval(conn, pid: int, index: int = 0) -> int:
+    return conn.execute(
         sa.text(
             "INSERT INTO approvals (proposal_id, action_index, approver, role, decision, "
-            "payload_hash) VALUES (:p, 0, 'a', 'coordinator', 'approve', :h) RETURNING id"
+            "payload_hash) VALUES (:p, :i, 'a', 'coordinator', 'approve', :h) RETURNING id"
         ),
-        {"p": pid, "h": "0" * 64},
+        {"p": pid, "i": index, "h": "0" * 64},
     ).scalar_one()
-    sql = sa.text(
-        "INSERT INTO executions (approval_id, action_type, target_system, idempotency_key, "
-        "payload_hash, status) VALUES (:a, 't', 's', 'key-1', :h, 'pending')"
-    )
-    conn.execute(sql, {"a": aid, "h": "0" * 64})
+
+
+_EXECUTION = sa.text(
+    "INSERT INTO executions (approval_id, action_type, target_system, idempotency_key, "
+    "payload_hash, status) VALUES (:a, 't', 's', :k, :h, 'pending')"
+)
+
+
+def test_duplicate_idempotency_key_rejected(conn):
+    pid = _proposal(conn)
+    first, second = _approval(conn, pid, 0), _approval(conn, pid, 1)
+    conn.execute(_EXECUTION, {"a": first, "k": "key-1", "h": "0" * 64})
     with pytest.raises(IntegrityError, match="idempotency_key"):
-        conn.execute(sql, {"a": aid, "h": "0" * 64})
+        conn.execute(_EXECUTION, {"a": second, "k": "key-1", "h": "0" * 64})
+
+
+def test_second_execution_of_one_approval_rejected(conn):
+    aid = _approval(conn, _proposal(conn))
+    conn.execute(_EXECUTION, {"a": aid, "k": "key-1", "h": "0" * 64})
+    with pytest.raises(IntegrityError, match="uq_executions_approval_id"):
+        conn.execute(_EXECUTION, {"a": aid, "k": "key-2", "h": "0" * 64})
+
+
+def test_second_decision_on_one_action_rejected(conn):
+    pid = _proposal(conn)
+    _approval(conn, pid, 0)
+    _approval(conn, pid, 1)
+    with pytest.raises(IntegrityError, match="uq_approvals_proposal_action"):
+        _approval(conn, pid, 0)
 
 
 def test_finding_without_evidence_rejected(conn):
@@ -310,3 +331,18 @@ def test_downgrade_0003_then_upgrade_again(test_url, engine, alembic_cfg):
     assert "ck_audit_events_hash_format" not in checks
     command.upgrade(alembic_cfg, "head")
     assert _audit_triggers(test_url) == {"trg_audit_events_append_only"}
+
+
+def _uniques(url, table) -> set[str]:
+    with sa.create_engine(url).connect() as c:
+        return {u["name"] for u in sa.inspect(c).get_unique_constraints(table)}
+
+
+def test_downgrade_0004_then_upgrade_again(test_url, engine, alembic_cfg):
+    engine.dispose()
+    command.downgrade(alembic_cfg, "0003")
+    assert "uq_approvals_proposal_action" not in _uniques(test_url, "approvals")
+    assert "uq_executions_approval_id" not in _uniques(test_url, "executions")
+    command.upgrade(alembic_cfg, "head")
+    assert "uq_approvals_proposal_action" in _uniques(test_url, "approvals")
+    assert "uq_executions_approval_id" in _uniques(test_url, "executions")

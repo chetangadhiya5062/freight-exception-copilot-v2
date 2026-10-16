@@ -3,8 +3,12 @@
     uv run uvicorn freight_exceptions.api:app
 
 POST /cases runs the read-only investigation of a synthetic scenario from data/ and stores
-the case, its findings and the audit entries. Rates come from the `rates` table; a missing
-rate escalates the case, never a fallback. Every error has the shape of ErrorOut."""
+the case, its findings, its proposal and the audit entries. Rates come from the `rates` table;
+a missing rate escalates the case, never a fallback. Every error has the shape of ErrorOut.
+
+An approval is bound to the hash of the exact stored payload. An execution needs an
+`Idempotency-Key` header: the same key with the same body returns the stored result without a
+second write; the same key with another body is rejected. Writes go to a mock tool server."""
 
 from __future__ import annotations
 
@@ -12,10 +16,10 @@ from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional
 
 import sqlalchemy as sa
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Header, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -23,16 +27,50 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .orm import CaseRow, FindingRow
-from .repositories import AuditRepository, CaseRepository, FindingRepository, RateRepository
-from .schemas import CaseCreate, CaseOut, ErrorOut, FindingOut
+from .audit import canonical, sha256
+from .orm import ApprovalRow, CaseRow, ExecutionRow, FindingRow, ProposalRow
+from .repositories import (
+    ApprovalRepository,
+    AuditRepository,
+    CaseRepository,
+    ExecutionRepository,
+    FindingRepository,
+    ProposalRepository,
+    RateRepository,
+)
+from .schemas import (
+    IDEMPOTENCY_KEY_PATTERN,
+    ActionOut,
+    ApprovalCreate,
+    ApprovalOut,
+    CaseCreate,
+    CaseOut,
+    ErrorOut,
+    ExecutionCreate,
+    ExecutionOut,
+    FindingOut,
+    ProposalOut,
+)
 from .settings import DbSettings
-from .workflow import Case, investigate, load_scenario
+from .workflow import (
+    ALLOWED,
+    ApprovalError,
+    Case,
+    MockToolServer,
+    State,
+    check_approver,
+    idempotency_key,
+    investigate,
+    load_scenario,
+    propose,
+    run_write,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 EXCEPTION_TYPE = "CUSTOMS_HOLD"
 
 _STATUS_CODES = {404: "not_found", 405: "method_not_allowed", 409: "conflict"}
+_DECIDING = {State.AWAITING_APPROVAL.value, State.EXECUTING.value}
 
 
 class ApiError(Exception):
@@ -77,7 +115,81 @@ def _get_case(session: Session, case_ref: str) -> CaseRow:
     return row
 
 
-def create_app(data_dir: Path = ROOT / "data") -> FastAPI:
+def _proposal_for(session: Session, row: CaseRow) -> ProposalRow:
+    prop = ProposalRepository(session).latest(row.id)
+    if prop is None:
+        raise ApiError(404, "not_found", f"case {row.case_ref!r} has no proposal")
+    return prop
+
+
+def _action(prop: ProposalRow, index: int) -> dict[str, Any]:
+    if index >= len(prop.actions):
+        raise ApiError(422, "unknown_action", f"proposal has no action {index}")
+    return prop.actions[index]
+
+
+def _payload_hash(action: dict[str, Any]) -> str:
+    """Recomputed from the stored payload, so an edit after approval is caught."""
+    return sha256(canonical(action["payload"]))
+
+
+def _move(session: Session, row: CaseRow, to: State, why: str) -> None:
+    frm = State(row.state)
+    if to not in ALLOWED[frm]:
+        raise ApiError(409, "invalid_state", f"{frm.value} -> {to.value} not allowed")
+    AuditRepository(session).append(
+        row.id, "api", "state_change", {"from": frm.value, "to": to.value, "why": why}
+    )
+    row.state = to.value
+
+
+def _finish(session: Session, row: CaseRow, prop: ProposalRow, tools: MockToolServer) -> None:
+    """Once every action has a decision: all rejected -> INVESTIGATING; every approved action
+    applied -> VERIFYING, re-read in the target, then RESOLVED (or back to INVESTIGATING)."""
+    approvals = ApprovalRepository(session).list_for_proposal(prop.id)
+    if len(approvals) < len(prop.actions):
+        return
+    approved = [a for a in approvals if a.decision == "approve"]
+    if not approved:
+        _move(session, row, State.INVESTIGATING, "all actions rejected")
+        return
+    execs = [ExecutionRepository(session).for_approval(a.id) for a in approved]
+    if any(e is None or e.status != "applied" for e in execs):
+        return
+    _move(session, row, State.VERIFYING, "re-reading external state")
+    if all(tools.status(e.result["tool_key"]) is not None for e in execs):
+        _move(session, row, State.RESOLVED, "all actions confirmed in target systems")
+    else:
+        _move(session, row, State.INVESTIGATING, "verification mismatch")
+
+
+def _approval_out(a: ApprovalRow) -> ApprovalOut:
+    return ApprovalOut(
+        action_index=a.action_index,
+        approver=a.approver,
+        role=a.role,
+        decision=a.decision,
+        payload_hash=a.payload_hash,
+        licence_id=a.licence_id,
+        created_at=a.created_at,
+    )
+
+
+def _execution_out(e: ExecutionRow, a: ApprovalRow) -> ExecutionOut:
+    return ExecutionOut(
+        action_index=a.action_index,
+        action_type=e.action_type,
+        target_system=e.target_system,
+        idempotency_key=e.idempotency_key,
+        payload_hash=e.payload_hash,
+        status=e.status,
+        tool_status=e.result["tool_status"],
+        ref=e.result["ref"],
+        created_at=e.created_at,
+    )
+
+
+def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = sa.create_engine(DbSettings.from_env().sqlalchemy_url)
@@ -90,6 +202,7 @@ def create_app(data_dir: Path = ROOT / "data") -> FastAPI:
         lifespan=lifespan,
         responses=_errors(422),
     )
+    app.state.tools = tools or MockToolServer()
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
@@ -122,11 +235,15 @@ def create_app(data_dir: Path = ROOT / "data") -> FastAPI:
         investigate(
             case, sc, RateRepository(session).table(), data_dir / "tariff_tree_subset.json", as_of
         )
+        if case.state == State.INVESTIGATING:
+            propose(case, sc)
 
         row = cases.add(body.case_ref, case.state.value, case.container_no)
         findings = FindingRepository(session)
         for f in case.findings:
             findings.add(row.id, f)
+        if case.proposal is not None:
+            ProposalRepository(session).add(row.id, case.proposal)
         audit = AuditRepository(session)
         audit.append(
             row.id,
@@ -153,6 +270,158 @@ def create_app(data_dir: Path = ROOT / "data") -> FastAPI:
     def get_findings(case_ref: str, session: DbSession) -> list[FindingOut]:
         row = _get_case(session, case_ref)
         return [FindingOut(**f.to_dict()) for f in FindingRepository(session).list_for_case(row.id)]
+
+    @app.get("/cases/{case_ref}/proposal", response_model=ProposalOut, responses=_errors(404))
+    def get_proposal(case_ref: str, session: DbSession) -> ProposalOut:
+        row = _get_case(session, case_ref)
+        prop = _proposal_for(session, row)
+        money = ProposalRepository(session).amounts(prop.id)
+        return ProposalOut(
+            case_ref=row.case_ref,
+            facts=prop.facts,
+            assumptions=prop.assumptions,
+            open_questions=prop.open_questions,
+            money={k: str(v) for k, v in money.items()},
+            actions=[
+                ActionOut(index=i, **{**a, "payload_hash": _payload_hash(a)})
+                for i, a in enumerate(prop.actions)
+            ],
+            created_at=prop.created_at,
+        )
+
+    @app.post(
+        "/cases/{case_ref}/approvals",
+        status_code=201,
+        response_model=ApprovalOut,
+        responses=_errors(403, 404, 409, 422),
+    )
+    def create_approval(
+        case_ref: str, body: ApprovalCreate, request: Request, session: DbSession
+    ) -> ApprovalOut:
+        row = _get_case(session, case_ref)
+        if row.state not in _DECIDING:
+            raise ApiError(409, "invalid_state", f"case is {row.state}, not awaiting approval")
+        prop = _proposal_for(session, row)
+        action = _action(prop, body.action_index)
+        if body.payload_hash != _payload_hash(action):
+            raise ApiError(409, "payload_mismatch", "payload_hash is not the hash of this payload")
+        try:
+            check_approver(
+                action["action_type"],
+                action["risk"],
+                action["required_role"],
+                body.role,
+                body.licence_id,
+            )
+        except ApprovalError as e:
+            raise ApiError(403, "forbidden", str(e)) from None
+        approvals = ApprovalRepository(session)
+        if approvals.get(prop.id, body.action_index) is not None:
+            raise ApiError(409, "conflict", f"action {body.action_index} already has a decision")
+        a = approvals.add(
+            prop.id,
+            body.action_index,
+            approver=body.approver,
+            role=body.role,
+            decision=body.decision,
+            payload_hash=body.payload_hash,
+            licence_id=body.licence_id,
+        )
+        AuditRepository(session).append(
+            row.id, body.approver, "approval", body.model_dump(mode="json")
+        )
+        _finish(session, row, prop, request.app.state.tools)
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            raise ApiError(409, "conflict", "action already has a decision") from None
+        session.refresh(a)
+        return _approval_out(a)
+
+    @app.post(
+        "/cases/{case_ref}/executions",
+        status_code=201,
+        response_model=ExecutionOut,
+        responses={200: {"description": "Replay of a stored result"}, **_errors(404, 409, 422)},
+    )
+    def create_execution(
+        case_ref: str,
+        body: ExecutionCreate,
+        key: Annotated[str, Header(alias="Idempotency-Key", pattern=IDEMPOTENCY_KEY_PATTERN)],
+        request: Request,
+        response: Response,
+        session: DbSession,
+    ) -> ExecutionOut:
+        row = _get_case(session, case_ref)
+        execs = ExecutionRepository(session)
+        prior = execs.by_key(key)
+        if prior is not None:
+            appr = session.get(ApprovalRow, prior.approval_id)
+            prop = session.get(ProposalRow, appr.proposal_id)
+            if (prop.case_id, appr.action_index, prior.payload_hash) != (
+                row.id,
+                body.action_index,
+                body.payload_hash,
+            ):
+                raise ApiError(
+                    409, "idempotency_key_reused", "Idempotency-Key was used for another request"
+                )
+            if prior.status != "applied":
+                # Status unknown: never resend blindly; the status check comes first (M15).
+                raise ApiError(409, "execution_in_progress", f"execution is {prior.status}")
+            response.status_code = 200
+            response.headers["Idempotent-Replayed"] = "true"
+            return _execution_out(prior, appr)
+
+        if row.state not in _DECIDING:
+            raise ApiError(409, "invalid_state", f"case is {row.state}, not executing")
+        prop = _proposal_for(session, row)
+        action = _action(prop, body.action_index)
+        appr = ApprovalRepository(session).get(prop.id, body.action_index)
+        if appr is None or appr.decision != "approve":
+            raise ApiError(409, "not_approved", f"action {body.action_index} is not approved")
+        if body.payload_hash != appr.payload_hash or _payload_hash(action) != appr.payload_hash:
+            raise ApiError(409, "payload_mismatch", "payload differs from the approved payload")
+        if execs.for_approval(appr.id) is not None:
+            raise ApiError(
+                409, "already_executed", f"action {body.action_index} was already executed"
+            )
+
+        ex = execs.add_pending(
+            appr.id, action["action_type"], action["target_system"], key, appr.payload_hash
+        )
+        if row.state == State.AWAITING_APPROVAL.value:
+            _move(session, row, State.EXECUTING, "first approved action executing")
+        try:
+            session.commit()  # the pending row is durable before the write is sent
+        except IntegrityError:
+            session.rollback()
+            raise ApiError(409, "conflict", "execution already recorded") from None
+
+        audit = AuditRepository(session)
+        tool_key = idempotency_key(row.case_ref, action["action_type"], action["payload"])
+        result = run_write(
+            request.app.state.tools,
+            action["action_type"],
+            action["payload"],
+            tool_key,
+            lambda err: audit.append(
+                row.id, "api", "timeout", {"action": body.action_index, "error": err}
+            ),
+        )
+        ex.status = "applied"
+        ex.result = {"tool_status": result["status"], "ref": result["ref"], "tool_key": tool_key}
+        audit.append(
+            row.id,
+            "api",
+            "executed",
+            {"action": body.action_index, "idempotency_key": key, **ex.result},
+        )
+        _finish(session, row, prop, request.app.state.tools)
+        session.commit()
+        session.refresh(ex)
+        return _execution_out(ex, appr)
 
     return app
 

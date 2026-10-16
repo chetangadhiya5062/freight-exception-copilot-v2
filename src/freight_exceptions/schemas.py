@@ -4,7 +4,7 @@ values are strings (Decimal text), never JSON numbers."""
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -52,3 +52,70 @@ class ErrorBody(BaseModel):
 
 class ErrorOut(BaseModel):
     error: ErrorBody
+
+
+HASH_PATTERN = r"^[0-9a-f]{64}$"
+IDEMPOTENCY_KEY_PATTERN = r"^[A-Za-z0-9_.:-]{8,128}$"
+
+
+class ActionOut(BaseModel):
+    index: int
+    action_type: str
+    target_system: str
+    payload: dict[str, Any]
+    payload_hash: str = Field(description="SHA-256 of the canonical payload; approve this hash")
+    risk: str
+    required_role: str
+    rationale: str
+
+
+class ProposalOut(BaseModel):
+    case_ref: str
+    facts: list[str]
+    assumptions: list[str] = Field(description="To confirm; kept separate from the facts")
+    open_questions: list[str]
+    money: dict[str, str] = Field(description="Decimal amounts in USD, as strings")
+    actions: list[ActionOut]
+    created_at: datetime
+
+
+class ApprovalCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action_index: int = Field(ge=0)
+    approver: str = Field(min_length=1, max_length=128)
+    role: str = Field(min_length=1, max_length=64, examples=["coordinator"])
+    decision: Literal["approve", "reject"] = "approve"
+    payload_hash: str = Field(pattern=HASH_PATTERN)
+    licence_id: Optional[str] = Field(
+        default=None, max_length=64, description="Required for regulated (customs) actions"
+    )
+
+
+class ApprovalOut(BaseModel):
+    action_index: int
+    approver: str
+    role: str
+    decision: str
+    payload_hash: str
+    licence_id: Optional[str]
+    created_at: datetime
+
+
+class ExecutionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action_index: int = Field(ge=0)
+    payload_hash: str = Field(pattern=HASH_PATTERN, description="The approved payload hash")
+
+
+class ExecutionOut(BaseModel):
+    action_index: int
+    action_type: str
+    target_system: str
+    idempotency_key: str
+    payload_hash: str
+    status: str
+    tool_status: str
+    ref: str
+    created_at: datetime
