@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M06.1 - Synthetic generator
-- **Next step:** M06.2 - Reconciliation scoring
+- **Current step:** M06.2 - Reconciliation scoring
+- **Next step:** M07.1 - Rendered PDFs and PNGs
 
 ## Status board
 
@@ -23,7 +23,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M04.2 | Audit hash chain on Postgres | [x] | 2026-10-16 | [ ] |  |
 | M05.1 | FastAPI read endpoints | [x] | 2026-10-16 | [ ] |  |
 | M05.2 | Approve and execute endpoints (Gate 1) | [x] | 2026-10-16 | [ ] |  |
-| M06.1 | Synthetic generator | [ ] |  | [ ] |  |
+| M06.1 | Synthetic generator | [x] | 2026-10-16 | [ ] |  |
 | M06.2 | Reconciliation scoring | [ ] |  | [ ] |  |
 | M07.1 | Rendered PDFs and PNGs | [ ] |  | [ ] |  |
 | M08.1 | VLM extraction | [ ] |  | [ ] |  |
@@ -64,6 +64,11 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1048 | M06.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
+| Synthetic bundles (seed 42): clean / with errors | 120 / 80 | M06.1 | 2026-10-16 | data/synthetic/v1/ (`make data`) |
+| Injected error types (11-12 bundles each) | 7 | M06.1 | 2026-10-16 | data/synthetic/v1/*/ground_truth.json |
+| Negative controls (CONSIGNEE_FORMAT 15, CONTAINER_SPACED 15) | 30 | M06.1 | 2026-10-16 | data/synthetic/v1/*/ground_truth.json |
+| Data-set hash v1 (identical over 2 runs of `make data`) | e3858a9b…a088950 | M06.1 | 2026-10-16 | data/synthetic/v1.sha256 |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1018 | M05.2 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
 | Approve/execute API tests passing | 39 | M05.2 | 2026-10-16 | tests/test_api_execute.py |
 | API endpoints (OpenAPI paths) | 6 | M05.2 | 2026-10-16 | `curl localhost:8765/openapi.json` |
@@ -96,6 +101,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M06.1: test oracles and ground truth, seeds and reproducibility (per-item RNG vs global RNG), deterministic serialisation (sorted keys, no timestamps), manifest hashing, negative controls, error injection, round-robin stratification, ISO 6346 check digit, differential testing (two implementations of one sum), Makefile targets, why generated data is not committed
 - M05.2: idempotency over HTTP (Idempotency-Key header, replay vs conflict), request fingerprint, approval bound to a payload hash, canonical JSON hashing, 200 vs 201 vs 403 vs 409, custom response headers, pending-before-send (record then write), status check after a timeout, unique constraints as race guards, state machine transitions from an API, role and licence checks
 - M05.1: HTTP methods and status codes (201, 404, 405, 409, 422), REST resources, FastAPI routes, dependency injection (Depends, Annotated, dependency_overrides), Pydantic models and validation (extra=forbid, patterns), OpenAPI and Swagger UI, one error format, Location header, lifespan, TestClient, path traversal and allowlists, uvicorn (ASGI)
 - M04.2: hash chains (prev hash, entry hash, genesis), tamper evidence vs tamper prevention, append-only tables, triggers (statement vs row level, BEFORE, TRUNCATE), plpgsql RAISE EXCEPTION, advisory locks (pg_advisory_xact_lock), race conditions on "read last then insert", UNIQUE as a fork guard, canonical JSON, timezone-aware timestamps, ORM identity map vs fresh reads, OVERRIDING SYSTEM VALUE, mutation checks
@@ -108,6 +114,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M06.1 - Synthetic generator (2026-10-16)
+**Phase / milestone:** Phase 2 / M06 Synthetic data v1
+**Goal:** A seeded generator for 200 document bundles with ground truth, injected errors and negative controls
+**Gate:** Running `make data` twice gives an identical hash - MET (evidence: `make data` -> `e3858a9ba6d66b1efe23101acd090da76342f3bd58d8c9e8324025ea1a088950  data/synthetic/v1 (seed=42, count=200, synth-v1)`, `sha256sum data/synthetic/v1/MANIFEST.sha256` -> `e3858a9b...a088950`; second `make data` -> same hash, same sha256sum; `make data-check` -> `OK: matches data/synthetic/v1.sha256`, exit 0; 2190 files. Tests: `REQUIRE_DB=1 uv run pytest -q --cov` -> `1048 passed`; tests/test_synth.py 30 passed incl. test_same_seed_same_files_and_hash (byte-identical), test_other_seed_other_hash, test_hash_matches_committed, test_200_bundles_60_40, test_every_error_type_at_least_10, test_clean_bundles_have_no_findings_or_defects, test_workflow_reaches_expected_state (no bundle escalates for a missing rate), test_tree_search_finds_true_code, test_generator_total_matches_settlement; coverage settlement+rates `TOTAL 147 0 40 0 100%` exit 0, synth.py 98%; ruff `All checks passed!`, `45 files already formatted`. Mutation checks: tier sum off by one fails 7 tests, negative control changing the name fails 3, unseeded RNG fails 4, free-time error not applied fails 3; dropping the 2 % filter on transpositions survives (the 50 kg floor already excludes every case in this data))
+**Files:** src/freight_exceptions/synth.py - generator, plan, ground truth, manifest, CLI (`--seed --count --out --expect`); Makefile - `data`, `data-check`; data/synthetic/v1.sha256 - committed data-set hash; .gitignore - data/synthetic/v1/; tests/test_synth.py - 30 tests; README.md; docs/decisions/ADRs.md - ADR-013
+**Concepts used:** seeds, ground truth, negative controls, error injection, manifest hash, ISO 6346, differential testing
+**Decisions:** one RNG per bundle (`seed:i`) - adding a bundle never shifts the others - global RNG rejected; commit only the hash - 2190 files reproducible from the seed - committing the bundles rejected; HTS codes limited to the two with rates in data/rates.json - no invented rate; one error per bundle, round-robin - every type 11-12 times - random draw rejected (uneven counts) (ADR-013)
+**How to run:** `make data` (twice; compare the printed hash) ; `make data-check` ; `uv run pytest -v tests/test_synth.py`
+**Tests:** added 30, total passing 1048; settlement.py and rates.py coverage still 100%
+**Numbers:** 200 bundles (120 clean, 80 with errors); 7 error types, 11-12 each; 30 negative controls; data-set hash e3858a9b...a088950; tests passing 1048
+**Problems and fixes:** ruff B007 on an unused loop variable in the tests - renamed to `_`. Gross weights whose digits have no transposition beyond tolerance (e.g. 1111) are nudged up by 1 kg until one exists. Scoring of findings against ground truth is M06.2
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M06.2 - Reconciliation scoring
 
 ## M05.2 - Approve and execute endpoints (2026-10-16)
 **Phase / milestone:** Phase 1 / M05 API
