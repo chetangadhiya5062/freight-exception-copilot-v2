@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Freight exception and customs settlement platform (starter vertical slice)"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "alembic>=1.20.0",
+    "psycopg[binary]>=3.3.6",
+    "sqlalchemy>=2.1.4",
+]
 
 [build-system]
 requires = ["hatchling>=1.26"]
@@ -23,7 +27,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib -rs"
 
 [tool.ruff]
 line-length = 100

@@ -1,0 +1,273 @@
+"""Migration tests. They create and drop their own `freight_test` database on the compose
+server, never touching the dev data. Skipped (with a reason) only when POSTGRES_* is unset;
+a database that is down fails loudly."""
+
+import os
+from datetime import date
+from decimal import Decimal
+
+import pytest
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+from sqlalchemy.exc import DBAPIError, IntegrityError
+
+from freight_exceptions.settings import DbSettings
+
+TEST_DB = "freight_test"
+TABLES = {
+    "cases",
+    "documents",
+    "extracted_fields",
+    "findings",
+    "proposals",
+    "proposal_amounts",
+    "approvals",
+    "executions",
+    "audit_events",
+    "rates",
+}
+REQUIRED = ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST", "POSTGRES_PORT")
+
+
+def _alembic(url: str) -> Config:
+    cfg = Config("alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"url={url}"]})()
+    return cfg
+
+
+@pytest.fixture(scope="module")
+def test_url():
+    if any(not os.environ.get(n) for n in REQUIRED):
+        pytest.skip("POSTGRES_* env vars not set; source .env to run migration tests")
+    base = DbSettings.from_env()
+    admin = sa.create_engine(base.sqlalchemy_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as c:  # no try/except: a down database must fail loudly
+        c.execute(sa.text(f"DROP DATABASE IF EXISTS {TEST_DB}"))
+        c.execute(sa.text(f"CREATE DATABASE {TEST_DB}"))
+    url = base.with_db(TEST_DB).sqlalchemy_url
+    yield url
+    with admin.connect() as c:
+        c.execute(sa.text(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)"))
+    admin.dispose()
+
+
+@pytest.fixture(scope="module")
+def engine(test_url):
+    command.upgrade(_alembic(test_url), "head")
+    eng = sa.create_engine(test_url)
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture
+def conn(engine):
+    """A transaction that is always rolled back, so tests do not see each other's rows."""
+    with engine.connect() as c:
+        trans = c.begin()
+        yield c
+        trans.rollback()
+
+
+def _case(conn) -> int:
+    return conn.execute(
+        sa.text("INSERT INTO cases (case_ref, state) VALUES ('C1', 'new') RETURNING id")
+    ).scalar_one()
+
+
+def _proposal(conn) -> int:
+    cid = _case(conn)
+    return conn.execute(
+        sa.text(
+            "INSERT INTO proposals (case_id, facts, assumptions, actions, open_questions) "
+            "VALUES (:c, '[]', '[]', '[]', '[]') RETURNING id"
+        ),
+        {"c": cid},
+    ).scalar_one()
+
+
+def _finding(conn, values: str, evidence: str = '["doc#p1[0,0,1,1]"]'):
+    return conn.execute(
+        sa.text(
+            'INSERT INTO findings (case_id, rule_id, severity, message, "values", evidence) '
+            "VALUES (:c, 'R', 'info', 'm', CAST(:v AS jsonb), CAST(:e AS jsonb)) RETURNING id"
+        ),
+        {"c": _case(conn), "v": values, "e": evidence},
+    ).scalar_one()
+
+
+def _rate(conn, code, start, end, value="0.003464"):
+    conn.execute(
+        sa.text(
+            "INSERT INTO rates (code, value, valid_from, valid_to, source) "
+            "VALUES (:c, :v, :f, :t, 'synthetic test')"
+        ),
+        {"c": code, "v": Decimal(value), "f": start, "t": end},
+    )
+
+
+def _rate_on(conn, code, on):
+    return conn.execute(
+        sa.text(
+            "SELECT value FROM rates WHERE code = :c "
+            "AND daterange(valid_from, valid_to, '[]') @> CAST(:d AS date)"
+        ),
+        {"c": code, "d": on},
+    ).scalar_one_or_none()
+
+
+def test_all_tables_exist(engine):
+    assert TABLES <= set(sa.inspect(engine).get_table_names())
+
+
+def test_every_surrogate_key_is_bigint_identity_always(conn):
+    rows = conn.execute(
+        sa.text(
+            "SELECT table_name, column_name, data_type, is_identity, identity_generation "
+            "FROM information_schema.columns WHERE table_schema = 'public' "
+            "AND column_name IN ('id', 'seq')"
+        )
+    ).all()
+    assert {r.table_name for r in rows} == TABLES
+    for r in rows:
+        assert (r.data_type, r.is_identity, r.identity_generation) == (
+            "bigint",
+            "YES",
+            "ALWAYS",
+        ), r.table_name
+
+
+def test_explicit_id_is_rejected(conn):
+    with pytest.raises(DBAPIError):
+        conn.execute(sa.text("INSERT INTO cases (id, case_ref, state) VALUES (1, 'X', 'new')"))
+
+
+def test_duplicate_idempotency_key_rejected(conn):
+    pid = _proposal(conn)
+    aid = conn.execute(
+        sa.text(
+            "INSERT INTO approvals (proposal_id, action_index, approver, role, decision, "
+            "payload_hash) VALUES (:p, 0, 'a', 'coordinator', 'approve', :h) RETURNING id"
+        ),
+        {"p": pid, "h": "0" * 64},
+    ).scalar_one()
+    sql = sa.text(
+        "INSERT INTO executions (approval_id, action_type, target_system, idempotency_key, "
+        "payload_hash, status) VALUES (:a, 't', 's', 'key-1', :h, 'pending')"
+    )
+    conn.execute(sql, {"a": aid, "h": "0" * 64})
+    with pytest.raises(IntegrityError, match="idempotency_key"):
+        conn.execute(sql, {"a": aid, "h": "0" * 64})
+
+
+def test_finding_without_evidence_rejected(conn):
+    with pytest.raises(IntegrityError, match="ck_findings_evidence"):
+        _finding(conn, '{"a": "1"}', evidence="[]")
+
+
+def test_finding_values_reject_json_numbers(conn):
+    with pytest.raises(IntegrityError, match="ck_findings_values_no_numbers"):
+        _finding(conn, '{"amount": 1234.56}')
+
+
+@pytest.mark.parametrize("values", ['{"days": 5}', '{"outer": {"list": ["x", 2]}}'])
+def test_finding_values_reject_nested_and_integer_numbers(conn, values):
+    with pytest.raises(IntegrityError, match="ck_findings_values_no_numbers"):
+        _finding(conn, values)
+
+
+def test_finding_values_string_decimal_round_trips(conn):
+    fid = _finding(conn, '{"amount": "1234.56"}')
+    stored = conn.execute(
+        sa.text('SELECT "values" FROM findings WHERE id = :i'), {"i": fid}
+    ).scalar_one()
+    assert stored == {"amount": "1234.56"}
+    assert Decimal(stored["amount"]) == Decimal("1234.56")
+
+
+def test_proposal_amount_round_trips_as_decimal(conn):
+    pid = _proposal(conn)
+    conn.execute(
+        sa.text(
+            "INSERT INTO proposal_amounts (proposal_id, label, amount, currency) "
+            "VALUES (:p, 'mpf', 651.50, 'USD')"
+        ),
+        {"p": pid},
+    )
+    amount = conn.execute(sa.text("SELECT amount FROM proposal_amounts")).scalar_one()
+    assert isinstance(amount, Decimal)
+    assert amount == Decimal("651.50")
+
+
+def test_proposal_amount_bad_currency_rejected(conn):
+    pid = _proposal(conn)
+    with pytest.raises(IntegrityError, match="ck_proposal_amounts_currency"):
+        conn.execute(
+            sa.text(
+                "INSERT INTO proposal_amounts (proposal_id, label, amount, currency) "
+                "VALUES (:p, 'x', 1, 'usd')"
+            ),
+            {"p": pid},
+        )
+
+
+def test_rates_columns_are_numeric(conn):
+    types = dict(
+        conn.execute(
+            sa.text(
+                "SELECT column_name, data_type FROM information_schema.columns "
+                "WHERE table_name = 'rates' AND column_name IN ('value', 'minimum', 'maximum')"
+            )
+        ).all()
+    )
+    assert types == {"value": "numeric", "minimum": "numeric", "maximum": "numeric"}
+
+
+def test_rate_one_day_window_accepted(conn):
+    _rate(conn, "fee:T", date(2026, 5, 5), date(2026, 5, 5))
+    assert _rate_on(conn, "fee:T", date(2026, 5, 5)) == Decimal("0.003464")
+
+
+def test_rate_window_ending_before_start_rejected(conn):
+    with pytest.raises(IntegrityError, match="ck_rates_window"):
+        _rate(conn, "fee:T", date(2026, 5, 5), date(2026, 5, 4))
+
+
+def test_rate_overlap_same_code_rejected(conn):
+    _rate(conn, "fee:T", date(2026, 1, 1), date(2026, 6, 30))
+    with pytest.raises(IntegrityError, match="ex_rates_no_overlap"):
+        _rate(conn, "fee:T", date(2026, 6, 30), None)  # shares the inclusive last day
+
+
+def test_rate_overlap_with_open_ended_rejected(conn):
+    _rate(conn, "fee:T", date(2026, 1, 1), None)
+    with pytest.raises(IntegrityError, match="ex_rates_no_overlap"):
+        _rate(conn, "fee:T", date(2030, 1, 1), date(2030, 12, 31))
+
+
+def test_rate_adjacent_windows_and_other_codes_accepted(conn):
+    _rate(conn, "fee:T", date(2025, 10, 1), date(2026, 9, 30))
+    _rate(conn, "fee:T", date(2026, 10, 1), None)
+    _rate(conn, "fee:OTHER", date(2025, 10, 1), date(2026, 9, 30))
+
+
+def test_rate_lookup_by_date(conn):
+    _rate(conn, "fee:MPF", date(2025, 10, 1), date(2026, 9, 30), "0.003464")
+    _rate(conn, "fee:MPF", date(2026, 10, 1), None, "0.004000")  # synthetic value
+    assert _rate_on(conn, "fee:MPF", date(2026, 9, 30)) == Decimal("0.003464")
+    assert _rate_on(conn, "fee:MPF", date(2026, 10, 1)) == Decimal("0.004000")
+    assert _rate_on(conn, "fee:MPF", date(2030, 1, 1)) == Decimal("0.004000")
+    assert _rate_on(conn, "fee:MPF", date(2025, 9, 30)) is None
+    assert _rate_on(conn, "fee:NONE", date(2026, 1, 1)) is None
+
+
+def test_downgrade_then_upgrade_again(test_url, engine):
+    cfg = _alembic(test_url)
+    engine.dispose()
+    command.downgrade(cfg, "base")
+    with sa.create_engine(test_url).connect() as c:
+        left = set(sa.inspect(c).get_table_names())
+    assert left == {"alembic_version"}
+    command.upgrade(cfg, "head")
+    with sa.create_engine(test_url).connect() as c:
+        assert TABLES <= set(sa.inspect(c).get_table_names())

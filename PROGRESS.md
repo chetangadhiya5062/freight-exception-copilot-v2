@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M03.2 - Schema and Alembic
-- **Next step:** M04.1 - SQLAlchemy repositories
+- **Current step:** M04.1 - SQLAlchemy repositories
+- **Next step:** M04.2 - Audit hash chain on Postgres
 
 ## Status board
 
@@ -18,7 +18,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M02.1 | src layout and pytest | [x] | 2026-10-16 | [ ] |  |
 | M02.2 | Coverage and edge-case tests | [x] | 2026-10-16 | [ ] |  |
 | M03.1 | Docker Compose Postgres | [x] | 2026-10-16 | [ ] |  |
-| M03.2 | Schema and Alembic | [ ] |  | [ ] |  |
+| M03.2 | Schema and Alembic | [x] | 2026-10-16 | [ ] |  |
 | M04.1 | SQLAlchemy repositories | [ ] |  | [ ] |  |
 | M04.2 | Audit hash chain on Postgres | [ ] |  | [ ] |  |
 | M05.1 | FastAPI read endpoints | [ ] |  | [ ] |  |
@@ -64,6 +64,9 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, .env loaded; 0 skipped) | 79 | M03.2 | 2026-10-16 | tests/ (`uv run pytest -v`) |
+| Migration tests skipped without POSTGRES_* (reason printed) | 19 | M03.2 | 2026-10-16 | `uv run pytest -q` without .env |
+| Tables created by `alembic upgrade head` | 10 | M03.2 | 2026-10-16 | migrations/versions/0001_initial_schema.py |
 | Tests passing (pytest) | 60 | M03.1 | 2026-10-16 | tests/ (`uv run pytest -v`) |
 | Postgres container healthy (pgvector 0.8.7) | 1 | M03.1 | 2026-10-16 | `docker compose up -d --wait` |
 | Coverage, settlement.py + rates.py (branch) | 100% | M02.2 | 2026-10-16 | `uv run coverage report --include="*/settlement.py,*/rates.py"` |
@@ -76,6 +79,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M03.2: Alembic (revision, upgrade/downgrade), primary, foreign and unique keys, CHECK constraints, identity columns (GENERATED ALWAYS), NUMERIC vs float, jsonb and jsonb_path, reserved words and quoting, EXCLUDE USING gist (btree_gist), inclusive date ranges, idempotency key, transaction rollback in tests
 - M03.1: Docker image vs container vs volume, Docker Compose, healthchecks (`pg_isready`), environment variables and `.env` files, port binding to 127.0.0.1, pgvector, never committing secrets
 - M02.2: test coverage (line vs branch), pytest-cov, coverage gate (`--fail-under`), boundary-value tests, hand-computed expected values, leap years, half-up rounding
 - M02.1: src layout, editable install, build backend (hatchling), pytest (fixtures, conftest.py, parametrize, pytest.raises), import modes
@@ -83,6 +87,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M03.2 - Schema and Alembic migrations (2026-10-16)
+**Phase / milestone:** Phase 1 / M03 Database
+**Goal:** A versioned Postgres schema that rejects float money, evidence-free findings, duplicate idempotency keys and overlapping rates
+**Gate:** `alembic upgrade head` and `downgrade` both work; unique constraint on the idempotency key - MET (evidence: `uv run alembic upgrade head` -> `0001 (head)`; `downgrade base`, then `upgrade head` again -> `alembic current` `0001 (head)`; psql `\d executions` -> `"executions_idempotency_key_key" UNIQUE CONSTRAINT, btree (idempotency_key)`; `\d rates` -> `ex_rates_no_overlap EXCLUDE USING gist (code WITH =, daterange(valid_from, valid_to, '[]') WITH &&)`, `ck_rates_window CHECK (valid_to IS NULL OR valid_to >= valid_from)`; with .env loaded `uv run pytest -v` -> `79 passed` (0 skipped); without env `60 passed, 19 skipped` with reason `POSTGRES_* env vars not set; source .env to run migration tests` printed per test; `freight_test` database dropped after the run). The "draw the schema from memory" part is optional learning and is not checked.
+**Files:** pyproject.toml, uv.lock - sqlalchemy, alembic, psycopg[binary]; pytest `-rs`; alembic.ini - no URL stored; migrations/env.py - URL from `-x url` or POSTGRES_* via DbSettings; migrations/script.py.mako - template; migrations/versions/0001_initial_schema.py - 10 tables, constraints, btree_gist; src/freight_exceptions/settings.py - `sqlalchemy_url`, `with_db`; tests/test_migrations.py - 19 tests on a throwaway `freight_test` database; README.md - migration commands; docs/decisions/ADRs.md - ADR-008
+**Concepts used:** Alembic, identity columns, CHECK, UNIQUE, EXCLUDE gist, NUMERIC, jsonb_path_exists
+**Decisions:** all surrogate keys bigint GENERATED ALWAYS AS IDENTITY, business ids as unique text - no id collisions or hand-set ids - uuid and serial rejected; money in NUMERIC columns plus currency, `findings.values` rejects every JSON number (all numbers there are strings, including counts) - DB enforces rule 1 - float or jsonb numbers rejected; `valid_to` inclusive so CHECK is `>=` - matches rates.py - one-day windows stay valid; gist exclusion per code - overlaps impossible at DB level - app-only check rejected; hand-written Core migration - ORM models wait for M04.1 (ADR-008)
+**How to run:** `docker compose up -d --wait` ; `set -a; . ./.env; set +a` ; `uv run alembic upgrade head` ; `uv run alembic downgrade base` ; `uv run pytest -v`
+**Tests:** added 19, total passing 79 (with .env; 60 passed and 19 skipped without it); settlement.py and rates.py coverage still 100%
+**Numbers:** tests passing 79; skipped without env 19; 10 tables
+**Problems and fixes:** one test ran two failing inserts in one transaction (InFailedSqlTransaction) - split into a parametrized test. CI has no database yet, so migration tests skip there; Postgres in CI arrives in M04.1
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M04.1 - SQLAlchemy repositories
 
 ## M03.1 - Docker Compose Postgres (2026-10-16)
 **Phase / milestone:** Phase 1 / M03 Database
