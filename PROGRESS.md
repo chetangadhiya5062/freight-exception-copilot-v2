@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M07.1 - Rendered PDFs and PNGs
-- **Next step:** M08.1 - VLM extraction
+- **Current step:** M08.1 - VLM extraction
+- **Next step:** M08.2 - E1 evaluation
 
 ## Status board
 
@@ -25,7 +25,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M05.2 | Approve and execute endpoints (Gate 1) | [x] | 2026-10-16 | [ ] |  |
 | M06.1 | Synthetic generator | [x] | 2026-10-16 | [ ] |  |
 | M06.2 | Reconciliation scoring | [x] | 2026-10-16 | [ ] |  |
-| M07.1 | Rendered PDFs and PNGs | [ ] |  | [ ] |  |
+| M07.1 | Rendered PDFs and PNGs | [x] | 2026-10-16 | [ ] |  |
 | M08.1 | VLM extraction | [ ] |  | [ ] |  |
 | M08.2 | E1 evaluation | [ ] |  | [ ] |  |
 | M09.1 | CBP rulings test set | [ ] |  | [ ] |  |
@@ -64,6 +64,13 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1095 | M07.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
+| Bundles rendered / PNG pages / PDF pages (seed 42) | 200 / 989 / 989 | M07.1 | 2026-10-16 | data/rendered/v1/ (`make render`) |
+| Layouts A / B / C (bundles) | 60 / 70 / 70 | M07.1 | 2026-10-16 | data/rendered/v1/*/boxes.json |
+| Noise none / light / heavy (pages); pages with a stamp | 320 / 384 / 285; 468 | M07.1 | 2026-10-16 | data/rendered/v1/*/boxes.json |
+| Ground-truth field boxes | 5545 | M07.1 | 2026-10-16 | data/rendered/v1/*/boxes.json |
+| Overlay pages checked by eye, boxes on the right text | 10 / 10 | M07.1 | 2026-10-16 | data/rendered/v1/_overlays/ (`make render`) |
+| Rendered-set hash v1 (identical over 2 renders) | e1b8fc19…6092179c | M07.1 | 2026-10-16 | data/rendered/v1.sha256 |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1071 | M06.2 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run pytest -v`) |
 | Reconciliation precision / recall, all labels (80 expected, 200 bundles, rule-based, synth-v1 seed 42) | 1.000 / 1.000 (F1 1.000) | M06.2 | 2026-10-16 | results/m06_reconciliation.json (`make score`) |
 | Precision / recall per error type (7 types: WEIGHT, HTS, QUANTITY, FREE_TIME, FMC_STATEMENT, LATE, HOUSE_BL_MISSING) | 1.000 / 1.000 each | M06.2 | 2026-10-16 | results/m06_reconciliation.md |
@@ -107,6 +114,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M07.1: raster vs vector PDFs (image-only PDF, text layer), pixels, dpi and page size, bounding boxes (x0, y0, x1, y1; origin top-left), ink box vs text box (side bearings), rotation matrices and axis-aligned envelopes, resampling (bicubic), Gaussian blur, speckle noise, alpha compositing, layout variation, deterministic output (seeded RNG, no PDF dates, library version pinning), visual overlays as a check, mutation checks
 - M06.2: precision, recall and F1 from TP/FP/FN, per-class vs micro-averaged metrics, zero-denominator handling, negative controls as false-alarm probes, flag-everything baseline, label mapping (findings -> labels), byte-stable results (Decimal ratios, no timestamps), regression test on committed results, mutation checks on the system under test, why perfect scores on synthetic data are a warning sign
 - M06.1: test oracles and ground truth, seeds and reproducibility (per-item RNG vs global RNG), deterministic serialisation (sorted keys, no timestamps), manifest hashing, negative controls, error injection, round-robin stratification, ISO 6346 check digit, differential testing (two implementations of one sum), Makefile targets, why generated data is not committed
 - M05.2: idempotency over HTTP (Idempotency-Key header, replay vs conflict), request fingerprint, approval bound to a payload hash, canonical JSON hashing, 200 vs 201 vs 403 vs 409, custom response headers, pending-before-send (record then write), status check after a timeout, unique constraints as race guards, state machine transitions from an API, role and licence checks
@@ -121,6 +129,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M07.1 - Rendered PDFs and PNGs (2026-10-16)
+**Phase / milestone:** Phase 2 / M07 Rendered documents
+**Goal:** Render the 200 synthetic bundles to PNG and PDF in 3 layouts with noise, with ground-truth boxes per field
+**Gate:** 200 bundles rendered; 10 checked by eye, with boxes on the right text - MET (evidence: `find data/rendered/v1 -maxdepth 1 -type d -name 'bundle_*' | wc -l` -> `200`; PNG count (excluding _overlays) -> `989`; PDF count -> `989` (5 docs x 200 minus 11 HOUSE_BL_MISSING bundles); `make render` -> `e1b8fc19eb2393624c55041ca5749c22569a218a1f1c4661457b9b796092179c  data/rendered/v1 (seed=42, bundles=200, render-v1)`, `wrote 50 overlays`; `make render-check` -> same hash, `OK: matches data/rendered/v1.sha256`; `sha256sum data/rendered/v1/MANIFEST.sha256` -> `e1b8fc19...6092179c` = committed hash. Eye check of 10 overlays (green value boxes, magenta stamp boxes): bundle_0001 CI (B, none), 0002 entry (B, heavy), 0003 CI (C, heavy), 0004 HBL (B, light), 0005 PL (C, heavy), 0007 CI (C, heavy), 0007 HBL (C, heavy, 2.53 deg), 0009 CI (A, heavy), 0009 entry (A, light, -1 deg), 0010 entry (A, heavy, stamp over consignee) - every box on its value text. Tests: `REQUIRE_DB=1 uv run pytest -v --cov` -> `1095 passed`; tests/test_render.py 24 passed incl. test_same_seed_same_files_and_hash, test_hash_matches_committed, test_every_document_rendered_as_png_and_pdf, test_clean_box_contains_ink_and_ring_is_white, test_rotated_value_ink_lies_inside_boxes; coverage settlement+rates `TOTAL 147 0 40 0 100%` exit 0, render.py 99%; ruff `All checks passed!`, `50 files already formatted`. Mutation checks: rotation sign flipped -> 6 fail; box shrunk -> 9 fail; PAD 2 -> 12 (loose boxes) -> 3 fail)
+**Files:** src/freight_exceptions/render.py - layouts, noise, ink boxes through rotation, PNG/PDF, boxes.json, manifest, overlays, CLI; tests/test_render.py - 24 tests; data/rendered/v1.sha256 - committed rendered-set hash; Makefile - `render`, `render-check`; .gitignore - data/rendered/v1/; pyproject.toml, uv.lock - pillow 12.3.0; README.md; docs/decisions/ADRs.md - ADR-015
+**Concepts used:** bounding boxes, rotation envelope, raster PDF, blur and speckle noise, seeded rendering, overlays
+**Decisions:** Pillow raster + image-only PDF - E1 must read pixels, not a text layer - reportlab text PDF rejected; box = ink extent + 2 px, rotated as a 4-corner envelope - textbbox rejected (side bearings, not tight); commit only the hash - ~200 MB reproducible from the seed - committing pages rejected (ADR-015)
+**How to run:** `make data` ; `make render` (pages, boxes.json, 10 overlays in data/rendered/v1/_overlays/) ; `make render-check` ; `uv run pytest -v tests/test_render.py`
+**Tests:** added 24, total passing 1095; settlement.py and rates.py coverage still 100%
+**Numbers:** 200 bundles, 989 PNG, 989 PDF; layouts A 60 / B 70 / C 70; noise none 320 / light 384 / heavy 285; 468 stamped pages; 5545 field boxes; 10/10 overlays correct; rendered-set hash e1b8fc19...6092179c; tests passing 1095
+**Problems and fixes:** first full render took 4 min (bicubic rotation on RGBA) - pages drawn and blurred in grayscale, then about 2 min. Boxes from textbbox were not ink-tight on the left (side bearing) - now measured from rendered ink. `make render-check` re-renders and removes _overlays/; `make render` writes them again. The hash depends on the Pillow version pinned in uv.lock
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M08.1 - VLM extraction
 
 ## M06.2 - Reconciliation scoring (2026-10-16)
 **Phase / milestone:** Phase 2 / M06 Synthetic data v1
