@@ -17,3 +17,4 @@ These rules apply to humans and AI coding agents alike.
 ## Working with this user
 11. The user is learning. Build in small steps, don't explain while coding, and end each step with a structured PROGRESS.md entry in the format of docs/plan.md section 5 (summary of at most 10 lines: files, how to run, test results).
 12. Source of truth: docs/design.md (export of the master Claude Doc), docs/plan.md (the milestone plan: phases, milestones, steps with gates), PROGRESS.md (current state; format in docs/plan.md section 5).
+13. Learning does not block building. Chetan learns at his own pace; Claude Code never checks Learned ticks, never asks for notes, quizzes or evidence, and never prints ‘Blocked: learn ... first’.

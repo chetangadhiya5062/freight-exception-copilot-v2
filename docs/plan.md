@@ -15,20 +15,20 @@ Every step has two states, tracked separately in PROGRESS.md:
 | State | Meaning | Who marks it |
 | --- | --- | --- |
 | **Built** | The code exists, tests pass and the step's gate is met | Claude Code, at the end of the step |
-| **Learned** | You can explain the step's concepts and decisions without notes | You, after the Mentor chat |
+| **Learned** | Optional. You can explain the step's concepts and decisions without notes | Only you (Chetan) |
 
-A **milestone is done** when all its steps are Built and Learned, the break-it exercise is done and `notes/<topic>.md` is written. A **phase is done** when its gate passes and you have done a phase interview drill.
+A **milestone is done** when all its steps are Built. Learned ticks, break-it exercises and `notes/<topic>.md` are optional and never hold up building. A **phase is done** when its gate passes and you have done a phase interview drill.
 
 ## 2. Rules for moving forward
 
-1. Work in order. A step can start only when the step before it is Built. The learn-only step M00.2 runs alongside M01 and M02; it does not hold up building.
-2. **Building may run at most one milestone ahead of learning.** Example: you may build M05 while you are still learning M04, but not M06. This keeps speed from outrunning understanding.
+1. Work in order. A step can start only when the step before it is Built. M00.2 is optional reading and has no gate.
+2. **Learning does not block building. Chetan learns at his own pace; Claude Code never checks Learned ticks, never asks for notes, quizzes or evidence, and never prints ‘Blocked: learn ... first’.**
 3. Finish early, move on the same day. Run late, the plan moves with you; nothing is "missed".
 4. If a gate is not met after two serious attempts, stop. Use the cut list (section 4), or open a Design decisions chat.
 5. Record actual dates and hours in PROGRESS.md. They are your real timeline and help with re-planning.
 6. The engineering rules in CLAUDE.md always apply: Decimal for money, effective-dated rates (a missing rate stops the calculation), no invented rates, approvals bound to the payload hash, idempotency keys on writes, synthetic or public data only.
 
-**Owning a milestone ("Learned") means all four of these:** the Mentor has taught every concept and decision in its entries; you scored at least 8/10 on a 5-question Mentor quiz; you did the break-it exercise and can say why it failed; and you wrote 5 to 10 lines per main concept in `notes/`.
+**Owning a milestone ("Learned") is optional and self-assessed. A suggested bar:** the Mentor has taught every concept and decision in its entries; you scored at least 8/10 on a 5-question Mentor quiz; you did the break-it exercise and can say why it failed; and you wrote 5 to 10 lines per main concept in `notes/`.
 
 ## 3. Phases, milestones and steps
 
@@ -41,7 +41,7 @@ Research, the master design doc and the starter slice (31 tests, standard librar
 | Step | Build | Gate |
 | --- | --- | --- |
 | M00.1 | Already done: starter in the repo | `python3 -m unittest discover -s tests` passes 31 tests |
-| M00.2 | **Learn-only, no code:** read the design doc's Domain primer and Glossary | You can explain the MSCU8849201 scenario out loud with no notes, and `notes/domain.md` exists |
+| M00.2 | **Optional reading, no code:** the design doc's Domain primer and Glossary | No gate |
 
 ### Phase 1 - Engineering base: the vertical slice on Postgres and an API
 
@@ -232,9 +232,9 @@ Never cut **M06, M11, M19 or M20**: they produce the numbers and the story.
 PROGRESS.md has five parts. The starting file is `claude/PROGRESS_template.md` in the project.
 
 1. **Current position:** the phase, the current step, and the next step.
-2. **Status board:** every step with Built and Learned ticks and their dates.
+2. **Status board:** every step with Built and Learned ticks and their dates (Learned is optional and ticked only by Chetan).
 3. **Numbers ledger:** every measured result (tests, coverage, precision, recall, F1, top-k, tokens, cost) with its step and date. Resume bullets come only from here.
-4. **Learning backlog:** concepts not yet owned. Clear it before building runs two milestones ahead (rule 2).
+4. **Learning backlog:** a passive list of concepts from Built steps. It never blocks building.
 5. **Log:** one entry per step, newest on top, in this format:
 
 ```
@@ -254,7 +254,7 @@ PROGRESS.md has five parts. The starting file is `claude/PROGRESS_template.md` i
 **Next step:** M04.1 - <title>
 ```
 
-Who updates what: Claude Code writes the log entry, ticks **Built** only when the gate is met, and updates Current position, the Numbers ledger and the Learning backlog (adding that step's concepts). You tick the learning checklist and **Learned**, either by hand or by telling Claude Code "Mark M03 learned". Commit messages use the step ID as the scope, for example `feat(M03.2): add schema and Alembic migrations`.
+Who updates what: Claude Code writes the log entry, ticks **Built** only when the gate is met, and updates Current position, the Numbers ledger and the Learning backlog (adding that step's concepts). Only you tick the learning checklist and **Learned**, by hand or by telling Claude Code "Mark M03 learned"; both are optional, and Claude Code never checks them. Commit messages use the step ID as the scope, for example `feat(M03.2): add schema and Alembic migrations`.
 
 ## 6. Resume bullets to aim for (fill in from the Numbers ledger)
 

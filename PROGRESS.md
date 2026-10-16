@@ -1,19 +1,18 @@
 # PROGRESS
 
-Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current position, the status board (Built), the Numbers ledger and the Learning backlog after every step. Chetan ticks Learned.
+Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current position, the status board (Built), the Numbers ledger and the Learning backlog after every step. Chetan ticks Learned (optional; it never blocks building).
 
 ## Current position
 - **Phase:** 1 - Engineering base
-- **Current step:** M02.1 - src layout and pytest (blocked by rule 2 until M00 is Learned)
+- **Current step:** M02.1 - src layout and pytest
 - **Next step:** M02.2 - Coverage and edge-case tests
-- **Building ahead of learning:** 1 milestone (M01 built while M00 not Learned; limit: 1)
 
 ## Status board
 
 | Step | Title | Built | Built on | Learned | Learned on |
 | --- | --- | --- | --- | --- | --- |
 | M00.1 | Starter in repo, 31 tests | [x] | 2026-10-14 | [ ] |  |
-| M00.2 | Domain primer (learn-only) | [ ] |  | [ ] |  |
+| M00.2 | Domain primer (optional reading) | [ ] |  | [ ] |  |
 | M01.1 | uv project | [x] | 2026-10-16 | [ ] |  |
 | M01.2 | pre-commit and CI | [x] | 2026-10-16 | [ ] |  |
 | M02.1 | src layout and pytest | [ ] |  | [ ] |  |
@@ -70,7 +69,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 | Tests passing | 31 | M00.1 | 2026-10-14 | tests/ |
 
 ## Learning backlog
-Concepts from Built steps that are not yet Learned. Remove a line once you own it.
+Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
 - M01.2: pre-commit hooks, ruff (lint vs format), GitHub Actions (workflow, job, step, runner), CI, `uv sync --locked`, shell script basics (`set -euo pipefail`, `read`)
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
