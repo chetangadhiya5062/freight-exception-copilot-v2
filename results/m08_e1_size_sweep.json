@@ -1,0 +1,116 @@
+{
+ "bundles": [
+  6,
+  7,
+  9,
+  10,
+  12,
+  16
+ ],
+ "chosen_max_side": 0,
+ "purpose": "dev-only tuning of the image size; not a reported result",
+ "rule": {
+  "acc_slack": "0.010",
+  "hit_slack": "0.020",
+  "text": "smallest max side whose normalised accuracy >= full - acc_slack, box hit rate >= full - hit_slack and page errors <= full; else full size (0)"
+ },
+ "runs": [
+  {
+   "backend": "ollama",
+   "box_hit_rate": "0.949",
+   "fields": 156,
+   "image_size_sent": [
+    1275,
+    1650
+   ],
+   "max_side": 0,
+   "median_iou": "0.705",
+   "model": "qwen3-vl:4b",
+   "norm_accuracy": "0.987",
+   "pages": 30,
+   "pages_error": 0,
+   "raw_accuracy": "0.962",
+   "run": "ollama-0",
+   "seconds_per_page_mean": "33.946",
+   "seconds_per_page_median": "32.377"
+  },
+  {
+   "backend": "ollama",
+   "box_hit_rate": "0.917",
+   "fields": 156,
+   "image_size_sent": [
+    989,
+    1280
+   ],
+   "max_side": 1280,
+   "median_iou": "0.644",
+   "model": "qwen3-vl:4b",
+   "norm_accuracy": "0.987",
+   "pages": 30,
+   "pages_error": 0,
+   "raw_accuracy": "0.974",
+   "run": "ollama-1280",
+   "seconds_per_page_mean": "21.492",
+   "seconds_per_page_median": "20.957"
+  },
+  {
+   "backend": "ollama",
+   "box_hit_rate": "0.814",
+   "fields": 156,
+   "image_size_sent": [
+    791,
+    1024
+   ],
+   "max_side": 1024,
+   "median_iou": "0.645",
+   "model": "qwen3-vl:4b",
+   "norm_accuracy": "0.994",
+   "pages": 30,
+   "pages_error": 0,
+   "raw_accuracy": "0.987",
+   "run": "ollama-1024",
+   "seconds_per_page_mean": "19.697",
+   "seconds_per_page_median": "19.986"
+  },
+  {
+   "backend": "ollama",
+   "box_hit_rate": "0.814",
+   "fields": 156,
+   "image_size_sent": [
+    593,
+    768
+   ],
+   "max_side": 768,
+   "median_iou": "0.649",
+   "model": "qwen3-vl:4b",
+   "norm_accuracy": "0.987",
+   "pages": 30,
+   "pages_error": 0,
+   "raw_accuracy": "0.981",
+   "run": "ollama-768",
+   "seconds_per_page_mean": "20.305",
+   "seconds_per_page_median": "20.052"
+  },
+  {
+   "backend": "tesseract",
+   "box_hit_rate": "0.968",
+   "fields": 156,
+   "image_size_sent": [
+    1275,
+    1650
+   ],
+   "max_side": 0,
+   "median_iou": "0.736",
+   "model": "tesseract 5.3.4",
+   "norm_accuracy": "0.917",
+   "pages": 30,
+   "pages_error": 0,
+   "raw_accuracy": "0.872",
+   "run": "tesseract-0",
+   "seconds_per_page_mean": "0.328",
+   "seconds_per_page_median": "0.316"
+  }
+ ],
+ "step": "M08.2",
+ "tuned_backend": "ollama"
+}

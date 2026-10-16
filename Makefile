@@ -6,8 +6,19 @@ OVERLAY ?= 10
 BUNDLES ?= 1-5
 EXTRACT_OUT ?= data/extracted/trial-vlm
 OCR_OUT ?= data/extracted/trial-ocr
+# E1 (M08.2, ADR-018): tune on dev bundles only, report on 101-200
+E1_CANDIDATE ?= ollama
+E1_BASELINE ?= tesseract
+E1_DEV_BUNDLES ?= 6,7,9,10,12,16
+E1_SIZES ?= 0 1280 1024 768
+E1_SWEEP_OUT ?= data/extracted/e1-sweep
+E1_TEST_BUNDLES ?= 101-200
+E1_TEST_OUT ?= data/extracted/e1-test
+# chosen by make e1-sweep on dev bundles (results/m08_e1_size_sweep.md); 0 = full size
+E1_MAX_SIDE ?= 0
+EXTRACT = uv run --env-file .env python -m freight_exceptions.extract --rendered $(RENDER_OUT) --resume
 
-.PHONY: data data-check score render render-check extract-trial extract-trial-ocr bbox-calibrate
+.PHONY: data data-check score render render-check extract-trial extract-trial-ocr bbox-calibrate e1-sweep-extract e1-sweep e1-test e1-report
 
 data:
 	uv run python -m freight_exceptions.synth --seed $(SEED) --count $(COUNT) --out $(OUT)
@@ -32,3 +43,22 @@ extract-trial-ocr:
 
 bbox-calibrate:
 	uv run python -m freight_exceptions.bbox_calibrate --run $(EXTRACT_OUT) --rendered $(RENDER_OUT) --out results
+
+e1-sweep-extract:
+	for s in $(E1_SIZES); do \
+		EXTRACT_BACKEND=$(E1_CANDIDATE) $(EXTRACT) --bundles $(E1_DEV_BUNDLES) --max-side $$s --out $(E1_SWEEP_OUT)/$(E1_CANDIDATE)-$$s || exit $$?; \
+	done
+	EXTRACT_BACKEND=$(E1_BASELINE) $(EXTRACT) --bundles $(E1_DEV_BUNDLES) --max-side 0 --out $(E1_SWEEP_OUT)/$(E1_BASELINE)-0
+
+e1-sweep: e1-sweep-extract
+	uv run python -m freight_exceptions.e1 sweep --runs $(E1_SWEEP_OUT) --rendered $(RENDER_OUT) --tune-backend $(E1_CANDIDATE) --out results
+
+# The long run (about 494 pages); resumable: stop with Ctrl+C, run again to continue
+e1-test:
+	uv run python -m freight_exceptions.e1 preflight --sweep results/m08_e1_size_sweep.json --max-side $(E1_MAX_SIDE)
+	EXTRACT_BACKEND=$(E1_BASELINE) $(EXTRACT) --split test --bundles $(E1_TEST_BUNDLES) --max-side 0 --out $(E1_TEST_OUT)/$(E1_BASELINE)
+	EXTRACT_BACKEND=$(E1_CANDIDATE) $(EXTRACT) --split test --bundles $(E1_TEST_BUNDLES) --max-side $(E1_MAX_SIDE) --out $(E1_TEST_OUT)/$(E1_CANDIDATE)
+	$(MAKE) e1-report
+
+e1-report:
+	uv run python -m freight_exceptions.e1 report --baseline $(E1_TEST_OUT)/$(E1_BASELINE) --candidate $(E1_TEST_OUT)/$(E1_CANDIDATE) --sweep results/m08_e1_size_sweep.json --rendered $(RENDER_OUT) --out results

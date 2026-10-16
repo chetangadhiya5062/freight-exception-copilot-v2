@@ -8,12 +8,20 @@ for scoring. Each page goes through the one model interface (`modelio.get_backen
 answer is validated against a per-document schema (all values strings), money is parsed to
 Decimal, and every page records backend, model, digest, prompt version and seconds. A page
 that fails is written with its error and raw text; nothing is retried. Bundles above 100 are
-the held-out report split and are refused (ADR-016)."""
+the held-out report split and are refused unless `--split test` is given, which allows only
+101-200 (ADR-016, ADR-018).
+
+`--max-side N` downscales each page so its long side is N px before it is sent (0 = full
+size); boxes are mapped back to page pixels. `--resume` skips pages already written (page
+files are written atomically, so an existing file is complete; error pages are not retried)
+and refuses an output folder written with another configuration. Ctrl+C keeps every page
+written so far; the same command resumes."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
@@ -38,6 +46,8 @@ from .settings import SettingsError
 PROMPTS = Path(__file__).resolve().parent.parent.parent / "prompts"
 PROMPT_NAME = "extract_page/v1"
 DEV_MAX_BUNDLE = 100
+TEST_MAX_BUNDLE = 200
+SPLITS = ("dev", "test")
 BBOX_MODES = ("pixels", "norm1000", "untrusted")
 MONEY_FIELDS = ("total_value_usd",)
 
@@ -146,10 +156,21 @@ def parse_money(text: str) -> Decimal:
     return value
 
 
-def map_bbox(raw: list[int], mode: str, size: tuple[int, int]) -> Optional[list[int]]:
-    """Model box -> page pixels [x0, y0, x1, y1]; None while the mode is untrusted."""
+def map_bbox(
+    raw: list[int], mode: str, size: tuple[int, int], sent: Optional[tuple[int, int]] = None
+) -> Optional[list[int]]:
+    """Model box -> page pixels [x0, y0, x1, y1]; None while the mode is untrusted.
+
+    `sent` is the size of the image the backend saw; pixel boxes are scaled from it."""
     if mode == "pixels":
-        return list(raw)
+        if sent is None or tuple(sent) == tuple(size):
+            return list(raw)
+        scale = (size[0], size[1], size[0], size[1])
+        den = (sent[0], sent[1], sent[0], sent[1])
+        return [
+            int((Decimal(v) * s / d).quantize(Decimal(1), ROUND_HALF_UP))
+            for v, s, d in zip(raw, scale, den, strict=True)
+        ]
     if mode == "norm1000":
         w, h = size
         scale = (w, h, w, h)
@@ -171,7 +192,11 @@ def _confidence(text: str) -> Optional[Decimal]:
 
 
 def postprocess(
-    raw: RawPageResult, doc_type: str, bbox_mode: str, size: tuple[int, int]
+    raw: RawPageResult,
+    doc_type: str,
+    bbox_mode: str,
+    size: tuple[int, int],
+    sent: Optional[tuple[int, int]] = None,
 ) -> dict[str, Any]:
     """Validated fields (or an error) for one page, in Document.from_json shape."""
     out: dict[str, Any] = {"valid": False, "thinking_stripped": False, "fields": {}}
@@ -196,7 +221,7 @@ def postprocess(
             item["confidence"] = "0"
         if f.bbox is not None:
             item["bbox_raw"] = f.bbox
-            mapped = map_bbox(f.bbox, mode, size)
+            mapped = map_bbox(f.bbox, mode, size, sent)
             if mapped is not None:
                 item["bbox"] = mapped
         if name in MONEY_FIELDS and f.value is not None:
@@ -223,13 +248,42 @@ def doc_type_of(png: Path) -> str:
     return doc_type
 
 
+class ConfigMismatch(Exception):
+    pass
+
+
+def sent_size(size: tuple[int, int], max_side: int) -> tuple[int, int]:
+    """Size after scaling the long side down to max_side (0 or a larger max_side: unchanged)."""
+    w, h = size
+    long = max(w, h)
+    if max_side <= 0 or long <= max_side:
+        return (w, h)
+    return (max(1, (w * max_side + long // 2) // long), max(1, (h * max_side + long // 2) // long))
+
+
+def page_image(png: Path, max_side: int) -> tuple[bytes, tuple[int, int], tuple[int, int]]:
+    """(PNG bytes to send, page size, sent size)."""
+    data = png.read_bytes()
+    with Image.open(io.BytesIO(data)) as im:
+        size = im.size
+        sent = sent_size(size, max_side)
+        if sent != size:
+            buf = io.BytesIO()
+            im.resize(sent, Image.Resampling.LANCZOS).save(buf, format="PNG")
+            data = buf.getvalue()
+    return data, size, sent
+
+
 def extract_page(
-    png: Path, backend: Backend, bbox_mode: str, template: str, prompt_sha: str
+    png: Path,
+    backend: Backend,
+    bbox_mode: str,
+    template: str,
+    prompt_sha: str,
+    max_side: int = 0,
 ) -> dict[str, Any]:
     doc_type = doc_type_of(png)
-    image = png.read_bytes()
-    with Image.open(png) as im:
-        size = im.size
+    image, size, sent = page_image(png, max_side)
     request = PageRequest(
         image_png=image,
         doc_type=doc_type,
@@ -244,6 +298,8 @@ def extract_page(
         "doc_type": doc_type,
         "source_png": f"{png.parent.name}/{png.name}",
         "page_size": list(size),
+        "image_size_sent": list(sent),
+        "max_side": max_side,
         "extractor": f"{raw.backend}:{raw.model}@{PROMPT_NAME}",
         "backend": raw.backend,
         "model": raw.model,
@@ -256,11 +312,11 @@ def extract_page(
         "thinking_leaked": raw.thinking_leaked,
         "error": None,
     }
-    record.update(postprocess(raw, doc_type, bbox_mode, size))
+    record.update(postprocess(raw, doc_type, bbox_mode, size, sent))
     return record
 
 
-def parse_bundles(spec: str) -> list[int]:
+def parse_bundles(spec: str, split: str = "dev") -> list[int]:
     numbers: list[int] = []
     for part in spec.split(","):
         lo, _, hi = part.partition("-")
@@ -268,35 +324,89 @@ def parse_bundles(spec: str) -> list[int]:
         if start < 1 or stop < start:
             raise ValueError(f"bad bundle range: {part!r}")
         numbers.extend(range(start, stop + 1))
-    if max(numbers) > DEV_MAX_BUNDLE:
-        raise ValueError(
-            f"bundles above {DEV_MAX_BUNDLE} are the held-out report split; "
-            f"development runs use 1-{DEV_MAX_BUNDLE} (ADR-016)"
-        )
+    if split == "dev":
+        if max(numbers) > DEV_MAX_BUNDLE:
+            raise ValueError(
+                f"bundles above {DEV_MAX_BUNDLE} are the held-out report split; "
+                f"development runs use 1-{DEV_MAX_BUNDLE} (ADR-016)"
+            )
+    elif split == "test":
+        if min(numbers) <= DEV_MAX_BUNDLE or max(numbers) > TEST_MAX_BUNDLE:
+            raise ValueError(
+                f"the test split is bundles {DEV_MAX_BUNDLE + 1}-{TEST_MAX_BUNDLE}; "
+                f"tuning uses 1-{DEV_MAX_BUNDLE} (ADR-018)"
+            )
+    else:
+        raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
     return sorted(set(numbers))
 
 
 def _dump(path: Path, obj: Any) -> None:
+    """Write JSON atomically: a file that exists is complete, even after Ctrl+C."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=1, sort_keys=True) + "\n")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(obj, indent=1, sort_keys=True) + "\n")
+    os.replace(tmp, path)
+
+
+def check_config(out: Path, config: dict[str, Any]) -> None:
+    path = out / "run_config.json"
+    if path.exists():
+        old = json.loads(path.read_text())
+        if old != config:
+            diff = sorted(k for k in set(old) | set(config) if old.get(k) != config.get(k))
+            raise ConfigMismatch(
+                f"{out} holds a run with another configuration ({', '.join(diff)}); "
+                "use a new --out folder"
+            )
 
 
 def run(
-    rendered: Path, bundles: list[int], out: Path, backend: Backend, bbox_mode: str
+    rendered: Path,
+    bundles: list[int],
+    out: Path,
+    backend: Backend,
+    bbox_mode: str,
+    max_side: int = 0,
+    split: str = "dev",
+    resume: bool = False,
 ) -> dict[str, Any]:
     template, prompt_sha = load_prompt()
-    pages = []
+    config = {
+        "backend": backend.name,
+        "model": getattr(backend, "model", None),
+        "bbox_mode": bbox_mode,
+        "max_side": max_side,
+        "prompt_version": PROMPT_NAME,
+        "prompt_sha256": prompt_sha,
+        "split": split,
+    }
+    if resume:
+        check_config(out, config)
+    _dump(out / "run_config.json", config)
+    pngs = []
     for n in bundles:
         folder = rendered / f"bundle_{n:04d}"
-        pngs = sorted(folder.glob("*.png"))
-        if not pngs:
+        found = sorted(folder.glob("*.png"))
+        if not found:
             raise FileNotFoundError(f"no pages in {folder}")
-        for png in pngs:
-            record = extract_page(png, backend, bbox_mode, template, prompt_sha)
-            _dump(out / folder.name / f"{png.stem}.json", record)
-            pages.append(record)
-            status = "ok" if record["valid"] else f"ERROR {record['error']}"
-            print(f"{record['source_png']}: {record['seconds']}s {status}", flush=True)
+        pngs.extend(found)
+    pages, skipped = [], 0
+    for i, png in enumerate(pngs, start=1):
+        path = out / png.parent.name / f"{png.stem}.json"
+        if resume and path.exists():
+            pages.append(json.loads(path.read_text()))
+            skipped += 1
+            continue
+        record = extract_page(png, backend, bbox_mode, template, prompt_sha, max_side)
+        _dump(path, record)
+        pages.append(record)
+        status = "ok" if record["valid"] else f"ERROR {record['error']}"
+        print(
+            f"[{i}/{len(pngs)}] {record['source_png']}: {record['seconds']}s {status}", flush=True
+        )
+    if skipped:
+        print(f"resumed: {skipped} pages already written, {len(pages) - skipped} new", flush=True)
     seconds = [Decimal(p["seconds"]) for p in pages]
     first = pages[0]
     summary = {
@@ -306,6 +416,8 @@ def run(
         "prompt_version": PROMPT_NAME,
         "prompt_sha256": prompt_sha,
         "bbox_mode": bbox_mode,
+        "max_side": max_side,
+        "split": split,
         "bundles": bundles,
         "pages": len(pages),
         "pages_valid": sum(p["valid"] for p in pages),
@@ -328,17 +440,36 @@ def main(argv=None) -> int:
     ap.add_argument("--rendered", default="data/rendered/v1")
     ap.add_argument("--bundles", required=True, help="e.g. 1-5 or 1,3,7 (at most 100)")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--split", choices=SPLITS, default="dev", help="test allows only 101-200")
+    ap.add_argument("--max-side", type=int, default=0, help="long side in px; 0 = full size")
+    ap.add_argument("--resume", action="store_true", help="skip pages already written")
     args = ap.parse_args(argv)
+    out = Path(args.out)
     try:
-        bundles = parse_bundles(args.bundles)
+        bundles = parse_bundles(args.bundles, args.split)
+        if args.max_side < 0:
+            raise ValueError(f"--max-side must be 0 or positive, got {args.max_side}")
         bbox_mode = os.environ.get("BBOX_MODE", "")
         if bbox_mode not in BBOX_MODES:
             raise SettingsError(f"BBOX_MODE must be one of {BBOX_MODES}, got {bbox_mode!r}")
         backend = get_backend(os.environ)
-    except (ValueError, SettingsError) as e:
+        summary = run(
+            Path(args.rendered),
+            bundles,
+            out,
+            backend,
+            bbox_mode,
+            max_side=args.max_side,
+            split=args.split,
+            resume=args.resume,
+        )
+    except (ValueError, SettingsError, ConfigMismatch) as e:
         print(f"error: {e}")
         return 2
-    summary = run(Path(args.rendered), bundles, Path(args.out), backend, bbox_mode)
+    except KeyboardInterrupt:
+        written = len(list(out.glob("bundle_*/*.json")))
+        print(f"\nstopped: {written} pages written in {out}; run the same command to resume")
+        return 130
     print(json.dumps(summary, indent=1, sort_keys=True))
     return 0 if summary["pages_valid"] else 1
 

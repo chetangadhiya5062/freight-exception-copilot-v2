@@ -4,7 +4,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M08.2 - E1 evaluation
+- **Current step:** M08.2 - E1 evaluation (harness built; gate pending: Chetan runs `make e1-test`, ~4.7 h, resumable)
 - **Next step:** M09.1 - CBP rulings test set
 
 ## Status board
@@ -119,6 +119,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M08.2 (gate pending): held-out test split vs dev tuning, exact-match accuracy, deterministic normalisation, precision/recall/F1 with null predictions, IoU hit rate vs median IoU, pre-registered selection rules, image downscaling and vision-token cost, paired comparison of two systems, confidence thresholds and review routing, resumable batch jobs, atomic writes (os.replace), SIGINT/KeyboardInterrupt and exit codes (2, 130)
 - M08.1: vision-language models, image tokens and prompt evaluation vs generation time, KV/prompt cache, context window (num_ctx) and GPU offload, thinking models and chat templates (assistant prefill), constrained decoding with a JSON schema, temperature and seed, strict schema validation (Pydantic strict types, extra=forbid), normalised vs pixel coordinates, IoU and hit rate, OCR (Tesseract TSV) plus label rules as a baseline, dependency injection of transports for testing, timeouts without retries, dev vs held-out split, train/test leakage (never sending ground truth)
 - M07.1: raster vs vector PDFs (image-only PDF, text layer), pixels, dpi and page size, bounding boxes (x0, y0, x1, y1; origin top-left), ink box vs text box (side bearings), rotation matrices and axis-aligned envelopes, resampling (bicubic), Gaussian blur, speckle noise, alpha compositing, layout variation, deterministic output (seeded RNG, no PDF dates, library version pinning), visual overlays as a check, mutation checks
 - M06.2: precision, recall and F1 from TP/FP/FN, per-class vs micro-averaged metrics, zero-denominator handling, negative controls as false-alarm probes, flag-everything baseline, label mapping (findings -> labels), byte-stable results (Decimal ratios, no timestamps), regression test on committed results, mutation checks on the system under test, why perfect scores on synthetic data are a warning sign
@@ -135,6 +136,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M08.2 - E1 evaluation (2026-10-16)
+**Phase / milestone:** Phase 2 / M08 Extraction, experiment E1
+**Goal:** Compare qwen3-vl:4b with the Tesseract baseline on held-out bundles 101-200, scored against the printed values (boxes.json)
+**Gate:** E1 table on 50 pages in `results/` - NOT MET, PENDING `make e1-test` (no page of bundles 101-200 extracted yet; results/m08_e1.* and ledger rows follow the complete run). Evidence so far: `make e1-report` -> `error: no run_config.json in data/extracted/e1-test/tesseract`, exit 2; `extract --split test --bundles 1-5` -> `error: the test split is bundles 101-200`, exit 2. Dev tuning only, not a result: `make e1-sweep` on bundles 6,7,9,10,12,16 (30 pages, 156 fields, 0 page errors) -> `**Chosen max side for ollama: 0**`, since at 1280 the box hit rate was 0.917, below the floor of 0.929 (0.949 full - 0.020). s/page: full 33.946, 1280 21.492, 1024 19.697, 768 20.305. A re-score was byte-identical (json sha256 2df1ca90…). Preflight: `ok: max side 0 matches`; 1280 -> refused. Live Ctrl+C on dev bundle 11: `timeout -s INT 50` -> `stopped: 1 pages written ...`; re-run -> `resumed: 1 pages already written, 4 new`, 5/5 valid; `--max-side 1024` on the same folder -> `another configuration (max_side)`, exit 2. Tests: `REQUIRE_DB=1 uv run --env-file .env pytest -q` -> `1204 passed`; ruff `All checks passed!`, `61 files already formatted`; coverage e1.py 90%, extract.py 96%, settlement+rates 100%. Mutation checks: 15 mutants, 14 caught: container rule removed 5 fail; resume skip removed 3; no completeness check 1; uncaught Ctrl+C interrupts pytest, rc 2. One survivor: the `valid` guard in field_rows, which is equivalent because error pages carry no fields.
+**Files:** src/freight_exceptions/e1.py - normalisation, per-field scoring, breakdowns, F1, routing, paired counts, size sweep and rule, preflight, report guards, CLI; src/freight_exceptions/extract.py - `--split test`, `--max-side` with box mapping, `--resume`, atomic writes, run_config check, Ctrl+C exit 130; tests/test_e1.py - 38 tests; tests/test_extract.py - +15 tests; Makefile - e1-sweep, e1-test, e1-report, E1_MAX_SIDE=0; results/m08_e1_size_sweep.{json,md} - dev-only size sweep; README.md; docs/decisions/ADRs.md - ADR-018
+**Concepts used:** held-out split, exact match, normalisation, IoU hit rate, pre-registered rule, resumable run, atomic write, SIGINT
+**Decisions:** VLM at full size by the rule fixed before the sweep - 1280 lost box hits - faster smaller sizes rejected; resume skips error pages - no retries - retry on resume rejected; report only from a complete 101-200 run with one digest and prompt - partial or mixed runs rejected; names keep their case in normalisation - case-folding would hide consignee format differences (ADR-018)
+**How to run:** in a separate terminal: `make e1-test` (OCR ~3 min, then VLM ~494 x 34 s ≈ 4.7 h; Ctrl+C stops, the same command resumes; ends with `make e1-report`) ; `make e1-report` ; `make e1-sweep` (dev; already done, resumes instantly) ; `uv run pytest -v tests/test_e1.py tests/test_extract.py`
+**Tests:** added 53 (38 e1, 15 extract), total passing 1204
+**Numbers:** none in the ledger yet - E1 rows are added from results/m08_e1.{json,md} after the complete test run
+**Problems and fixes:** smaller images were not proportionally faster (768 px 20.3 s vs 1024 px 19.7 s) - output generation dominates below 1280; the page resumed after Ctrl+C took 4.6 s (Ollama prompt cache of the interrupted request) - noted in ADR-018; the full suite took 337 s while the sweep used the machine, 241 s after
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** finish M08.2 after `make e1-test` (read results/m08_e1.*, ledger rows, tick Built), then M09.1 - CBP rulings test set
 
 ## M08.1 - VLM extraction (2026-10-16)
 **Phase / milestone:** Phase 2 / M08 Extraction, experiment E1

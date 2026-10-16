@@ -10,8 +10,10 @@ import pytest
 from PIL import Image
 from pydantic import ValidationError
 
+from freight_exceptions import extract
 from freight_exceptions.extract import (
     FIELDS,
+    ConfigMismatch,
     json_schema,
     load_prompt,
     main,
@@ -22,6 +24,7 @@ from freight_exceptions.extract import (
     postprocess,
     render_prompt,
     run,
+    sent_size,
     strip_to_json,
 )
 from freight_exceptions.modelio import FakeBackend, RawPageResult
@@ -160,6 +163,27 @@ def test_bbox_mapping():
     assert map_bbox([10, 20, 30, 40], "pixels", (1275, 1650)) == [10, 20, 30, 40]
     assert map_bbox([100, 200, 500, 1000], "norm1000", (1275, 1650)) == [128, 330, 638, 1650]
     assert map_bbox([1, 2, 3, 4], "untrusted", (1275, 1650)) is None
+    # pixel boxes from a downscaled image: 100*1275/791 = 161.19, 200*1650/1024 = 322.27,
+    # 300*1275/791 = 483.57, 220*1650/1024 = 354.49
+    page, sent = (1275, 1650), (791, 1024)
+    assert map_bbox([100, 200, 300, 220], "pixels", page, sent) == [161, 322, 484, 354]
+    assert map_bbox([100, 200, 300, 220], "pixels", page, page) == [100, 200, 300, 220]
+    assert map_bbox([100, 200, 500, 1000], "norm1000", page, sent) == [128, 330, 638, 1650]
+
+
+@pytest.mark.parametrize(
+    "size, max_side, expected",
+    [
+        ((1275, 1650), 0, (1275, 1650)),
+        ((1275, 1650), 2000, (1275, 1650)),
+        ((1275, 1650), 1650, (1275, 1650)),
+        ((1275, 1650), 1024, (791, 1024)),  # 1275*1024/1650 = 791.27
+        ((1275, 1650), 768, (593, 768)),  # 1275*768/1650 = 593.45
+        ((1650, 1275), 1280, (1280, 989)),  # 1275*1280/1650 = 989.09
+    ],
+)
+def test_sent_size(size, max_side, expected):
+    assert sent_size(size, max_side) == expected
 
 
 def test_untrusted_boxes_are_kept_raw_but_not_used_as_evidence():
@@ -208,6 +232,21 @@ def test_bundles_above_100_are_refused():
 def test_cli_refuses_held_out_bundles(tmp_path, capsys):
     assert main(["--bundles", "101", "--out", str(tmp_path)]) == 2
     assert "held-out" in capsys.readouterr().out
+
+
+def test_test_split_allows_only_101_to_200():
+    assert parse_bundles("101-200", "test") == list(range(101, 201))
+    for spec in ("100-101", "5", "201", "150-201"):
+        with pytest.raises(ValueError, match="test split"):
+            parse_bundles(spec, "test")
+    with pytest.raises(ValueError, match="split must be"):
+        parse_bundles("1", "train")
+
+
+def test_cli_test_split_refuses_dev_bundles(tmp_path, capsys):
+    assert main(["--split", "test", "--bundles", "5", "--out", str(tmp_path)]) == 2
+    assert "test split" in capsys.readouterr().out
+    assert main(["--max-side", "-1", "--bundles", "5", "--out", str(tmp_path)]) == 2
 
 
 @pytest.fixture
@@ -274,3 +313,118 @@ def test_ground_truth_and_boxes_are_never_read_or_sent(rendered, tmp_path, monke
             "prompt_version",
             "json_schema",
         }
+
+
+def test_downscaled_page_is_sent_and_boxes_map_back(rendered, tmp_path):
+    sizes = []
+
+    def respond(req):
+        with Image.open(io.BytesIO(req.image_png)) as im:
+            sizes.append(im.size)
+        return answer(req.doc_type)
+
+    backend = FakeBackend(responses=respond, bbox_units="pixels")
+    summary = run(rendered, [1], tmp_path / "out", backend, "untrusted", max_side=1024)
+    assert sizes == [(791, 1024), (791, 1024)]
+    assert summary["max_side"] == 1024
+    page = json.loads((tmp_path / "out" / "bundle_0001" / "02_packing_list.json").read_text())
+    assert (page["page_size"], page["image_size_sent"], page["max_side"]) == (
+        [1275, 1650],
+        [791, 1024],
+        1024,
+    )
+    assert page["fields"]["quantity"]["bbox_raw"] == [100, 200, 300, 220]
+    assert page["fields"]["quantity"]["bbox"] == [161, 322, 484, 354]
+
+
+def test_resume_skips_written_pages_without_calling_the_backend(rendered, tmp_path):
+    out = tmp_path / "out"
+    run(rendered, [1], out, FakeBackend(responses=lambda req: answer(req.doc_type)), "norm1000")
+    first = (out / "bundle_0001" / "01_commercial_invoice.json").read_bytes()
+    again = FakeBackend(responses=lambda req: answer(req.doc_type))
+    summary = run(rendered, [1], out, again, "norm1000", resume=True)
+    assert again.requests == [] and summary["pages"] == 2
+    assert (out / "bundle_0001" / "01_commercial_invoice.json").read_bytes() == first
+    (out / "bundle_0001" / "02_packing_list.json").unlink()
+    third = FakeBackend(responses=lambda req: answer(req.doc_type))
+    run(rendered, [1], out, third, "norm1000", resume=True)
+    assert [r.doc_type for r in third.requests] == ["packing_list"]
+
+
+def test_resume_does_not_retry_error_pages(rendered, tmp_path):
+    out = tmp_path / "out"
+    run(rendered, [1], out, FakeBackend(responses=lambda r: "", error="timed out"), "norm1000")
+    again = FakeBackend(responses=lambda req: answer(req.doc_type))
+    summary = run(rendered, [1], out, again, "norm1000", resume=True)
+    assert again.requests == [] and summary["pages_error"] == 2
+
+
+def test_resume_refuses_another_configuration(rendered, tmp_path):
+    out = tmp_path / "out"
+    run(rendered, [1], out, FakeBackend(responses=lambda req: answer(req.doc_type)), "norm1000")
+    other = FakeBackend(responses=lambda req: answer(req.doc_type))
+    with pytest.raises(ConfigMismatch, match="max_side"):
+        run(rendered, [1], out, other, "norm1000", max_side=1024, resume=True)
+    with pytest.raises(ConfigMismatch, match="bbox_mode"):
+        run(rendered, [1], out, other, "pixels", resume=True)
+    assert other.requests == []
+
+
+def stopping_backend(after: int) -> FakeBackend:
+    calls = []
+
+    def respond(req):
+        calls.append(req.doc_type)
+        if len(calls) > after:
+            raise KeyboardInterrupt
+        return answer(req.doc_type)
+
+    return FakeBackend(responses=respond)
+
+
+def test_ctrl_c_keeps_written_pages_and_resumes(rendered, tmp_path, monkeypatch, capsys):
+    out = tmp_path / "out"
+    monkeypatch.setenv("BBOX_MODE", "norm1000")
+    monkeypatch.setattr(extract, "get_backend", lambda env: stopping_backend(after=1))
+    args = ["--rendered", str(rendered), "--bundles", "1", "--out", str(out), "--resume"]
+    assert main(args) == 130
+    assert "1 pages written" in capsys.readouterr().out
+    assert [p.name for p in (out / "bundle_0001").iterdir()] == ["01_commercial_invoice.json"]
+    resumed = FakeBackend(responses=lambda req: answer(req.doc_type))
+    monkeypatch.setattr(extract, "get_backend", lambda env: resumed)
+    assert main(args) == 0
+    assert [r.doc_type for r in resumed.requests] == ["packing_list"]
+    assert json.loads((out / "run.json").read_text())["pages_valid"] == 2
+
+
+def test_interrupted_write_leaves_no_page_file(rendered, tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    real_replace = extract.os.replace
+    calls = []
+
+    def replace(src, dst):
+        calls.append(dst)
+        if len(calls) == 2:  # 1st is run_config.json, 2nd the first page
+            raise KeyboardInterrupt
+        real_replace(src, dst)
+
+    monkeypatch.setattr(extract.os, "replace", replace)
+    with pytest.raises(KeyboardInterrupt):
+        run(rendered, [1], out, FakeBackend(responses=lambda r: answer(r.doc_type)), "norm1000")
+    monkeypatch.undo()
+    assert not (out / "bundle_0001" / "01_commercial_invoice.json").exists()
+    again = FakeBackend(responses=lambda req: answer(req.doc_type))
+    run(rendered, [1], out, again, "norm1000", resume=True)
+    assert len(again.requests) == 2
+
+
+def test_cli_refuses_config_mismatch(rendered, tmp_path, monkeypatch, capsys):
+    out = tmp_path / "out"
+    monkeypatch.setenv("BBOX_MODE", "norm1000")
+    monkeypatch.setattr(
+        extract, "get_backend", lambda env: FakeBackend(responses=lambda r: answer(r.doc_type))
+    )
+    base = ["--rendered", str(rendered), "--bundles", "1", "--out", str(out), "--resume"]
+    assert main(base) == 0
+    assert main(base + ["--max-side", "768"]) == 2
+    assert "another configuration" in capsys.readouterr().out
