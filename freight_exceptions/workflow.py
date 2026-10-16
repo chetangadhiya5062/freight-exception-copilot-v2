@@ -1,0 +1,294 @@
+"""Case workflow: explicit state machine, approval gate bound to payload hashes,
+idempotent execution against a mock tool server, and post-action verification.
+
+In the MVP this logic moves into a durable workflow engine (e.g. Temporal) and
+the mock tools become MCP servers; the contracts stay the same.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from enum import Enum
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+from .audit import AuditLog, canonical, sha256
+from .dd_invoice import check_invoice
+from .models import Document, Finding, Proposal, ProposedAction
+from .rates import RateTable, RateNotFound
+from .reconcile import reconcile
+from .settlement import FreeTimeRule, demurrage, duty, hmf, mpf
+from .tariff_tree import ProductFacts, load_tree, search
+
+
+class State(str, Enum):
+    OPEN = "OPEN"
+    INVESTIGATING = "INVESTIGATING"
+    WAITING_DOCS = "WAITING_DOCS"
+    PROPOSED = "PROPOSED"
+    AWAITING_APPROVAL = "AWAITING_APPROVAL"
+    EXECUTING = "EXECUTING"
+    VERIFYING = "VERIFYING"
+    RESOLVED = "RESOLVED"
+    ESCALATED = "ESCALATED"
+
+
+ALLOWED = {
+    State.OPEN: {State.INVESTIGATING, State.ESCALATED},
+    State.INVESTIGATING: {State.WAITING_DOCS, State.PROPOSED, State.ESCALATED},
+    State.WAITING_DOCS: {State.INVESTIGATING, State.ESCALATED},
+    State.PROPOSED: {State.AWAITING_APPROVAL, State.ESCALATED},
+    State.AWAITING_APPROVAL: {State.EXECUTING, State.INVESTIGATING, State.ESCALATED},
+    State.EXECUTING: {State.VERIFYING, State.ESCALATED},
+    State.VERIFYING: {State.RESOLVED, State.INVESTIGATING, State.ESCALATED},
+    State.RESOLVED: set(),
+    State.ESCALATED: {State.INVESTIGATING},
+}
+
+REQUIRED_DOCS = {"commercial_invoice", "packing_list", "house_bl", "entry_summary_draft"}
+
+
+class InvalidTransition(RuntimeError):
+    pass
+
+
+class ApprovalError(PermissionError):
+    pass
+
+
+def payload_hash(payload: dict) -> str:
+    return sha256(canonical(payload))
+
+
+def idempotency_key(case_id: str, action_type: str, payload: dict) -> str:
+    return sha256(canonical({"case": case_id, "type": action_type, "payload": payload}))[:32]
+
+
+@dataclass
+class Approval:
+    action_index: int
+    approver: str
+    role: str
+    decision: str          # approve | reject
+    payload_hash: str
+    licence_id: Optional[str] = None
+
+
+# ------------------------------------------------------------------ mock tools
+
+class MockToolServer:
+    """Stands in for MCP servers (TMS, broker system, carrier). Writes are
+    recorded by idempotency key; `timeout_after_apply` simulates the classic
+    'did it go through?' failure."""
+
+    def __init__(self, timeout_after_apply: Optional[set[str]] = None):
+        self.applied: dict[str, dict] = {}
+        self.timeout_after_apply = set(timeout_after_apply or set())
+        self.calls: list[tuple[str, str]] = []
+
+    def execute(self, action_type: str, payload: dict, idem_key: str) -> dict:
+        self.calls.append((action_type, idem_key))
+        if idem_key in self.applied:          # server-side idempotency
+            return {"status": "already_applied", "ref": self.applied[idem_key]["ref"]}
+        ref = f"{action_type.upper()}-{len(self.applied) + 1:04d}"
+        self.applied[idem_key] = {"action_type": action_type, "payload": payload, "ref": ref}
+        if action_type in self.timeout_after_apply:
+            self.timeout_after_apply.discard(action_type)
+            raise TimeoutError(f"{action_type}: no response (but the write was applied)")
+        return {"status": "applied", "ref": ref}
+
+    def status(self, idem_key: str) -> Optional[dict]:
+        return self.applied.get(idem_key)
+
+
+# ------------------------------------------------------------------ case
+
+@dataclass
+class Case:
+    case_id: str
+    container_no: str
+    exception_type: str
+    state: State = State.OPEN
+    findings: list[Finding] = field(default_factory=list)
+    proposal: Optional[Proposal] = None
+    approvals: list[Approval] = field(default_factory=list)
+    executions: dict[int, dict] = field(default_factory=dict)
+    audit: AuditLog = field(default_factory=AuditLog)
+    context: dict[str, Any] = field(default_factory=dict)
+
+    def move(self, to: State, actor: str = "workflow", why: str = "") -> None:
+        if to not in ALLOWED[self.state]:
+            raise InvalidTransition(f"{self.state.value} -> {to.value} not allowed")
+        self.audit.append(self.case_id, actor, "state_change",
+                          {"from": self.state.value, "to": to.value, "why": why})
+        self.state = to
+
+
+# ------------------------------------------------------------------ steps
+
+def load_scenario(folder: str | Path) -> dict:
+    folder = Path(folder)
+    read = lambda name: json.loads((folder / name).read_text(encoding="utf-8"))
+    docs = [Document.from_json(json.loads(p.read_text(encoding="utf-8")))
+            for p in sorted((folder / "documents").glob("*.json"))]
+    return {"shipment": read("shipment.json"), "events": read("events.json"),
+            "contract": read("contract.json"), "dd_invoice": read("dd_invoice.json"),
+            "product": read("product_facts.json"), "documents": docs}
+
+
+def investigate(case: Case, scenario: dict, rates: RateTable, tree_path: str | Path, as_of: date) -> Case:
+    """Read-only investigation: everything here is safe to run without approval."""
+    case.move(State.INVESTIGATING, "supervisor", "event classified as " + case.exception_type)
+    docs: list[Document] = scenario["documents"]
+    missing = REQUIRED_DOCS - {d.doc_type for d in docs}
+    if missing:
+        case.context["missing_docs"] = sorted(missing)
+        case.move(State.WAITING_DOCS, "document_audit", f"missing {sorted(missing)}")
+        return case
+
+    # 1. reconcile documents
+    case.findings = reconcile(docs)
+    case.audit.append(case.case_id, "document_audit", "reconciled",
+                      [f.to_dict() for f in case.findings])
+
+    # 2. classification by vectorless tree search
+    tree = load_tree(tree_path)
+    p = scenario["product"]
+    sr = search(tree, ProductFacts(p["description"], p.get("attributes", {})))
+    case.context["classification"] = sr
+    case.audit.append(case.case_id, "customs_compliance", "tree_search",
+                      {"candidates": [(c.code, c.path) for c in sr.candidates], "rejected": sr.rejected})
+
+    # 3. deterministic settlement
+    ship = scenario["shipment"]
+    entry_date = date.fromisoformat(ship["entry_date"])
+    value = Decimal(str(ship["entered_value_usd"]))
+    origin = ship["country_of_origin"]
+    by_type = {d.doc_type: d for d in docs}
+    declared = by_type["entry_summary_draft"].get("hts_code").value
+    money: dict[str, Any] = {}
+    try:
+        d_declared = duty(rates, declared, value, entry_date, origin)
+        money["duty_as_declared"] = d_declared.total_duty
+        if sr.candidates:
+            d_best = duty(rates, sr.candidates[0].code, value, entry_date, origin)
+            money["duty_as_proposed"] = d_best.total_duty
+            money["duty_delta"] = d_best.total_duty - d_declared.total_duty
+        money["mpf"] = mpf(rates, value, entry_date)
+        money["hmf"] = hmf(rates, value, entry_date)
+    except RateNotFound as e:   # never fall back to a guess
+        case.context["rate_error"] = str(e)
+        case.move(State.ESCALATED, "settlement", str(e))
+        return case
+
+    rule = FreeTimeRule.from_json(scenario["contract"]["free_time"])
+    discharge = date.fromisoformat(ship["discharged_on"])
+    dem = demurrage(rule, discharge, as_of)
+    money["demurrage_accrued"] = dem.total
+    money["demurrage_next_day"] = dem.next_day_rate
+    case.context["demurrage"] = dem
+    case.context["dd_check"] = check_invoice(scenario["dd_invoice"], rule, discharge)
+    case.context["money"] = money
+    case.audit.append(case.case_id, "settlement", "computed", money)
+    return case
+
+
+def propose(case: Case, scenario: dict) -> Case:
+    ship = scenario["shipment"]
+    by_rule = {f.rule_id: f for f in case.findings}
+    actions: list[ProposedAction] = []
+    sr = case.context["classification"]
+    dem = case.context["demurrage"]
+    dd = case.context["dd_check"]
+
+    if "WEIGHT_VARIANCE" in by_rule:
+        f = by_rule["WEIGHT_VARIANCE"]
+        actions.append(ProposedAction(
+            "request_bl_correction", "carrier",
+            {"bl_number": ship["house_bl"], "field": "gross_weight_kg",
+             "current": f.values.get("house_bl"), "requested": f.values.get("packing_list")},
+            "write", "coordinator",
+            f.hypothesis or "B/L weight differs from packing list"))
+    if "HTS_MISMATCH" in by_rule and sr.candidates:
+        best = sr.candidates[0]
+        actions.append(ProposedAction(
+            "correct_entry_classification", "broker_system",
+            {"entry_no": ship["entry_no"], "line": 1, "from_hts": by_rule["HTS_MISMATCH"].values["entry_summary_draft"],
+             "to_hts": best.code,
+             "mechanism": "amend before summary filing; PSC if already filed (300-day window, before liquidation)"},
+            "regulated_write", "licensed_broker",
+            "Tree search path " + " > ".join(c for c, _ in best.path)))
+    if dd.disputable:
+        actions.append(ProposedAction(
+            "send_dd_dispute", "carrier",
+            {"invoice_id": dd.invoice_id, "defects": dd.defects, "dispute_by": str(dd.dispute_by)},
+            "write", "finance", "Invoice fails FMC billing-rule checks"))
+    actions.append(ProposedAction(
+        "update_erp_status", "erp",
+        {"container_no": case.container_no, "status": "HOLD_UNDER_RESOLUTION",
+         "free_time_ended": str(dem.last_free_day)},
+        "write", "coordinator", "Keep ERP in step with the case"))
+
+    facts = [f"{f.rule_id}: {f.message} {f.values}" for f in case.findings if f.severity != "info"]
+    facts.append(f"Last free day {dem.last_free_day}; {dem.chargeable_days} chargeable days so far")
+    assumptions = [f.hypothesis for f in case.findings if f.hypothesis]
+    if sr.candidates and sr.candidates[0].unknown_attributes:
+        assumptions.append("Unverified product attributes: " + ", ".join(sr.candidates[0].unknown_attributes))
+    case.proposal = Proposal(case.case_id, facts, assumptions, case.findings, case.context["money"], actions,
+                             open_questions=["Has the entry summary already been filed? (decides amend vs PSC)"])
+    case.audit.append(case.case_id, "supervisor", "proposal",
+                      {"actions": [a.__dict__ for a in actions], "assumptions": assumptions})
+    case.move(State.PROPOSED, "supervisor", f"{len(actions)} actions proposed")
+    case.move(State.AWAITING_APPROVAL, "supervisor", "waiting for human decision")
+    return case
+
+
+def approve(case: Case, action_index: int, approver: str, role: str, decision: str = "approve",
+            licence_id: Optional[str] = None) -> Approval:
+    if case.state != State.AWAITING_APPROVAL:
+        raise ApprovalError(f"case is {case.state.value}, not awaiting approval")
+    action = case.proposal.actions[action_index]
+    if role != action.required_role:
+        raise ApprovalError(f"{action.action_type} needs role {action.required_role}, got {role}")
+    if action.risk == "regulated_write" and not licence_id:
+        raise ApprovalError("regulated customs action requires a licensed broker licence id")
+    a = Approval(action_index, approver, role, decision, payload_hash(action.payload), licence_id)
+    case.approvals.append(a)
+    case.audit.append(case.case_id, approver, "approval", a.__dict__)
+    return a
+
+
+def execute(case: Case, tools: MockToolServer) -> Case:
+    approved = {a.action_index: a for a in case.approvals if a.decision == "approve"}
+    if not approved:
+        raise ApprovalError("nothing approved")
+    case.move(State.EXECUTING, "workflow", f"{len(approved)} approved actions")
+    for idx, appr in sorted(approved.items()):
+        action = case.proposal.actions[idx]
+        if payload_hash(action.payload) != appr.payload_hash:
+            raise ApprovalError(f"payload of action {idx} changed after approval")
+        key = idempotency_key(case.case_id, action.action_type, action.payload)
+        try:
+            result = tools.execute(action.action_type, action.payload, key)
+        except TimeoutError as e:
+            # never blind-retry a write: ask the target whether it was applied
+            case.audit.append(case.case_id, "workflow", "timeout", {"action": idx, "error": str(e)})
+            status = tools.status(key)
+            result = ({"status": "applied_confirmed_after_timeout", "ref": status["ref"]} if status
+                      else tools.execute(action.action_type, action.payload, key))
+        case.executions[idx] = {"key": key, **result}
+        case.audit.append(case.case_id, "workflow", "executed", {"action": idx, **case.executions[idx]})
+    case.move(State.VERIFYING, "workflow", "re-reading external state")
+    return case
+
+
+def verify(case: Case, tools: MockToolServer) -> Case:
+    ok = all(tools.status(e["key"]) is not None for e in case.executions.values())
+    if ok:
+        case.move(State.RESOLVED, "workflow", "all actions confirmed in target systems")
+    else:
+        case.move(State.INVESTIGATING, "workflow", "verification mismatch")
+    return case

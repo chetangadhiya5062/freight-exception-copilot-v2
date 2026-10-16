@@ -1,0 +1,104 @@
+{
+  "_note": "Curated SUBSET of the US Harmonized Tariff Schedule for prototype testing only. Descriptions abridged from the official HTS; 'keywords' are our own node summaries; 'constraints' encode legal-note tests as explicit checks. Verify against the current USITC HTS before any real use.",
+  "root": {
+    "code": "HTS",
+    "description": "Harmonized Tariff Schedule of the United States (curated subset)",
+    "children": [
+      {
+        "code": "84",
+        "description": "Nuclear reactors, boilers, machinery and mechanical appliances; parts thereof",
+        "keywords": ["machine", "computer", "server", "processor", "cpu", "printer", "data", "processing"],
+        "children": [
+          {
+            "code": "8443",
+            "description": "Printing machinery; other printers, copying machines and facsimile machines, whether or not combined; parts and accessories thereof",
+            "keywords": ["printer", "copier", "fax", "printing"]
+          },
+          {
+            "code": "8471",
+            "description": "Automatic data processing machines and units thereof; magnetic or optical readers, machines for transcribing data onto data media in coded form and machines for processing such data, not elsewhere specified or included",
+            "keywords": ["computer", "server", "laptop", "processor", "cpu", "data", "processing"],
+            "children": [
+              {
+                "code": "8471.30.0100",
+                "description": "Portable automatic data processing machines, weighing not more than 10 kg, consisting of at least a central processing unit, a keyboard and a display",
+                "keywords": ["laptop", "notebook", "portable", "tablet"],
+                "notes": "Must be portable, <= 10 kg, and include CPU, keyboard and display.",
+                "constraints": {"portable": {"equals": true}, "unit_weight_kg": {"max": 10}, "has_keyboard": {"equals": true}, "has_display": {"equals": true}}
+              },
+              {
+                "code": "8471.4",
+                "description": "Other automatic data processing machines",
+                "keywords": ["desktop", "workstation", "system"],
+                "children": [
+                  {
+                    "code": "8471.41.01",
+                    "description": "Comprising in the same housing at least a central processing unit and an input and output unit, whether or not combined",
+                    "keywords": ["desktop", "all-in-one"],
+                    "constraints": {"has_keyboard": {"equals": true}, "has_display": {"equals": true}}
+                  },
+                  {
+                    "code": "8471.49.00",
+                    "description": "Other, presented in the form of systems",
+                    "keywords": ["system"],
+                    "constraints": {"presented_as_system": {"equals": true}}
+                  }
+                ]
+              },
+              {
+                "code": "8471.50.01",
+                "description": "Processing units other than those of subheading 8471.41 or 8471.49, whether or not containing in the same housing one or two of the following types of unit: storage units, input units, output units",
+                "keywords": ["server", "rack", "blade", "processing", "processor", "cpu", "xeon"],
+                "children": [
+                  {
+                    "code": "8471.50.0110",
+                    "description": "With cathode-ray tube (CRT)",
+                    "keywords": ["crt"],
+                    "constraints": {"has_crt": {"equals": true}}
+                  },
+                  {
+                    "code": "8471.50.0150",
+                    "description": "Other",
+                    "keywords": ["server", "rack", "blade"]
+                  }
+                ]
+              },
+              {
+                "code": "8471.60",
+                "description": "Input or output units, whether or not containing storage units in the same housing",
+                "keywords": ["keyboard", "mouse", "monitor", "scanner"]
+              },
+              {
+                "code": "8471.70",
+                "description": "Storage units",
+                "keywords": ["storage", "disk", "drive", "ssd", "hdd"]
+              },
+              {
+                "code": "8471.80",
+                "description": "Other units of automatic data processing machines",
+                "keywords": ["unit", "module"]
+              }
+            ]
+          },
+          {
+            "code": "8473",
+            "description": "Parts and accessories (other than covers, carrying cases and the like) suitable for use solely or principally with machines of headings 8470 to 8472",
+            "keywords": ["part", "accessory", "motherboard", "memory", "module"]
+          }
+        ]
+      },
+      {
+        "code": "85",
+        "description": "Electrical machinery and equipment and parts thereof; sound recorders and reproducers, television image and sound recorders and reproducers, and parts and accessories of such articles",
+        "keywords": ["electrical", "telephone", "router", "switch", "network", "television"],
+        "children": [
+          {
+            "code": "8517",
+            "description": "Telephone sets, including smartphones; other apparatus for the transmission or reception of voice, images or other data, including apparatus for communication in a wired or wireless network",
+            "keywords": ["router", "switch", "network", "smartphone", "telephone", "modem"]
+          }
+        ]
+      }
+    ]
+  }
+}

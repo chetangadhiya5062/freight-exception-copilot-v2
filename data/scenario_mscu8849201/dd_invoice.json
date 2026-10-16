@@ -1,0 +1,16 @@
+{
+  "invoice_id": "DD-INV-77810",
+  "bl_number": "MEDUVN1234567",
+  "container_no": "MSCU8849201",
+  "billed_party_basis": "Consignee named on bill of lading",
+  "invoice_date": "2026-10-07",
+  "due_date": "2026-10-21",
+  "charge_start": "2026-10-02",
+  "charge_end": "2026-10-07",
+  "free_time_days": 3,
+  "rates": "Days 1-4 USD 175, day 5+ USD 300",
+  "total_amount_usd": "1300.00",
+  "dispute_contact": "https://carrier.example/dd-disputes",
+  "dispute_deadline": "2026-11-06",
+  "fmc_compliance_statement": null
+}

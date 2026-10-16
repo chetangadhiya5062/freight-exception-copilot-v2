@@ -1,0 +1,4 @@
+{
+  "description": "Rack-mount server with 2 Xeon processors and 512 GB memory, no keyboard or display, for data centre use",
+  "attributes": {"portable": false, "unit_weight_kg": 46, "has_keyboard": false, "has_display": false, "presented_as_system": false, "has_crt": false}
+}

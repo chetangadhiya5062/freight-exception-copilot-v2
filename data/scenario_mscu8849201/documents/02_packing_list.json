@@ -1,0 +1,7 @@
+{"doc_id": "PL-88231", "doc_type": "packing_list", "extractor": "synthetic-v1",
+ "fields": {
+  "container_no": {"value": "MSCU 884920-1", "page": 1, "bbox": [400, 110, 520, 124], "confidence": 0.98},
+  "quantity": {"value": 40, "page": 1, "bbox": [300, 280, 330, 294], "confidence": 0.99},
+  "gross_weight_kg": {"value": 1840, "page": 1, "bbox": [380, 480, 440, 494], "confidence": 0.97},
+  "net_weight_kg": {"value": 1680, "page": 1, "bbox": [380, 500, 440, 514], "confidence": 0.72}
+ }}

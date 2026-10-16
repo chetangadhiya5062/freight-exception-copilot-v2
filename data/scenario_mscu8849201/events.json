@@ -1,0 +1,5 @@
+[
+  {"source": "EDI315", "source_msg_id": "315-88123", "event": "DISCHARGED", "occurred_at": "2026-09-28T14:05:00-07:00", "container_no": "MSCU8849201"},
+  {"source": "ACE_STATUS", "source_msg_id": "ACE-55801", "event": "HOLD", "detail": "Document review", "occurred_at": "2026-09-30T09:12:00-07:00", "container_no": "MSCU8849201"},
+  {"source": "TERMINAL_AVAILABILITY", "source_msg_id": "TA-7731", "event": "NOT_RELEASABLE", "detail": "Customs hold", "occurred_at": "2026-10-01T06:00:00-07:00", "container_no": "MSCU8849201"}
+]

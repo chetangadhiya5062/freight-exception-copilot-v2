@@ -1,0 +1,13 @@
+{
+  "contract_id": "SC-2026-EXAMPLE",
+  "carrier": "Example Ocean Carrier",
+  "free_time": {
+    "free_days": 4,
+    "starts": "day_after_discharge",
+    "exclude_weekends": false,
+    "tiers": [
+      {"from_day": 1, "to_day": 4, "rate_per_day": "175"},
+      {"from_day": 5, "to_day": null, "rate_per_day": "300"}
+    ]
+  }
+}

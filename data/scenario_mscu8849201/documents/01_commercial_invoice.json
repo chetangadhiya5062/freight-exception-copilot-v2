@@ -1,0 +1,11 @@
+{"doc_id": "CI-88231", "doc_type": "commercial_invoice", "extractor": "synthetic-v1",
+ "fields": {
+  "container_no": {"value": "MSCU8849201", "page": 1, "bbox": [400, 120, 520, 134], "confidence": 0.99},
+  "description": {"value": "Rack-mount server, 2x Xeon, 512GB", "page": 1, "bbox": [60, 300, 330, 314], "confidence": 0.97},
+  "quantity": {"value": 40, "page": 1, "bbox": [340, 300, 370, 314], "confidence": 0.99},
+  "gross_weight_kg": {"value": 1840, "page": 1, "bbox": [380, 520, 440, 534], "confidence": 0.98},
+  "total_value_usd": {"value": "150000.00", "page": 1, "bbox": [460, 560, 540, 574], "confidence": 0.99},
+  "hts_code": {"value": "8471.50.0150", "page": 1, "bbox": [60, 318, 150, 330], "confidence": 0.96},
+  "country_of_origin": {"value": "VN", "page": 1, "bbox": [60, 600, 120, 612], "confidence": 0.99},
+  "consignee": {"value": "Acme Data Centers Inc.", "page": 1, "bbox": [60, 160, 260, 174], "confidence": 0.99}
+ }}

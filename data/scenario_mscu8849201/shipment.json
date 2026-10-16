@@ -1,0 +1,15 @@
+{
+  "_note": "Synthetic shipment. All names and numbers are invented for testing.",
+  "shipment_id": "SHP-2026-000417",
+  "container_no": "MSCU8849201",
+  "house_bl": "HBL-SGN-55120",
+  "master_bl": "MEDUVN1234567",
+  "entry_no": "ABC-1234567-8",
+  "entry_date": "2026-09-30",
+  "entered_value_usd": "150000.00",
+  "country_of_origin": "VN",
+  "port_of_discharge": "USLAX",
+  "terminal": "Example Terminal LA",
+  "discharged_on": "2026-09-28",
+  "as_of": "2026-10-07"
+}

@@ -1,0 +1,15 @@
+{
+  "_note": "Effective-dated rates. Only verified entries are included; a missing key makes the calculator stop (RateNotFound) rather than guess. Re-verify before real use.",
+  "rates": [
+    {"key": "duty:8471.50.0150", "rate": "0", "valid_from": "2026-01-01", "valid_to": null,
+     "source": "USITC HTS 8471.50.01 general rate: Free"},
+    {"key": "duty:8471.30.0100", "rate": "0", "valid_from": "2026-01-01", "valid_to": null,
+     "source": "USITC HTS 8471.30.01 general rate: Free"},
+    {"key": "fee:MPF", "rate": "0.003464", "minimum": "33.58", "maximum": "651.50",
+     "valid_from": "2025-10-01", "valid_to": "2026-09-30", "source": "CBP user fees FY2026"},
+    {"key": "fee:MPF", "rate": "0.003464", "minimum": "34.58", "maximum": "670.86",
+     "valid_from": "2026-10-01", "valid_to": null, "source": "CBP user fees FY2027"},
+    {"key": "fee:HMF", "rate": "0.00125", "valid_from": "2000-01-01", "valid_to": null,
+     "source": "Harbor Maintenance Fee 0.125% of value (ocean port arrivals)"}
+  ]
+}

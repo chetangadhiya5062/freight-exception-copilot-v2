@@ -1,0 +1,96 @@
+# PROGRESS
+
+Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current position, the status board (Built), the Numbers ledger and the Learning backlog after every step. Chetan ticks Learned.
+
+## Current position
+- **Phase:** 1 - Engineering base
+- **Current step:** M01.1 - uv project
+- **Next step:** M01.2 - pre-commit and CI
+- **Building ahead of learning:** 0 milestones (limit: 1)
+
+## Status board
+
+| Step | Title | Built | Built on | Learned | Learned on |
+| --- | --- | --- | --- | --- | --- |
+| M00.1 | Starter in repo, 31 tests | [x] | 2026-10-14 | [ ] |  |
+| M00.2 | Domain primer (learn-only) | [ ] |  | [ ] |  |
+| M01.1 | uv project | [ ] |  | [ ] |  |
+| M01.2 | pre-commit and CI | [ ] |  | [ ] |  |
+| M02.1 | src layout and pytest | [ ] |  | [ ] |  |
+| M02.2 | Coverage and edge-case tests | [ ] |  | [ ] |  |
+| M03.1 | Docker Compose Postgres | [ ] |  | [ ] |  |
+| M03.2 | Schema and Alembic | [ ] |  | [ ] |  |
+| M04.1 | SQLAlchemy repositories | [ ] |  | [ ] |  |
+| M04.2 | Audit hash chain on Postgres | [ ] |  | [ ] |  |
+| M05.1 | FastAPI read endpoints | [ ] |  | [ ] |  |
+| M05.2 | Approve and execute endpoints (Gate 1) | [ ] |  | [ ] |  |
+| M06.1 | Synthetic generator | [ ] |  | [ ] |  |
+| M06.2 | Reconciliation scoring | [ ] |  | [ ] |  |
+| M07.1 | Rendered PDFs and PNGs | [ ] |  | [ ] |  |
+| M08.1 | VLM extraction | [ ] |  | [ ] |  |
+| M08.2 | E1 evaluation | [ ] |  | [ ] |  |
+| M09.1 | CBP rulings test set | [ ] |  | [ ] |  |
+| M09.2 | HTS subtree expansion | [ ] |  | [ ] |  |
+| M10.1 | Keyword and BM25 | [ ] |  | [ ] |  |
+| M10.2 | Vector baseline | [ ] |  | [ ] |  |
+| M11.1 | LLM navigator | [ ] |  | [ ] |  |
+| M11.2 | E2 run (Gate 2) | [ ] |  | [ ] |  |
+| M12.1 | GEPA E8 (stretch) | [ ] |  | [ ] |  |
+| M13.1 | TMS and terminal MCP | [ ] |  | [ ] |  |
+| M13.2 | Broker MCP with risk labels | [ ] |  | [ ] |  |
+| M14.1 | LangGraph agent | [ ] |  | [ ] |  |
+| M14.2 | Prompt-injection tests | [ ] |  | [ ] |  |
+| M15.1 | Temporal workflow | [ ] |  | [ ] |  |
+| M15.2 | Idempotent execute and crash test | [ ] |  | [ ] |  |
+| M16.1 | Queue and case view | [ ] |  | [ ] |  |
+| M16.2 | Evidence view, approve, SSE | [ ] |  | [ ] |  |
+| M17.1 | One-command demo | [ ] |  | [ ] |  |
+| M18.1 | Tracing and cost (Gate 3) | [ ] |  | [ ] |  |
+| M19.1 | results.md | [ ] |  | [ ] |  |
+| M19.2 | README, diagram, demo, v1.0 tag | [ ] |  | [ ] |  |
+| M20.1 | Interview readiness | [ ] |  | [ ] |  |
+
+Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale evaluation · M23 Read-only integrations · M24 Security and multiple users · M25 Pilot (Gate 4).
+
+## Gates
+
+| Gate | Test | Status | Date |
+| --- | --- | --- | --- |
+| Gate 1 | Slice reproducible; settlement math fully tested; evidence on every finding; case runs end to end through the API on Postgres in CI | not yet | |
+| Gate 2 | Each AI part beats its baseline or is dropped; E1 and E2 in results/ | not yet | |
+| Gate 3 | 0 duplicate writes under crashes; 0 unauthorised writes from injected documents; proposal < 5 min | not yet | |
+| Gate 4 | Partner-measured savings | not yet | |
+
+## Numbers ledger
+
+| Metric | Value | Step | Date | Source file |
+| --- | --- | --- | --- | --- |
+| Tests passing | 31 | M00.1 | 2026-10-14 | tests/ |
+
+## Learning backlog
+Concepts from Built steps that are not yet Learned. Remove a line once you own it.
+
+- (empty)
+
+## Log
+
+## M00.1 - Starter in the repo (2026-10-14)
+**Phase / milestone:** Phase 0 / M00 Foundations
+**Goal:** Starter slice, design doc and plan in the repo
+**Gate:** `python3 -m unittest discover -s tests` passes 31 tests - MET
+**Files:** freight_exceptions/ - starter modules; docs/ - design doc, plan, learning plan
+**Concepts used:** -
+**Decisions:** see docs/decisions/ADRs.md (ADR-001 to ADR-005)
+**How to run:** `python3 -m unittest discover -s tests -v`
+**Tests:** total passing 31
+**Numbers:** tests passing 31
+**Problems and fixes:** none
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M00.2 - Domain primer (learn-only), in parallel with M01.1
+
+**Original entry (archived PROGRESS.md):**
+
+### 14 Oct 2026 — Before the sprint
+- Built: starter vertical slice (31 tests passing), design doc (docs/design.md), sprint plan (docs/sprint.md).
+- Next: Day 1 of docs/sprint.md (tooling, GitHub repo, CI).

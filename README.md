@@ -1,0 +1,75 @@
+# Freight Exception Starter (vertical slice)
+
+First runnable slice of the **Autonomous Freight Exception & Customs Settlement Platform**.
+It takes one synthetic import container (MSCU8849201, Vietnam -> Los Angeles) through
+the whole loop: **detect -> reconcile documents -> classify -> compute -> propose -> approve
+-> execute (idempotent) -> verify -> audit**. It runs offline with only the Python 3.10+
+standard library. You don't need any API keys or packages.
+
+## Run it (Windows, macOS or Linux)
+
+```bash
+cd freight_exception_starter
+python -m freight_exceptions.cli                     # investigation + proposal
+python -m freight_exceptions.cli --demo-approve      # + simulated approvals, timeout, verification
+python -m freight_exceptions.cli --as-of 2026-10-10  # see money at risk grow
+python -m unittest discover -s tests -v              # 31 tests
+```
+
+Outputs go to `out/CASE-0001_report.md` and `out/CASE-0001_audit.jsonl`.
+
+## What the scenario shows
+
+| Step | Module | What happens |
+| --- | --- | --- |
+| Reconcile | `reconcile.py` | Finds the B/L weight 1,480 vs 1,840 kg (flags a likely digit transposition) and the HTS mismatch 8471.30 vs 8471.50. Formatting differences in names and container numbers are normalised, not flagged. |
+| Classify | `tariff_tree.py` | **Vectorless tree search**: HTS > 84 > 8471 > 8471.50.01 > 8471.50.0150, with a reason at each step. 8471.30 (laptops) is rejected by explicit legal-note checks: not portable, 46 kg > 10 kg, no keyboard or display. |
+| Compute | `settlement.py`, `rates.py` | Duty delta USD 0 (both codes are Free). MPF USD 519.60, HMF USD 187.50. Last free day 2 Oct; demurrage USD 1,000 by 7 Oct, then USD 300/day. All values are `Decimal`, from effective-dated rate data (the FY2026 vs FY2027 MPF caps are tested). |
+| D&D invoice | `dd_invoice.py` | Carrier bills USD 1,300 against a recomputed USD 1,000. The invoice applies 3 free days instead of 4 and lacks the FMC compliance statement, so it is disputable. |
+| Propose | `workflow.py` | Four actions, each with a risk level and the approver role it needs. The customs correction needs a **licensed broker** with a licence id. |
+| Execute | `workflow.py` | Approval is bound to a payload hash. Every write has an idempotency key. A simulated timeout is resolved by checking status, never by blind retry. |
+| Audit | `audit.py` | SHA-256 hash-chained log; tampering is detected. |
+
+## Plugging in an LLM (optional)
+
+`tariff_tree.LLMNavigator` takes any function `complete(prompt) -> str` that returns
+JSON. Example with the Anthropic SDK (`pip install anthropic`, set `ANTHROPIC_API_KEY`):
+
+```python
+import anthropic, json
+from freight_exceptions.tariff_tree import LLMNavigator, load_tree, search, ProductFacts
+client = anthropic.Anthropic()
+def complete(prompt):
+    msg = client.messages.create(model="<your-model-id>", max_tokens=400,
+                                 messages=[{"role": "user", "content": prompt}])
+    return msg.content[0].text
+res = search(load_tree("data/tariff_tree_subset.json"),
+             ProductFacts("rack-mount server ...", {"portable": False, "unit_weight_kg": 46}),
+             navigator=LLMNavigator(complete))
+```
+
+Code still enforces the constraint checks. An LLM cannot bring back a branch the legal notes exclude, and any code it makes up is ignored.
+
+## Layout
+
+```
+freight_exceptions/   models, containers (ISO 6346), rates, settlement, reconcile,
+                      tariff_tree (vectorless RAG), dd_invoice (FMC rule), audit, workflow, cli
+data/                 rates.json, tariff_tree_subset.json, scenario_mscu8849201/
+tests/                31 unit + workflow tests
+docs/decisions/       architecture decision records (ADRs)
+CLAUDE.md             engineering rules for AI coding agents working in this repo
+```
+
+## Important limits
+
+- All shipment data is **synthetic**. The tariff tree is a **curated subset**. The rates and
+  the FMC checks are simplified. Check everything against official sources (USITC HTS,
+  CBP, 46 CFR 541) before any real use.
+- The tools are mocks. Nothing here talks to a carrier, CBP, a terminal or an ERP.
+
+## Next steps (roadmap Phase 2)
+
+1. Replace the synthetic extraction JSON with a document VLM that outputs the same schema, page and bbox.
+2. Add a public test set from CBP rulings (CROSS) and compare keyword, vector and tree-search classification.
+3. Move cases and audit into PostgreSQL; wrap the tools as MCP servers; put the workflow on Temporal.

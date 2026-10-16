@@ -1,0 +1,8 @@
+{"doc_id": "7501-DRAFT-ABC12345678", "doc_type": "entry_summary_draft", "extractor": "synthetic-v1",
+ "fields": {
+  "container_no": {"value": "MSCU8849201", "page": 1, "bbox": [60, 90, 180, 104], "confidence": 1.0},
+  "hts_code": {"value": "8471.30.0100", "page": 1, "bbox": [60, 400, 150, 414], "confidence": 1.0},
+  "total_value_usd": {"value": "150000.00", "page": 1, "bbox": [400, 400, 480, 414], "confidence": 1.0},
+  "country_of_origin": {"value": "VN", "page": 1, "bbox": [200, 400, 230, 414], "confidence": 1.0},
+  "consignee": {"value": "Acme Data Centers Inc", "page": 1, "bbox": [60, 120, 240, 134], "confidence": 1.0}
+ }}
