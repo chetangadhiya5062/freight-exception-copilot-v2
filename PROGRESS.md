@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M08.2 - E1 evaluation (harness built; gate pending: Chetan runs `make e1-test`, ~4.7 h, resumable)
-- **Next step:** M09.1 - CBP rulings test set
+- **Current step:** M09.1 - CBP rulings test set (83 rulings collected and checked; gate pending: Chetan fills in `data/rulings/cbp_v1_hand_check.csv`, then `make rulings-check`). M08.2 gate still pending `make e1-test` (~4.7 h, resumable)
+- **Next step:** M09.2 - HTS subtree expansion
 
 ## Status board
 
@@ -64,6 +64,15 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1278 | M09.1 | 2026-10-17 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q --cov`) |
+| CBP rulings in the test set (NY, 2022-01-01 to 2026-09-30, rule cbp-rulings-v1) | 83 | M09.1 | 2026-10-17 | data/rulings/cbp_v1.jsonl (`make rulings`) |
+| Rulings with a source link | 83 / 83 | M09.1 | 2026-10-17 | `make rulings-check` |
+| Rulings per heading 8443 / 8471 / 8473 / 8504 / 8517 / 8528 / 8544 (quota 14) | 5 / 14 / 12 / 14 / 14 / 10 / 14 | M09.1 | 2026-10-17 | data/rulings/cbp_v1_collect.json |
+| Candidates / fetched (passing the metadata rule) | 176 / 89 | M09.1 | 2026-10-17 | data/rulings/cbp_v1_collect.json |
+| Candidates dropped for code leaks | 0 | M09.1 | 2026-10-17 | data/rulings/cbp_v1_collect.json |
+| Other skips: too long / superseded / garbled text | 5 / 1 / 1 | M09.1 | 2026-10-17 | data/rulings/cbp_v1_collect.json |
+| CROSS requests per collect; collects byte-identical | 96; 2 of 2 (sha256 cae9fdb8…2936a98) | M09.1 | 2026-10-17 | `make rulings` twice, `cmp` |
+| Hand check of the seeded 10 | 0 / 10 (pending Chetan) | M09.1 | 2026-10-17 | data/rulings/cbp_v1_hand_check.csv |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1151 | M08.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q`) |
 | VLM trial pages valid against the schema (qwen3-vl:4b, bundles 1-5) | 25 / 25 (0 errors, 0 thinking leaks) | M08.1 | 2026-10-16 | data/extracted/trial-vlm/run.json (`make extract-trial`) |
 | VLM seconds per page, mean / max (GTX 1660 Ti, model loaded; ~25 s is image prompt eval) | 32.233 / 38.339 | M08.1 | 2026-10-16 | data/extracted/trial-vlm/run.json |
@@ -119,6 +128,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M09.1 (gate pending): HTS structure (chapter, heading, subheading, statistical suffix; Chapters 98 and 99), CBP rulings (NY vs HQ, revocation, modification, correction), public JSON APIs and polite clients (pause, request cap, User-Agent, no retries), full-text search tokens vs wildcards, pre-registered selection rules, answer leakage into test inputs, verbatim excerpt vs paraphrase, data minimisation (no names, addresses, e-mails), seeded audit samples, JSONL, byte-stable data sets and hashes, mutation checks
 - M08.2 (gate pending): held-out test split vs dev tuning, exact-match accuracy, deterministic normalisation, precision/recall/F1 with null predictions, IoU hit rate vs median IoU, pre-registered selection rules, image downscaling and vision-token cost, paired comparison of two systems, confidence thresholds and review routing, resumable batch jobs, atomic writes (os.replace), SIGINT/KeyboardInterrupt and exit codes (2, 130)
 - M08.1: vision-language models, image tokens and prompt evaluation vs generation time, KV/prompt cache, context window (num_ctx) and GPU offload, thinking models and chat templates (assistant prefill), constrained decoding with a JSON schema, temperature and seed, strict schema validation (Pydantic strict types, extra=forbid), normalised vs pixel coordinates, IoU and hit rate, OCR (Tesseract TSV) plus label rules as a baseline, dependency injection of transports for testing, timeouts without retries, dev vs held-out split, train/test leakage (never sending ground truth)
 - M07.1: raster vs vector PDFs (image-only PDF, text layer), pixels, dpi and page size, bounding boxes (x0, y0, x1, y1; origin top-left), ink box vs text box (side bearings), rotation matrices and axis-aligned envelopes, resampling (bicubic), Gaussian blur, speckle noise, alpha compositing, layout variation, deterministic output (seeded RNG, no PDF dates, library version pinning), visual overlays as a check, mutation checks
@@ -136,6 +146,63 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M09.1 - CBP rulings test set (2026-10-17)
+**Phase / milestone:** Phase 2 / M09 Tariff test set
+**Goal:** 50 to 100 public CBP rulings in JSONL (description, correct code, source link) as answer keys for E2
+**Gate:** Every ruling has a source link; you checked 10 by hand - NOT MET, PENDING Chetan's hand check. The source-link part is MET. Evidence: `make rulings` -> `kept 83 rulings in 96 requests`, `dropped for code leaks: 0`, `sha256 cae9fdb85969d26cf1b21f1b70aec75fa746b176b9903dab59cf73b2b2936a98`. A second `make rulings` gave the same sha256 for the JSONL and for the collect report (`355bbb0d…`), and `cmp` -> `IDENTICAL_JSONL`, `IDENTICAL_REPORT`. `make rulings-sample` wrote 10 seeded rulings: N328363, N340288, N345404, N345694, N345860, N350043, N351474, N352935, N360409, N363912. `make rulings-check` -> `rulings: 83 (need 50-100)`, `with source link: 83/83`, `per heading: 8443 5, 8471 14, 8473 12, 8504 14, 8517 14, 8528 10, 8544 14`, `data: OK`, `hand check: 0/10 filled, pending Chetan`, exit 1. 11 records were compared with raw CROSS texts: 9 are in the set, and all 9 are verbatim, with a matching SHA-256, the code in the text and the right date. The 2 others were correctly left out (superseded, garbled). Tests: `REQUIRE_DB=1 uv run --env-file .env pytest -q --cov` -> `1278 passed`; coverage rulings.py 94%, settlement+rates `TOTAL 147 0 40 0 100%` exit 0; ruff `All checks passed!`, `63 files already formatted`. Mutation checks: 8 mutants, all caught:
+
+| Mutant | Tests failing |
+| --- | --- |
+| stop cue removed | 9 |
+| undotted leak forms dropped | 9 |
+| procedural skip removed | 9 |
+| unseeded sample | 3 |
+| source_url equality dropped | 2 |
+| Ch. 98/99 filter dropped | 2 |
+| superseded not tracked | 2 |
+| no pause between requests | 1 |
+
+**Files:**
+- src/freight_exceptions/rulings.py: polite read-only CROSS client, the fixed selection rule, verbatim excerpt, leak/contact/name/garble/superseded skips, offline check, seeded sample, hand check, CLI
+- tests/test_rulings.py: 74 offline tests with synthetic CROSS answers
+- data/rulings/cbp_v1.jsonl: 83 public rulings (subject, product text, code, source link, text hash; no names)
+- data/rulings/cbp_v1_collect.json: rule, per-heading counts, skip reasons, sha256
+- data/rulings/cbp_v1_hand_check.csv: the seeded 10, for Chetan to fill in
+- Makefile: rulings, rulings-sample, rulings-check
+- README.md
+- docs/decisions/ADRs.md: ADR-019
+
+**Concepts used:** public API client, pre-registered selection rule, answer leakage, verbatim excerpt, data minimisation, seeded sample, JSONL
+**Decisions:**
+- **Collection:** collected by code from the public CROSS JSON API. Chetan chose this: it is fast and the codes are copied exactly. Hand collection was rejected.
+- **Scope:** electronics headings only (8443, 8471, 8473, 8504, 8517, 8528, 8544). Chetan chose this so that the M09.2 tree stays small. A broad set across many chapters was rejected.
+- **Search:** search by `8471*`. A bare `8471` matches only uncoded mentions.
+- **Description:** the ruling's own sentences up to the first classification cue. A model paraphrase was rejected.
+- **Skips:** leaks and names cause a skip, never an edit. The code-leak rule also covers the ruling's own heading as a whole word and its 6-, 8- and 10-digit code without dots (Chetan's request).
+- **Brand names:** company and brand names in product text are kept as product facts.
+- **Hand check:** the 10 are picked by `random.Random(42)`, so they cannot be cherry-picked.
+
+All of these are recorded in ADR-019.
+**How to run:**
+1. `make rulings` (network, about 2.5 min, 1 request/s)
+2. `make rulings-sample`
+3. Open each `source_url` in `data/rulings/cbp_v1_hand_check.csv` and set `description_ok` and `code_ok` (yes/no) and `checked_on` (YYYY-MM-DD).
+4. `make rulings-check` (exit 0 when 10/10 are filled and all say yes)
+5. Run the tests: `uv run pytest -v tests/test_rulings.py`
+
+**Tests:** added 74, total passing 1278
+**Numbers:** 83 rulings; 83/83 with a source link; per heading 5/14/12/14/14/10/14; 176 candidates, 89 fetched, 96 requests; 0 dropped for code leaks; skips: too long 5, superseded 1, garbled 1; 2 identical collects; hand check 0/10 pending
+**Problems and fixes:**
+- The CROSS term `8443` found 1-3 qualifying rulings per heading, because it matches whole tokens only. The search now uses `8443*`.
+- In the first run, the excerpt for N328827 was its correction notice, and N363912 started at "A.Phillips Industries Inc." because initials split sentences. Correction and returned-sample sentences now count as procedural, an initial no longer ends a sentence, and the replaced N328251 is dropped as superseded.
+- N361336 is scrambled by PDF conversion. A garbled_text rule now drops it (4 or more distinct glued words).
+- In "NetherlandsDear", the salutation had no word boundary. The salutation pattern no longer requires one.
+- Some kept texts still carry CROSS conversion faults, such as "aspart numbers".
+- 8443 has only 5 qualifying rulings and 8528 has 10.
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** finish M09.1 after Chetan's hand check (fill in the CSV, `make rulings-check` exit 0, tick Built); finish M08.2 after `make e1-test`; then M09.2 - HTS subtree expansion
 
 ## M08.2 - E1 evaluation (2026-10-16)
 **Phase / milestone:** Phase 2 / M08 Extraction, experiment E1

@@ -1,0 +1,142 @@
+{
+ "dropped_for_code_leak": 0,
+ "headings": {
+  "8443": {
+   "candidates": 5,
+   "fetched": 5,
+   "filtered": {
+    "not_one_code": 3,
+    "other_heading": 18,
+    "outside_window": 74
+   },
+   "kept": 5,
+   "search_hits": 100,
+   "search_pages": 1,
+   "skipped": {}
+  },
+  "8471": {
+   "candidates": 25,
+   "fetched": 14,
+   "filtered": {
+    "not_classification": 1,
+    "not_one_code": 7,
+    "other_heading": 29,
+    "outside_window": 38
+   },
+   "kept": 14,
+   "search_hits": 100,
+   "search_pages": 1,
+   "skipped": {}
+  },
+  "8473": {
+   "candidates": 14,
+   "fetched": 13,
+   "filtered": {
+    "not_classification": 1,
+    "not_one_code": 8,
+    "other_heading": 20,
+    "outside_window": 57
+   },
+   "kept": 12,
+   "search_hits": 100,
+   "search_pages": 1,
+   "skipped": {
+    "superseded": 1,
+    "too_long": 1
+   }
+  },
+  "8504": {
+   "candidates": 26,
+   "fetched": 15,
+   "filtered": {
+    "not_classification": 3,
+    "not_one_code": 9,
+    "other_heading": 8,
+    "outside_window": 54
+   },
+   "kept": 14,
+   "search_hits": 100,
+   "search_pages": 1,
+   "skipped": {
+    "too_long": 1
+   }
+  },
+  "8517": {
+   "candidates": 37,
+   "fetched": 18,
+   "filtered": {
+    "not_classification": 1,
+    "not_one_code": 16,
+    "other_heading": 44,
+    "outside_window": 2
+   },
+   "kept": 14,
+   "search_hits": 100,
+   "search_pages": 1,
+   "skipped": {
+    "garbled_text": 1,
+    "too_long": 3
+   }
+  },
+  "8528": {
+   "candidates": 10,
+   "fetched": 10,
+   "filtered": {
+    "not_10_digits": 1,
+    "not_classification": 1,
+    "not_one_code": 10,
+    "other_heading": 46,
+    "outside_window": 32
+   },
+   "kept": 10,
+   "search_hits": 100,
+   "search_pages": 1,
+   "skipped": {}
+  },
+  "8544": {
+   "candidates": 59,
+   "fetched": 14,
+   "filtered": {
+    "not_classification": 2,
+    "not_one_code": 16,
+    "other_heading": 11,
+    "outside_window": 12
+   },
+   "kept": 14,
+   "search_hits": 100,
+   "search_pages": 1,
+   "skipped": {}
+  }
+ },
+ "jsonl_sha256": "cae9fdb85969d26cf1b21f1b70aec75fa746b176b9903dab59cf73b2b2936a98",
+ "kept": 83,
+ "requests": 96,
+ "rule": {
+  "collection": "NY",
+  "description_chars": [
+   80,
+   2000
+  ],
+  "headings": [
+   "8443",
+   "8471",
+   "8473",
+   "8504",
+   "8517",
+   "8528",
+   "8544"
+  ],
+  "quota_per_heading": 14,
+  "source": "https://rulings.cbp.gov/api",
+  "version": "cbp-rulings-v1",
+  "window": [
+   "2022-01-01",
+   "2026-09-30"
+  ]
+ },
+ "skipped": {
+  "garbled_text": 1,
+  "superseded": 1,
+  "too_long": 5
+ }
+}

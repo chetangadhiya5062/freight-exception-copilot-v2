@@ -17,8 +17,11 @@ E1_TEST_OUT ?= data/extracted/e1-test
 # chosen by make e1-sweep on dev bundles (results/m08_e1_size_sweep.md); 0 = full size
 E1_MAX_SIDE ?= 0
 EXTRACT = uv run --env-file .env python -m freight_exceptions.extract --rendered $(RENDER_OUT) --resume
+# CBP rulings test set (M09.1, ADR-019); `make rulings` reads the public CROSS API
+RULINGS ?= data/rulings/cbp_v1.jsonl
+RULINGS_HAND ?= data/rulings/cbp_v1_hand_check.csv
 
-.PHONY: data data-check score render render-check extract-trial extract-trial-ocr bbox-calibrate e1-sweep-extract e1-sweep e1-test e1-report
+.PHONY: data data-check score render render-check extract-trial extract-trial-ocr bbox-calibrate e1-sweep-extract e1-sweep e1-test e1-report rulings rulings-sample rulings-check
 
 data:
 	uv run python -m freight_exceptions.synth --seed $(SEED) --count $(COUNT) --out $(OUT)
@@ -62,3 +65,12 @@ e1-test:
 
 e1-report:
 	uv run python -m freight_exceptions.e1 report --baseline $(E1_TEST_OUT)/$(E1_BASELINE) --candidate $(E1_TEST_OUT)/$(E1_CANDIDATE) --sweep results/m08_e1_size_sweep.json --rendered $(RENDER_OUT) --out results
+
+rulings:
+	uv run python -m freight_exceptions.rulings collect --out $(RULINGS)
+
+rulings-sample:
+	uv run python -m freight_exceptions.rulings sample --data $(RULINGS) --out $(RULINGS_HAND)
+
+rulings-check:
+	uv run python -m freight_exceptions.rulings check --data $(RULINGS) --hand-check $(RULINGS_HAND)
