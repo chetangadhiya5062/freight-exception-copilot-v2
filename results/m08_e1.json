@@ -1,0 +1,693 @@
+{
+ "baseline": {
+  "api_cost_usd": "0",
+  "backend": "tesseract",
+  "bbox_mode": "norm1000",
+  "by_doc_type": {
+   "arrival_notice": {
+    "box_hit_rate": "0.900",
+    "box_hits": 450,
+    "fields": 500,
+    "median_iou": "0.768",
+    "norm_accuracy": "0.844",
+    "norm_correct": 422,
+    "raw_accuracy": "0.788",
+    "raw_correct": 394,
+    "with_box": 463
+   },
+   "commercial_invoice": {
+    "box_hit_rate": "0.890",
+    "box_hits": 623,
+    "fields": 700,
+    "median_iou": "0.730",
+    "norm_accuracy": "0.877",
+    "norm_correct": 614,
+    "raw_accuracy": "0.864",
+    "raw_correct": 605,
+    "with_box": 638
+   },
+   "entry_summary_draft": {
+    "box_hit_rate": "0.950",
+    "box_hits": 475,
+    "fields": 500,
+    "median_iou": "0.749",
+    "norm_accuracy": "0.924",
+    "norm_correct": 462,
+    "raw_accuracy": "0.908",
+    "raw_correct": 454,
+    "with_box": 478
+   },
+   "house_bl": {
+    "box_hit_rate": "0.911",
+    "box_hits": 428,
+    "fields": 470,
+    "median_iou": "0.726",
+    "norm_accuracy": "0.889",
+    "norm_correct": 418,
+    "raw_accuracy": "0.862",
+    "raw_correct": 405,
+    "with_box": 440
+   },
+   "packing_list": {
+    "box_hit_rate": "0.893",
+    "box_hits": 357,
+    "fields": 400,
+    "median_iou": "0.711",
+    "norm_accuracy": "0.875",
+    "norm_correct": 350,
+    "raw_accuracy": "0.850",
+    "raw_correct": 340,
+    "with_box": 362
+   }
+  },
+  "by_field": {
+   "bl_number": {
+    "box_hit_rate": "0.880",
+    "box_hits": 88,
+    "fields": 100,
+    "median_iou": "0.795",
+    "norm_accuracy": "0.720",
+    "norm_correct": 72,
+    "raw_accuracy": "0.510",
+    "raw_correct": 51,
+    "with_box": 92
+   },
+   "consignee": {
+    "box_hit_rate": "0.898",
+    "box_hits": 354,
+    "fields": 394,
+    "median_iou": "0.767",
+    "norm_accuracy": "0.853",
+    "norm_correct": 336,
+    "raw_accuracy": "0.853",
+    "raw_correct": 336,
+    "with_box": 369
+   },
+   "container_no": {
+    "box_hit_rate": "0.919",
+    "box_hits": 454,
+    "fields": 494,
+    "median_iou": "0.782",
+    "norm_accuracy": "0.864",
+    "norm_correct": 427,
+    "raw_accuracy": "0.777",
+    "raw_correct": 384,
+    "with_box": 464
+   },
+   "country_of_origin": {
+    "box_hit_rate": "0.932",
+    "box_hits": 274,
+    "fields": 294,
+    "median_iou": "0.654",
+    "norm_accuracy": "0.929",
+    "norm_correct": 273,
+    "raw_accuracy": "0.929",
+    "raw_correct": 273,
+    "with_box": 275
+   },
+   "discharged_on": {
+    "box_hit_rate": "0.900",
+    "box_hits": 90,
+    "fields": 100,
+    "median_iou": "0.764",
+    "norm_accuracy": "0.890",
+    "norm_correct": 89,
+    "raw_accuracy": "0.890",
+    "raw_correct": 89,
+    "with_box": 90
+   },
+   "gross_weight_kg": {
+    "box_hit_rate": "0.912",
+    "box_hits": 268,
+    "fields": 294,
+    "median_iou": "0.693",
+    "norm_accuracy": "0.912",
+    "norm_correct": 268,
+    "raw_accuracy": "0.912",
+    "raw_correct": 268,
+    "with_box": 270
+   },
+   "hts_code": {
+    "box_hit_rate": "0.935",
+    "box_hits": 187,
+    "fields": 200,
+    "median_iou": "0.778",
+    "norm_accuracy": "0.925",
+    "norm_correct": 185,
+    "raw_accuracy": "0.925",
+    "raw_correct": 185,
+    "with_box": 188
+   },
+   "net_weight_kg": {
+    "box_hit_rate": "0.910",
+    "box_hits": 91,
+    "fields": 100,
+    "median_iou": "0.690",
+    "norm_accuracy": "0.910",
+    "norm_correct": 91,
+    "raw_accuracy": "0.910",
+    "raw_correct": 91,
+    "with_box": 93
+   },
+   "port_of_discharge": {
+    "box_hit_rate": "0.910",
+    "box_hits": 91,
+    "fields": 100,
+    "median_iou": "0.724",
+    "norm_accuracy": "0.910",
+    "norm_correct": 91,
+    "raw_accuracy": "0.910",
+    "raw_correct": 91,
+    "with_box": 93
+   },
+   "quantity": {
+    "box_hit_rate": "0.857",
+    "box_hits": 252,
+    "fields": 294,
+    "median_iou": "0.654",
+    "norm_accuracy": "0.864",
+    "norm_correct": 254,
+    "raw_accuracy": "0.861",
+    "raw_correct": 253,
+    "with_box": 260
+   },
+   "total_value_usd": {
+    "box_hit_rate": "0.920",
+    "box_hits": 184,
+    "fields": 200,
+    "median_iou": "0.754",
+    "norm_accuracy": "0.900",
+    "norm_correct": 180,
+    "raw_accuracy": "0.885",
+    "raw_correct": 177,
+    "with_box": 187
+   }
+  },
+  "by_layout": {
+   "A": {
+    "box_hit_rate": "0.827",
+    "box_hits": 633,
+    "fields": 765,
+    "median_iou": "0.736",
+    "norm_accuracy": "0.813",
+    "norm_correct": 622,
+    "raw_accuracy": "0.797",
+    "raw_correct": 610,
+    "with_box": 655
+   },
+   "B": {
+    "box_hit_rate": "0.914",
+    "box_hits": 808,
+    "fields": 884,
+    "median_iou": "0.736",
+    "norm_accuracy": "0.891",
+    "norm_correct": 788,
+    "raw_accuracy": "0.862",
+    "raw_correct": 762,
+    "with_box": 826
+   },
+   "C": {
+    "box_hit_rate": "0.969",
+    "box_hits": 892,
+    "fields": 921,
+    "median_iou": "0.743",
+    "norm_accuracy": "0.929",
+    "norm_correct": 856,
+    "raw_accuracy": "0.897",
+    "raw_correct": 826,
+    "with_box": 900
+   }
+  },
+  "by_noise": {
+   "heavy": {
+    "box_hit_rate": "0.728",
+    "box_hits": 551,
+    "fields": 757,
+    "median_iou": "0.726",
+    "norm_accuracy": "0.666",
+    "norm_correct": 504,
+    "raw_accuracy": "0.639",
+    "raw_correct": 484,
+    "with_box": 587
+   },
+   "light": {
+    "box_hit_rate": "0.969",
+    "box_hits": 938,
+    "fields": 968,
+    "median_iou": "0.704",
+    "norm_accuracy": "0.956",
+    "norm_correct": 925,
+    "raw_accuracy": "0.931",
+    "raw_correct": 901,
+    "with_box": 950
+   },
+   "none": {
+    "box_hit_rate": "0.999",
+    "box_hits": 844,
+    "fields": 845,
+    "median_iou": "0.798",
+    "norm_accuracy": "0.991",
+    "norm_correct": 837,
+    "raw_accuracy": "0.962",
+    "raw_correct": 813,
+    "with_box": 844
+   }
+  },
+  "f1_normalised": {
+   "f1": "0.915",
+   "gold": 2570,
+   "precision": "0.952",
+   "predicted": 2381,
+   "recall": "0.882",
+   "tp": 2266
+  },
+  "max_side": 0,
+  "model": "tesseract 5.3.4",
+  "model_digest": "tesseract 5.3.4",
+  "overall": {
+   "box_hit_rate": "0.908",
+   "box_hits": 2333,
+   "fields": 2570,
+   "median_iou": "0.739",
+   "norm_accuracy": "0.882",
+   "norm_correct": 2266,
+   "raw_accuracy": "0.855",
+   "raw_correct": 2198,
+   "with_box": 2381
+  },
+  "pages": {
+   "fields_invalid": 4,
+   "page_errors_by_kind": {},
+   "pages": 494,
+   "pages_error": 0,
+   "pages_valid": 494,
+   "seconds_per_page_max": "0.471",
+   "seconds_per_page_mean": "0.278",
+   "seconds_per_page_median": "0.268",
+   "seconds_total": "137.262",
+   "thinking_leaked": 0
+  },
+  "prompt_sha256": "a7789c621a0c8d1e1f01d7e00151abe51b805eea8e1f4a17d3dbef3720a1ebc5",
+  "prompt_version": "extract_page/v1",
+  "routing": [
+   {
+    "accepted": 2282,
+    "accepted_accuracy": "0.963",
+    "accepted_correct": 2198,
+    "review": 288,
+    "review_share": "0.112",
+    "threshold": "0.5"
+   },
+   {
+    "accepted": 2186,
+    "accepted_accuracy": "0.974",
+    "accepted_correct": 2130,
+    "review": 384,
+    "review_share": "0.149",
+    "threshold": "0.8"
+   },
+   {
+    "accepted": 1990,
+    "accepted_accuracy": "0.980",
+    "accepted_correct": 1950,
+    "review": 580,
+    "review_share": "0.226",
+    "threshold": "0.9"
+   },
+   {
+    "accepted": 1266,
+    "accepted_accuracy": "0.982",
+    "accepted_correct": 1243,
+    "review": 1304,
+    "review_share": "0.507",
+    "threshold": "0.95"
+   }
+  ],
+  "run": "data/extracted/e1-test/tesseract"
+ },
+ "candidate": {
+  "api_cost_usd": "0",
+  "backend": "ollama",
+  "bbox_mode": "norm1000",
+  "by_doc_type": {
+   "arrival_notice": {
+    "box_hit_rate": "1.000",
+    "box_hits": 500,
+    "fields": 500,
+    "median_iou": "0.759",
+    "norm_accuracy": "0.992",
+    "norm_correct": 496,
+    "raw_accuracy": "0.982",
+    "raw_correct": 491,
+    "with_box": 500
+   },
+   "commercial_invoice": {
+    "box_hit_rate": "0.924",
+    "box_hits": 647,
+    "fields": 700,
+    "median_iou": "0.678",
+    "norm_accuracy": "0.981",
+    "norm_correct": 687,
+    "raw_accuracy": "0.966",
+    "raw_correct": 676,
+    "with_box": 700
+   },
+   "entry_summary_draft": {
+    "box_hit_rate": "0.982",
+    "box_hits": 491,
+    "fields": 500,
+    "median_iou": "0.727",
+    "norm_accuracy": "0.992",
+    "norm_correct": 496,
+    "raw_accuracy": "0.964",
+    "raw_correct": 482,
+    "with_box": 500
+   },
+   "house_bl": {
+    "box_hit_rate": "0.928",
+    "box_hits": 436,
+    "fields": 470,
+    "median_iou": "0.711",
+    "norm_accuracy": "0.981",
+    "norm_correct": 461,
+    "raw_accuracy": "0.947",
+    "raw_correct": 445,
+    "with_box": 470
+   },
+   "packing_list": {
+    "box_hit_rate": "0.973",
+    "box_hits": 389,
+    "fields": 400,
+    "median_iou": "0.730",
+    "norm_accuracy": "0.993",
+    "norm_correct": 397,
+    "raw_accuracy": "0.973",
+    "raw_correct": 389,
+    "with_box": 400
+   }
+  },
+  "by_field": {
+   "bl_number": {
+    "box_hit_rate": "1.000",
+    "box_hits": 100,
+    "fields": 100,
+    "median_iou": "0.795",
+    "norm_accuracy": "1.000",
+    "norm_correct": 100,
+    "raw_accuracy": "1.000",
+    "raw_correct": 100,
+    "with_box": 100
+   },
+   "consignee": {
+    "box_hit_rate": "0.997",
+    "box_hits": 393,
+    "fields": 394,
+    "median_iou": "0.706",
+    "norm_accuracy": "0.964",
+    "norm_correct": 380,
+    "raw_accuracy": "0.964",
+    "raw_correct": 380,
+    "with_box": 394
+   },
+   "container_no": {
+    "box_hit_rate": "0.996",
+    "box_hits": 492,
+    "fields": 494,
+    "median_iou": "0.781",
+    "norm_accuracy": "0.966",
+    "norm_correct": 477,
+    "raw_accuracy": "0.856",
+    "raw_correct": 423,
+    "with_box": 494
+   },
+   "country_of_origin": {
+    "box_hit_rate": "0.922",
+    "box_hits": 271,
+    "fields": 294,
+    "median_iou": "0.669",
+    "norm_accuracy": "1.000",
+    "norm_correct": 294,
+    "raw_accuracy": "1.000",
+    "raw_correct": 294,
+    "with_box": 294
+   },
+   "discharged_on": {
+    "box_hit_rate": "1.000",
+    "box_hits": 100,
+    "fields": 100,
+    "median_iou": "0.767",
+    "norm_accuracy": "1.000",
+    "norm_correct": 100,
+    "raw_accuracy": "1.000",
+    "raw_correct": 100,
+    "with_box": 100
+   },
+   "gross_weight_kg": {
+    "box_hit_rate": "0.935",
+    "box_hits": 275,
+    "fields": 294,
+    "median_iou": "0.693",
+    "norm_accuracy": "0.993",
+    "norm_correct": 292,
+    "raw_accuracy": "0.993",
+    "raw_correct": 292,
+    "with_box": 294
+   },
+   "hts_code": {
+    "box_hit_rate": "0.990",
+    "box_hits": 198,
+    "fields": 200,
+    "median_iou": "0.750",
+    "norm_accuracy": "1.000",
+    "norm_correct": 200,
+    "raw_accuracy": "1.000",
+    "raw_correct": 200,
+    "with_box": 200
+   },
+   "net_weight_kg": {
+    "box_hit_rate": "1.000",
+    "box_hits": 100,
+    "fields": 100,
+    "median_iou": "0.715",
+    "norm_accuracy": "1.000",
+    "norm_correct": 100,
+    "raw_accuracy": "1.000",
+    "raw_correct": 100,
+    "with_box": 100
+   },
+   "port_of_discharge": {
+    "box_hit_rate": "1.000",
+    "box_hits": 100,
+    "fields": 100,
+    "median_iou": "0.775",
+    "norm_accuracy": "1.000",
+    "norm_correct": 100,
+    "raw_accuracy": "1.000",
+    "raw_correct": 100,
+    "with_box": 100
+   },
+   "quantity": {
+    "box_hit_rate": "0.823",
+    "box_hits": 242,
+    "fields": 294,
+    "median_iou": "0.626",
+    "norm_accuracy": "1.000",
+    "norm_correct": 294,
+    "raw_accuracy": "1.000",
+    "raw_correct": 294,
+    "with_box": 294
+   },
+   "total_value_usd": {
+    "box_hit_rate": "0.960",
+    "box_hits": 192,
+    "fields": 200,
+    "median_iou": "0.730",
+    "norm_accuracy": "1.000",
+    "norm_correct": 200,
+    "raw_accuracy": "1.000",
+    "raw_correct": 200,
+    "with_box": 200
+   }
+  },
+  "by_layout": {
+   "A": {
+    "box_hit_rate": "0.935",
+    "box_hits": 715,
+    "fields": 765,
+    "median_iou": "0.740",
+    "norm_accuracy": "0.987",
+    "norm_correct": 755,
+    "raw_accuracy": "0.980",
+    "raw_correct": 750,
+    "with_box": 765
+   },
+   "B": {
+    "box_hit_rate": "0.963",
+    "box_hits": 851,
+    "fields": 884,
+    "median_iou": "0.709",
+    "norm_accuracy": "0.989",
+    "norm_correct": 874,
+    "raw_accuracy": "0.964",
+    "raw_correct": 852,
+    "with_box": 884
+   },
+   "C": {
+    "box_hit_rate": "0.974",
+    "box_hits": 897,
+    "fields": 921,
+    "median_iou": "0.719",
+    "norm_accuracy": "0.986",
+    "norm_correct": 908,
+    "raw_accuracy": "0.957",
+    "raw_correct": 881,
+    "with_box": 921
+   }
+  },
+  "by_noise": {
+   "heavy": {
+    "box_hit_rate": "0.922",
+    "box_hits": 698,
+    "fields": 757,
+    "median_iou": "0.707",
+    "norm_accuracy": "0.975",
+    "norm_correct": 738,
+    "raw_accuracy": "0.952",
+    "raw_correct": 721,
+    "with_box": 757
+   },
+   "light": {
+    "box_hit_rate": "0.967",
+    "box_hits": 936,
+    "fields": 968,
+    "median_iou": "0.721",
+    "norm_accuracy": "0.992",
+    "norm_correct": 960,
+    "raw_accuracy": "0.965",
+    "raw_correct": 934,
+    "with_box": 968
+   },
+   "none": {
+    "box_hit_rate": "0.981",
+    "box_hits": 829,
+    "fields": 845,
+    "median_iou": "0.726",
+    "norm_accuracy": "0.993",
+    "norm_correct": 839,
+    "raw_accuracy": "0.980",
+    "raw_correct": 828,
+    "with_box": 845
+   }
+  },
+  "f1_normalised": {
+   "f1": "0.987",
+   "gold": 2570,
+   "precision": "0.987",
+   "predicted": 2570,
+   "recall": "0.987",
+   "tp": 2537
+  },
+  "max_side": 0,
+  "model": "qwen3-vl:4b",
+  "model_digest": "1343d82ebee38e26a4dd6b0180b915eb91550184e67c505dea97509571c8f683",
+  "overall": {
+   "box_hit_rate": "0.958",
+   "box_hits": 2463,
+   "fields": 2570,
+   "median_iou": "0.722",
+   "norm_accuracy": "0.987",
+   "norm_correct": 2537,
+   "raw_accuracy": "0.966",
+   "raw_correct": 2483,
+   "with_box": 2570
+  },
+  "pages": {
+   "fields_invalid": 0,
+   "page_errors_by_kind": {},
+   "pages": 494,
+   "pages_error": 0,
+   "pages_valid": 494,
+   "seconds_per_page_max": "68.552",
+   "seconds_per_page_mean": "33.868",
+   "seconds_per_page_median": "32.905",
+   "seconds_total": "16730.567",
+   "thinking_leaked": 0
+  },
+  "prompt_sha256": "a7789c621a0c8d1e1f01d7e00151abe51b805eea8e1f4a17d3dbef3720a1ebc5",
+  "prompt_version": "extract_page/v1",
+  "routing": [
+   {
+    "accepted": 2570,
+    "accepted_accuracy": "0.987",
+    "accepted_correct": 2537,
+    "review": 0,
+    "review_share": "0.000",
+    "threshold": "0.5"
+   },
+   {
+    "accepted": 2570,
+    "accepted_accuracy": "0.987",
+    "accepted_correct": 2537,
+    "review": 0,
+    "review_share": "0.000",
+    "threshold": "0.8"
+   },
+   {
+    "accepted": 2570,
+    "accepted_accuracy": "0.987",
+    "accepted_correct": 2537,
+    "review": 0,
+    "review_share": "0.000",
+    "threshold": "0.9"
+   },
+   {
+    "accepted": 2570,
+    "accepted_accuracy": "0.987",
+    "accepted_correct": 2537,
+    "review": 0,
+    "review_share": "0.000",
+    "threshold": "0.95"
+   }
+  ],
+  "run": "data/extracted/e1-test/ollama"
+ },
+ "comparison": {
+  "box_hit_rate_points": "5.0",
+  "f1_points": "7.2",
+  "norm_accuracy_points": "10.5",
+  "paired_fields_normalised": {
+   "both_right": 2246,
+   "both_wrong": 13,
+   "only_baseline_right": 20,
+   "only_candidate_right": 291
+  },
+  "raw_accuracy_points": "11.1"
+ },
+ "experiment": "E1",
+ "question": "Does a document VLM beat OCR plus rules on field extraction?",
+ "scoring": {
+  "box_hit_rate": "IoU >= hit_iou over all fields; a missing box is a miss",
+  "error_pages": "every field on a page that failed validation counts as wrong",
+  "hit_iou": "0.5",
+  "median_iou": "over fields with a returned box",
+  "normalisation": {
+   "all fields": "strip; runs of whitespace become one space",
+   "bl_number, container_no": "remove spaces; upper case",
+   "consignee, port_of_discharge, country_of_origin, discharged_on": "case kept",
+   "gross_weight_kg, net_weight_kg, quantity": "remove spaces and commas",
+   "hts_code": "remove spaces",
+   "total_value_usd": "remove $, US$, USD, commas and spaces; compare as a decimal number"
+  },
+  "truth": "printed values and boxes in boxes.json (never ground_truth.json)"
+ },
+ "size": {
+  "candidate_max_side": 0,
+  "sweep": "results/m08_e1_size_sweep.json"
+ },
+ "split": {
+  "bundles": "101-200",
+  "fields": 2570,
+  "pages": 494
+ },
+ "step": "M08.2"
+}

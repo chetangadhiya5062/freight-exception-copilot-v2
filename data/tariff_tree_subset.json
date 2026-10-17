@@ -1,104 +1,2354 @@
 {
-  "_note": "Curated SUBSET of the US Harmonized Tariff Schedule for prototype testing only. Descriptions abridged from the official HTS; 'keywords' are our own node summaries; 'constraints' encode legal-note tests as explicit checks. Verify against the current USITC HTS before any real use.",
-  "root": {
-    "code": "HTS",
-    "description": "Harmonized Tariff Schedule of the United States (curated subset)",
-    "children": [
-      {
-        "code": "84",
-        "description": "Nuclear reactors, boilers, machinery and mechanical appliances; parts thereof",
-        "keywords": ["machine", "computer", "server", "processor", "cpu", "printer", "data", "processing"],
-        "children": [
-          {
-            "code": "8443",
-            "description": "Printing machinery; other printers, copying machines and facsimile machines, whether or not combined; parts and accessories thereof",
-            "keywords": ["printer", "copier", "fax", "printing"]
-          },
-          {
-            "code": "8471",
-            "description": "Automatic data processing machines and units thereof; magnetic or optical readers, machines for transcribing data onto data media in coded form and machines for processing such data, not elsewhere specified or included",
-            "keywords": ["computer", "server", "laptop", "processor", "cpu", "data", "processing"],
-            "children": [
-              {
-                "code": "8471.30.0100",
-                "description": "Portable automatic data processing machines, weighing not more than 10 kg, consisting of at least a central processing unit, a keyboard and a display",
-                "keywords": ["laptop", "notebook", "portable", "tablet"],
-                "notes": "Must be portable, <= 10 kg, and include CPU, keyboard and display.",
-                "constraints": {"portable": {"equals": true}, "unit_weight_kg": {"max": 10}, "has_keyboard": {"equals": true}, "has_display": {"equals": true}}
-              },
-              {
-                "code": "8471.4",
-                "description": "Other automatic data processing machines",
-                "keywords": ["desktop", "workstation", "system"],
-                "children": [
-                  {
-                    "code": "8471.41.01",
-                    "description": "Comprising in the same housing at least a central processing unit and an input and output unit, whether or not combined",
-                    "keywords": ["desktop", "all-in-one"],
-                    "constraints": {"has_keyboard": {"equals": true}, "has_display": {"equals": true}}
-                  },
-                  {
-                    "code": "8471.49.00",
-                    "description": "Other, presented in the form of systems",
-                    "keywords": ["system"],
-                    "constraints": {"presented_as_system": {"equals": true}}
-                  }
-                ]
-              },
-              {
-                "code": "8471.50.01",
-                "description": "Processing units other than those of subheading 8471.41 or 8471.49, whether or not containing in the same housing one or two of the following types of unit: storage units, input units, output units",
-                "keywords": ["server", "rack", "blade", "processing", "processor", "cpu", "xeon"],
-                "children": [
-                  {
-                    "code": "8471.50.0110",
-                    "description": "With cathode-ray tube (CRT)",
-                    "keywords": ["crt"],
-                    "constraints": {"has_crt": {"equals": true}}
-                  },
-                  {
-                    "code": "8471.50.0150",
-                    "description": "Other",
-                    "keywords": ["server", "rack", "blade"]
-                  }
-                ]
-              },
-              {
-                "code": "8471.60",
-                "description": "Input or output units, whether or not containing storage units in the same housing",
-                "keywords": ["keyboard", "mouse", "monitor", "scanner"]
-              },
-              {
-                "code": "8471.70",
-                "description": "Storage units",
-                "keywords": ["storage", "disk", "drive", "ssd", "hdd"]
-              },
-              {
-                "code": "8471.80",
-                "description": "Other units of automatic data processing machines",
-                "keywords": ["unit", "module"]
-              }
-            ]
-          },
-          {
-            "code": "8473",
-            "description": "Parts and accessories (other than covers, carrying cases and the like) suitable for use solely or principally with machines of headings 8470 to 8472",
-            "keywords": ["part", "accessory", "motherboard", "memory", "module"]
-          }
-        ]
-      },
-      {
-        "code": "85",
-        "description": "Electrical machinery and equipment and parts thereof; sound recorders and reproducers, television image and sound recorders and reproducers, and parts and accessories of such articles",
-        "keywords": ["electrical", "telephone", "router", "switch", "network", "television"],
-        "children": [
-          {
-            "code": "8517",
-            "description": "Telephone sets, including smartphones; other apparatus for the transmission or reception of voice, images or other data, including apparatus for communication in a wired or wireless network",
-            "keywords": ["router", "switch", "network", "smartphone", "telephone", "modem"]
-          }
-        ]
-      }
-    ]
+ "_note": "Generated by `make hts` (freight_exceptions.hts) from data/hts/usitc_snapshot.json and data/hts/curation.json; do not edit by hand. Descriptions and legal notes are USITC text. Keywords, notes and constraints are our own curation. No rates. Prototype use only; verify against the current USITC HTS before any real use.",
+ "release": {
+  "name": "2026HTSRev21",
+  "title": "Revision 21 (2026)",
+  "start": "2026-10-09"
+ },
+ "snapshot_sha256": "9482be3a108384a21f1fee3672f50dff3d5327f76513c41a8e7443a4afd27a4e",
+ "curation_sha256": "c1a9d5b60dafe09e98131ee88f0ce94b62bf5fc04a3cd2b45b1e17bb35e84d9a",
+ "changes": [
+  {
+   "release": "2026HTSRev11",
+   "effective": "2026-07-01",
+   "removed": [
+    {
+     "code": "8504.40.9570",
+     "description": "Inverters",
+     "parent": "8504.40.95",
+     "before": "8504.40.95/2"
+    }
+   ],
+   "added": [
+    "8504.40.95/2"
+   ],
+   "evidence": [
+    {
+     "release": "2026HTSRev10",
+     "url": "https://hts.usitc.gov/reststop/file?release=2026HTSRev10&filename=Chapter%2085",
+     "sha256": "dc9095e314e1d7674ac3a35a2f83523671fad476bcca93ac6a8e712bf121a518",
+     "shows": "page 85-20: 8504.40.95 ... Inverters 70"
+    },
+    {
+     "release": "2026HTSRev11",
+     "url": "https://hts.usitc.gov/reststop/file?release=2026HTSRev11&filename=Chapter%2085",
+     "sha256": "6963bf2ab21ec36d4863650cb4671bb995c2759a2f151667eaa4b19c4233da27",
+     "shows": "page 85-20: 8504.40.95 ... Inverters: 71, 73, 75, 77, 78, 79"
+    }
+   ]
   }
+ ],
+ "legal_notes": {
+  "XVI-1": "1. This section does not cover: (a) Transmission, conveyor or elevator belts or belting, of plastics of chapter 39, or of vulcanized rubber (heading 4010), or other articles of a kind used in machinery or mechanical or electrical appliances or for other technical uses, of vulcanized rubber other than hard rubber (heading 4016); (b) Articles of leather or of composition leather (heading 4205) or of furskin (heading 4303), of a kind used in machinery or mechanical appliances or for other technical uses; (c) Bobbins, spools, cops, cones, cores, reels or similar supports, of any material (for example, chapter 39, 40, 44 or 48 or section XV); (d) Perforated cards for Jacquard or similar machines (for example, chapter 39 or 48 or section XV); (e) Transmission or conveyor belts or belting of textile material (heading 5910) or other articles of textile material for technical uses (heading 5911); (f) Precious or semiprecious stones (natural, synthetic or reconstructed) of headings 7102 to 7104, or articles wholly of such stones of heading 7116, except unmounted worked sapphires and diamonds for styli (heading 8522); (g) Parts of general use, as defined in note 2 to section XV, of base metal (section XV), or similar goods of plastics (chapter 39); (h) Drill pipe (heading 7304); (ij) Endless belts of metal wire or strip (section XV); (k) Articles of chapter 82 or 83; (l) Articles of section XVII; (m) Articles of chapter 90; (n) Clocks, watches or other articles of chapter 91; (o) Interchangeable tools of heading 8207 or brushes of a kind used as parts of machines (heading 9603); similar interchangeable tools are to be classified according to the constituent material of their working part (for example, in chapter 40, 42, 43, 45 or 59 or heading 6804 or 6909); (p) Articles of chapter 95; or (q) Typewriter or similar ribbons, whether or not on spools or in cartridges (classified according to their constituent material, or in heading 9612 if inked or otherwise prepared for giving impressions), or monopods, bipods, tripods and similar articles, of heading 9620.",
+  "XVI-2": "2. Subject to note 1 to this section, note 1 to chapter 84 and to note 1 to chapter 85, parts of machines (not being parts of the articles of heading 8484, 8544, 8545, 8546 or 8547) are to be classified according to the following rules: (a) Parts which are goods included in any of the headings of chapter 84 or 85 (other than headings 8409, 8431, 8448, 8466, 8473, 8487, 8503, 8522, 8529, 8538 and 8548) are in all cases to be classified in their respective headings; (b) Other parts, if suitable for use solely or principally with a particular kind of machine, or with a number of machines of the same heading (including a machine of heading 8479 or 8543) are to be classified with the machines of that kind or in heading 8409, 8431, 8448, 8466, 8473, 8503, 8522, 8529 or 8538 as appropriate. However, parts which are equally suitable for use principally with the goods of headings 8517 and 8525 to 8528 are to be classified in heading 8517, and parts which are suitable for use solely or principally with the goods of heading 8524 are to be classified in heading 8529; (c) All other parts are to be classified in heading 8409, 8431, 8448, 8466, 8473, 8503, 8522, 8529 or 8538 as appropriate or, failing that, in heading 8487 or 8548.",
+  "XVI-3": "3. Unless the context otherwise requires, composite machines consisting of two or more machines fitted together to form a whole and other machines designed for the purpose of performing two or more complementary or alternative functions are to be classified as if consisting only of that component or as being that machine which performs the principal function.",
+  "XVI-4": "4. Where a machine (including a combination of machines) consists of individual components (whether separate or interconnected by piping, by transmission devices, by electric cables or by other devices) intended to contribute together to a clearly defined function covered by one of the headings in chapter 84 or chapter 85, then the whole falls to be classified in the heading appropriate to that function.",
+  "XVI-5": "5. For the purposes of these notes, the expression \"machine\" means any machine, machinery, plant, equipment, apparatus or appliance cited in the headings of chapter 84 or 85.",
+  "XVI-6": "6. (A) Throughout the tariff schedule, “electrical and electronic waste and scrap” means electrical and electronic assemblies, printed circuit boards, and electrical or electronic articles that: (a) have been rendered unusable for their original purposes by breakage, cutting-up or other processes or are economically unsuitable for repair, refurbishment or renovation to render them fit for their original purposes; and (b) are packaged or shipped in a manner not intended to protect individual articles from damage during transportation, loading and unloading operations. (B) Mixed consignments of “electrical and electronic waste and scrap” and other waste and scrap are to be classified in heading 8549. (C) This section does not cover municipal waste, as defined in note 4 to chapter 38.",
+  "XVI-US1": "1. For the purposes of this section, the term \"printed circuit assembly\"means goods consisting of one or more printed circuits of heading 8534 with one or more active elements assembled thereon, with or without passive elements. For the purposes of this note,\"active elements\" means diodes, transistors and similar semiconductor devices, whether or not photosensitive, of heading 8541, and integrated circuits of heading 8542.",
+  "XVI-ST1": "1. Provisions for semiconductor manufacturing and testing machines and apparatus cover products for the growth and processing of semiconductor materials, such as silicon and gallium arsenide, the processing of such materials into semiconductor devices and the testing of such devices (in general the testing equipment, as well as some of the processing equipment, is classified in chapter 90). More specifically the goods include the following: (a) Wafer manufacturing equipment: (i) Crystal growers & pullers - used to produce extremely pure monocrystalline semiconductor boules from which wafers can be sliced. Most common methods employed in these crystal growers and pullers are the Czochralski and float zone methods. (ii) Wafer preparation equipment: (A) Crystal grinders - used to grind the crystal boule to precise diameter required for wafers and to grind the flats on the boule to indicate the conductivity type and resistivity of the crystal. (B) Wafer slicing saws - used to slice wafers from a boule of monocrystalline semiconductor material. (C) Wafer grinders, lappers and polishers - used to prepare the semiconductor wafer for the fabrication process. This involves bringing the wafer within dimensional tolerances. Especially critical is the flatness of its surface. (b) Mask fabrication and repair equipment: (i) Fabrication equipment - used to transfer design patterns to a mask or reticle, this equipment generally utilizes optical, electron beam or X-rays to write circuit patterns on photoresist coated substrates. After development, these substrates become the mask or reticle for wafer fabrication. (ii) Repair equipment - this equipment generally utilizes focused ion beams or laser beams. They are used directly on the mask or reticle to remove chrome. (c) Wafer fabrication equipment: (i) Film formation equipment - used to apply or produce various films on the surface of the wafer during the fabrication process. These films serve as conductors, insulators and semiconductors on the finished device. They may include oxides and nitrides of the substrate surface, metals, and epitaxial layers. The processes and equipments listed below are not necessarily limited to the generation of a particular type of film. (A) Oxidation furnaces - used to form a \"film\" of oxide on the wafer. The oxide is formed by the chemical reaction of the top molecular layers of the wafer with the applied oxygen or steam under heat. (B) Chemical Vapor Deposition (CVD) equipment - used to deposit various types of films which are obtained by combining the appropriate gases in a reactant chamber at elevated temperatures. This constitutes a thermochemical vapor-phase reaction. Operations may take place at atmospheric or low pressure (LPCVD) and may use plasma enhancement (PECVD). (C) Physical Vapor Deposition (PVD) equipment - used to deposit various types of films which are obtained by vaporizing a solid. (1) Evaporation equipment - in which the film is generated by heating the source material. (2) Sputtering equipment - in which the film is generated by bombarding the source material (target) with ions. (D) Molecular Beam Epitaxy (MBE) equipment - used to grow epitaxial layers on a heated monocrystalline substrate in an ultrahigh vacuum using beams of molecules. The process is similar to PVD. (ii) Doping equipment - which is used to introduce dopants into the wafer surface in order to modify the conductivity or other characteristics of a semiconductor layer: (A) Thermal diffusion equipment - in which the dopants are introduced into the surface of the wafer by the application of gases under high temperatures. (B) Ion Implantation - in which the dopants are \"driven\" into the crystal lattice structure of the surface of the wafer in the form of a beam of accelerated ions. (C) Annealing furnaces - which are used to repair the crystal lattice structures of the wafer damaged by ion implantation. (iii) Etching and stripping equipment - used for etching or cleaning surfaces of the wafers. (A) Wet etching equipment - in which chemical etching materials are applied by spraying or immersion. Spray etchers provide more uniform results than bath etchers, since they perform the operation on one wafer at a time. (B) Dry plasma etching - in which etching materials are presented as gases within a plasma energy field, providing an anisotropic etch profile. (C) Ion beam milling equipment - in which ionized gas atoms are accelerated toward the wafer surface. The impact results in the top layer being physically removed from the surface. (D) Strippers or ashers - using techniques similar to etching, this apparatus removes the spent photoresist from the surface of the wafer after it has served its purpose as a \"stencil\". This equipment is also used for removal of nitrides, oxides, and polysilicon, with an isotropic etch profile. (iv) Lithography equipment - used to transfer the circuit designs to the photoresist coated surface of the semiconductor wafer. (A) Equipment for coating wafers with photoresist - these include the photoresist spinners which are used to apply liquid photoresist evenly over the surface of the wafer. (B) Equipment for exposing the photoresist coated wafer with the circuit design (or a part thereof): (1) Using a mask or reticle and exposing the photoresist to light (generally ultraviolet) or, in some instances, X-rays: (a) Contact printers - where the mask or reticle is in contact with the wafer during exposure. (b) Proximity aligners - similar to contact aligners except actual contact does not take place between the mask or reticle and the wafer. (c) Scanning aligners - which use projection techniques to expose a continuously moving slit across the mask and wafer. (d) Step and repeat aligners - which use projection techniques to expose the wafer a portion at a time. Exposure can be by reduction from the mask to the wafer or 1:1. Enhancements include the use of an excimer laser. (2) Direct write on wafer equipment - these apparatus operate with no mask or reticle. They use a computer controlled \"writing beam\" (such as an electron beam (E-beam), ion beam or laser) to \"draw\" the circuit design directly on the photoresist coated wafer. (C) Equipment for developing exposed wafers - these include chemical baths similar to those used in photographic laboratory applications. (d) Assembly equipment: (i) Dicing equipment - these include sawing machines and scribing machines (including laser scribers) and dicing accessories such as wafer breaking equipment. (ii) Die bonding equipment - which installs the die to the package by soldering or gluing (iii) Wire bonding equipment - used for attaching thin wires or tapes (usually of gold, aluminum or copper) from the die bonding pads to the corresponding pads on the package. (iv) Packaging equipment - which are used to encapsulate or package a semiconductor device. They include sealing furnaces, lid welders, plastic encapsulation presses, lead trim and form equipment, package deflashers, and tin dip and solder plate equipment. (e) Testing and inspection equipment: (i) Optical inspection equipment - These include equipment that \"examines\" portions of the wafer surface and compares them either to a standard pattern or to other portions of the wafer surface. (ii) Electrical testing equipment - These include computer controlled systems that test the functions and electrical specifications of semiconductor devices through the application and detection of electrical signals or patterns. Testing is performed on both unencapsulated dice and packaged integrated circuits.",
+  "84-1": "1. This chapter does not cover: (a) Millstones, grindstones or other articles of chapter 68; (b) Machinery or appliances (for example, pumps) of ceramic material and ceramic parts of machinery or appliances of any material (chapter 69); (c) Laboratory glassware (heading 7017); machinery, appliances or other articles for technical uses or parts thereof, of glass (heading 7019 or 7020); (d) Articles of heading 7321 or 7322 or similar articles of other base metals (chapters 74 to 76 or 78 to 81); (e) Vacuum cleaners of heading 8508; (f) Electromechanical domestic appliances of heading 8509; digital cameras of heading 8525; (g) Radiators for the articles of section XVII; or (h) Hand-operated mechanical floor sweepers, not motorized (heading 9603).",
+  "84-2": "2. Subject to the operation of note 3 to section XVI and subject to note 11 to this chapter, a machine or appliance which answers to a description in one or more of the headings 8401 to 8424, or heading 8486 and at the same time to a description in one or more of the headings 8425 to 8480 is to be classified under the appropriate heading of the former group or under heading 8486, as the case may be, and not the latter group. (A) Heading 8419 does not, however, cover: (i) Germination plant, incubators or brooders (heading 8436); (ii) Grain dampening machines (heading 8437); (iii) Diffusing apparatus for sugar juice extraction (heading 8438); (iv) Machinery for the heat-treatment of textile yarns, fabrics or made up textile articles (heading 8451); or (v) Machinery, plant or laboratory equipment, designed for a mechanical operation, in which a change of temperature, even if necessary, is subsidiary. (B) Heading 8422 does not cover: (i) Sewing machines for closing bags or similar containers (heading 8452); or (ii) Office machinery of heading 8472. (C) Heading 8424 does not cover: (i) Ink-jet printing machines (heading 8443); or (ii) Water-jet cutting machines (heading 8456).",
+  "84-3": "3. A machine tool for working any material which answers to a description in heading 8456 and at the same time to a description in heading 8457, 8458, 8459, 8460, 8461, 8464 or 8465 is to be classified in heading 8456.",
+  "84-4": "4. Heading 8457 applies only to machine tools for working metal, other than lathes (including turning centers), which can carry out different types of machining operations either: (a) by automatic tool change from a magazine or the like in conformity with a machining program (machining centers), (b) by the automatic use, simultaneously or sequentially, of different unit heads working on a fixed position workpiece (unit construction machines, single station), or (c) by the automatic transfer of the workpiece to different unit heads (multi-station transfer machines).",
+  "84-5": "5. For the purposes of heading 8462, a “slitting line” for flat products is a processing line composed of an uncoiler, a coil flattener, a slitter and a recoiler. A “cut-to-length line” for flat products is a processing line composed of an uncoiler, a coil flattener, and a shear.",
+  "84-6": "6. (A) For the purposes of heading 8471, the expression \"automatic data processing machines\" means machines capable of : (i) Storing the processing program or programs and at least the data immediately necessary for the execution of the program; (ii) Being freely programmed in accordance with the requirements of the user; (iii) Performing arithmetical computations specified by the user; and (iv) Executing, without human intervention, a processing program which requires them to modify their execution, by logical decision during the processing run. (B) Automatic data processing machines may be in the form of systems consisting of a variable number of separate units. (C) Subject to paragraphs (D) and (E) below, a unit is to be regarded as being part of an automatic data processing system if it meets all of the following conditions : (i) It is of a kind solely or principally used in an automatic data processing system; (ii) It is connectable to the central processing unit either directly or through one or more other units; and (iii) It is able to accept or deliver data in a form (codes or signals) which can be used by the system. Separately presented units of an automatic data processing machine are to be classified in heading 8471. However, keyboards, X-Y co-ordinate input devices and disk storage units which satisfy the conditions of paragraphs (C) (ii) and (C) (iii) above, are in all cases to be classified as units of heading 8471. (D) Heading 8471 does not cover the following when presented separately, even if they meet all of the conditions set forth in note 6 (C) above : (i) Printers, copying machines, facsimile machines, whether or not combined; (ii) Apparatus for the transmission or reception of voice, images or other data, including apparatus for communication in a wired or wireless network (such as a local or wide area network); (iii) Loudspeakers and microphones; (iv) Television cameras, digital cameras and video camera recorders; (v) Monitors and projectors, not incorporating television reception apparatus. (E) Machines incorporating or working in conjunction with an automatic data processing machine and performing a specific function other than data processing are to be classified in the headings appropriate to their respective functions or, failing that, in residual headings.",
+  "84-7": "7. Heading 8482 applies, inter alia, to polished steel balls, the maximum and minimum diameters of which do not differ from the nominal diameter by more than 1 percent or by more than 0.05 mm, whichever is less. Other steel balls are to be classified under heading 7326.",
+  "84-8": "8. A machine which is used for more than one purpose is, for the purposes of classification, to be treated as if its principal purpose were its sole purpose. Subject to note 2 to this chapter and note 3 to section XVI, a machine the principal purpose of which is not described in any heading or for which no one purpose is the principal purpose is, unless the context otherwise requires, to be classified in heading 8479. Heading 8479 also covers machines for making rope or cable (for example, stranding, twisting or cabling machines) from metal wire, textile yarn or any other material or from a combination of such materials.",
+  "84-9": "9. For the purposes of heading 8470, the term \"pocket-size\" applies only to machines the dimensions of which do not exceed 170 mm x 100 mm x 45 mm.",
+  "84-10": "10. For the purposes of heading 8485, the expression “additive manufacturing” (also referred to as 3D printing) means the formation of physical objects, based on a digital model, by the successive addition and layering, and consolidation and solidification, of material (for example, metal, plastics or ceramics). Subject to note 1 to section XVI and note 1 to chapter 84, machines answering to the description in heading 8485 are to be classified in that heading and in no other heading of the tariff schedule.",
+  "84-11": "11. (A) Notes 12(a) and 12(b) to chapter 85 also apply with respect to the expressions \"semiconductor devices\" and \"electronic integrated circuits\", respectively, as used in this Note and in heading 8486. However, for the purposes of this Note and of heading 8486, the expression \"semiconductor devices\" also covers photosensitive semiconductor devices and light emitting diodes (LED). (B) For the purposes of this note and of heading 8486, the expression \"manufacture of flat panel displays\" covers the fabrication of substrates into a flat panel. It does not cover the manufacture of glass or the assembly of printed circuit boards or other electronic components onto the flat panel. The expression \"flat panel display\" does not cover cathode-ray tube technology. (C) Heading 8486 also includes machines and apparatus solely or principally of a kind used for : (i) the manufacture or repair of masks and reticles; (ii) assembling semiconductor devices or electronic integrated circuits; (iii) lifting, handling, loading or unloading of boules, wafers, semiconductor devices, electronic integrated circuits and flat panel displays. (D) Subject to Note 1 to Section XVI and Note 1 to Chapter 84, machines and apparatus answering to the description in heading 8486 are to be classified in that heading and in no other heading of the tariff schedule.",
+  "84-S1": "1. For the purposes of subheading 8465.20, the term “machining centers” applies only to machine tools for working wood, cork, bone, hard rubber, hard plastics or similar hard materials, which can carry out different types of machining operations by automatic tool change from a magazine or the like in conformity with a machining program.",
+  "84-S2": "2. For the purposes of subheading 8471.49, the term \"systems\" means automatic data processing machines whose units satisfy the conditions laid down in note 6(C) to chapter 84 and which comprise at least a central processing unit, one input unit (for example, a keyboard or a scanner), and one output unit (for example, a visual display unit or a printer).",
+  "84-S3": "3. For the purposes of subheading 8481.20, the expression “valves for oleohydraulic or pneumatic transmissions” means valves which are used specifically in the transmission of “fluid power” in a hydraulic or pneumatic system, where the energy source is supplied in the form of pressurized fluids (liquid or gas). These valves may be of any type (for example, pressure-reducing type, check type). Subheading 8481.20 takes precedence over all other subheadings of heading 8481.",
+  "84-S4": "4. Subheading 8482.40 applies only to bearings with cylindrical rollers of a uniform diameter not exceeding 5 mm and having a length which is at least three times the diameter. The ends of the rollers may be rounded.",
+  "84-US1": "1. For the purposes of subheadings 8479.89.65 and 8479.89.95, the rate of duty \"Free (C)\" appearing in the column entitled \"1-Special\" applies only to the following articles: nonelectric starter motors; propeller regulators, nonelectric; servo-mechanisms, nonelectric; windshield wipers, nonelectric; hydropneumatic accumulators; pneumatic starters for turbojets, turbopropellers, or other gas turbines; toilet units specially designed for aircraft; mechanical actuators for thrust reversers.",
+  "84-US2": "2. Subheading 8443.99.20 covers the following parts of printer units of subheading 8443.32.10: (a) Control or command assemblies, incorporating more than one of the following: printed circuit assembly, hard or flexible (floppy) disk drive, keyboard, user interface; (b) Light source assemblies, incorporating more than one of the following: light emitting diode assembly, gas laser, mirror polygon assembly, base casting; (c) Laser imaging assemblies, incorporating more than one of the following: photoreceptor belt or cylinder, toner receptacle unit, toner developing unit, charge/discharge units, cleaning unit; (d) Image fixing assemblies, incorporating more than one of the following: fuser, pressure roller, heating element, release oil dispenser, cleaning unit, electrical control; (e) Ink jet marking assemblies, incorporating more than one of the following: thermal print head, ink dispensing unit, nozzle and reservoir unit, ink heater; (f) Maintenance/sealing assemblies, incorporating more than one of the following: vacuum unit, ink jet covering unit, sealing unit, purging unit; (g) Paper handling assemblies, incorporating more than one of the following: paper transport belt, roller, print bar, carriage, gripper roller, paper storage unit, exit tray; (h) Thermal transfer imaging assemblies, incorporating more than one of the following: thermal print head, cleaning unit, supply or take-up roller; (ij) Ionographic imaging assemblies, incorporating more than one of the following: ion generation and emitting unit, air assist unit, printed circuit assembly, charge receptor belt or cylinder, toner receptacle unit, toner distribution unit, developer receptacle and distribution unit, developing unit, charge/discharge unit, cleaning unit; or (k) Combinations of the above specified assemblies.",
+  "84-US3": "3. Subheading 8443.99.30 covers the following parts of facsimile machines: (a) Control or command assemblies, incorporating more than one of the following: printed circuit assembly, modem, hard or flexible (floppy) disk drive, keyboard, user interface; (b) Optics module assemblies, incorporating more than one of the following: optics lamp, charge couples device and appropriate optics, lenses, mirrors; (c) Laser imaging assemblies, incorporating more than one of the following: photoreceptor belt or cylinder, toner receptacle unit, toner developing unit, charge/discharge units, cleaning unit; (d) Ink jet marking assemblies, incorporating more than one of the following: thermal print head, ink dispensing unit, nozzle and reservoir unit, ink heater; (e) Thermal transfer imaging assemblies, incorporating more than one of the following: thermal print head, cleaning unit, supply or take-up roller; (f) Ionographic imaging assemblies, incorporating more than one of the following: ion generation and emitting unit, air assist unit, printed circuit assembly, charge receptor belt or cylinder, toner receptacle unit, toner distribution unit, developer receptacle and distribution unit, developing unit, charge/discharge unit, cleaning unit; (g) Image fixing assemblies, incorporating more than one of the following: fuser, pressure roller, heating elements, release oil dispenser, cleaning unit, electrical control; (h) Paper handling assemblies, incorporating more than one of the following: paper transport belt, roller, print bar, carriage, gripper roller, paper storage unit, exit tray; and (ij) Combinations of the above specified assemblies.",
+  "84-US4": "4. Subheading 8443.99.40 covers the following parts of photocopying apparatus of subheading 8443.39.20: (a) Imaging assemblies, incorporating more than one of the following: photoreceptor belt or cylinder, toner receptacle unit, toner distribution unit, developer receptacle unit, developer distribution unit, charge/discharge unit, cleaning unit; (b) Optics assemblies, incorporating more than one of the following: lens, mirror, illumination source, document exposure glass; (c) User control assemblies, incorporating more than one of the following: printed circuit assembly, power supply, user input keyboard, wiring harness, display unit (cathode ray type or flat panel); (d) Image fixing assemblies, incorporating more than one of the following: fuser, pressure rollers, heating elements, release oil dispenser, cleaning unit, electrical controls; (e) Paper handling assemblies, incorporating more than one of the following: paper transport belt, roller, print bar, carriage, gripper roller, paper storage unit, exit tray; or (f) Combinations of the above specified assemblies.",
+  "84-ST1": "1. For the purposes of statistical reporting numbers 8411.81.8010 and 8411.82.8010, the term “industrial turbines” means only gas turbines used in stationary applications, including those for the purposes of stationary power generation.",
+  "84-ST2": "2. Wind turbine blades shall be counted individually and not as blade sets.",
+  "84-ST3": "3. For the purposes of statistical reporting number 8413.91.9031, the term \"sucker rods\" includes pony rods and polished rods, all designed for use in oil well and oil field related pumps.",
+  "84-ST4": "4. For the purposes of statistical reporting numbers, 8413.91.9041, 8413.91.9044, 8413.91.9046 and 8413.91.9059, “of copper or copper alloys” refers to all parts of pumps, regardless of pump configuration or method of operation, made of copper or copper alloys.",
+  "84-ST5": "5. For the purposes of statistical reporting numbers 8427.10.8020, 8427.10.8040, 8427.10.8070, 8427.20.8020 and 8427.90.0020, the term \"aerial work platforms\" means works trucks that incorporate a platform, attached to a lift mechanism mounted on a mobile base, for lifting personnel, tools and materials.",
+  "84-ST6": "6. For the purposes of statistical reporting number 8472.90.9040, the term “note counters and note scanners” means document handling machines that count currency bills, bank notes, coupons, script or other value-based paper documents and to stack them in an organized fashion. Note counters and note scanners can both incorporate a sensor for detecting suspect (i.e., counterfeit) documents. Note scanners have additional sensors that enable the machines to distinguish documents by denomination.",
+  "84-ST7": "7. For the purposes of statistical reporting numbers 8479.89.9510 and 8479.90.9510, the subsequent diagnosis, testing, or analysis is typically of a type performed by the instruments, appliances, and apparatuses of Chapter 90.",
+  "84-ST8": "8. For the purposes of heading 8482, balls of copper or copper alloy refers to copper balls where the maximum and minimum diameters of the sphere do not differ from the nominal diameter by more than 0.5 percent. Other copper balls are the classified under heading 7419.",
+  "84-ST9": "9. For the purposes of statistical reporting number 8483.40.5020, the term \"gear boxes and speed changers for wind turbines\" refers to all configurations of gear boxes and speed changers designed for wind turbines, including fixed ratio, multiple ratio, and variable ratio speed changers.",
+  "85-1": "1. This chapter does not cover: (a) Electrically warmed blankets, bed pads, foot-muffs or the like; electrically warmed clothing, footwear or ear pads or other electrically warmed articles worn on or about the person; (b) Articles of glass of heading 7011; (c) Machines and apparatus of heading 8486; (d) Vacuum apparatus of a kind used in medical, surgical, dental or veterinary sciences (heading 9018); or (e) Electrically heated furniture of chapter 94.",
+  "85-2": "2. Headings 8501 to 8504 do not apply to goods described in heading 8511, 8512, 8540, 8541 or 8542. However, metal tank mercury arc rectifiers remain classified in heading 8504.",
+  "85-3": "3. For the purposes of heading 8507, the expression \"electric accumulators\" includes those presented with ancillary components which contribute to the accumulator's function of storing and supplying energy or protect it from damage, such as electrical connectors, temperature control devices (for example, thermistors) and circuit protection devices. They may also include a portion of the protective housing of the goods in which they are to be used.",
+  "85-4": "4. Heading 8509 covers only the following electromechanical machines of the kind commonly used for domestic purposes: (a) Floor polishers, food grinders and mixers, and fruit or vegetable juice extractors, of any weight; (b) Other machines provided the weight of such machines does not exceed 20 kg, exclusive of extra interchangeable parts or detachable auxiliary devices. The heading does not, however, apply to fans or ventilating or recycling hoods incorporating a fan, whether or not fitted with filters (heading 8414), centrifugal clothes dryers (heading 8421), dishwashing machines (heading 8422), household washing machines (heading 8450), roller or other ironing machines (heading 8420 or 8451), sewing machines (heading 8452), electric scissors (heading 8467) or to electrothermic appliances (heading 8516).",
+  "85-5": "5. For the purposes of heading 8517, the term “smartphones” means telephones for cellular networks, equipped with a mobile operating system designed to perform the functions of an automatic data processing machine such as downloading and running multiple applications simultaneously, including third-party applications, and whether or not integrating other features such as digital cameras and navigational aid systems.",
+  "85-6": "6. For the purposes of heading 8523: (a) \"Solid-state non-volatile storage devices \"(for example,\"flash memory cards\" or \"flash electronic storage cards\") are storage devices with a connecting socket, comprising in the same housing one or more flash memories (for example, \"FLASH E²PROM\") in the form of integrated circuits mounted on a printed circuit board. They may include a controller in the form of an integrated circuit and discrete passive components, such as capacitors and resistors; (b) The term \"smart cards\" means cards which have embedded in them one or more electronic integrated circuits (a microprocessor, random access memory (RAM) or read-only memory (ROM)) in the form of chips. These cards may contain contacts, a magnetic stripe or an embedded antenna but do not contain any other active or passive circuit elements.",
+  "85-7": "7. For the purposes of heading 8524, “flat panel display modules” refer to devices or apparatus for the display of information equipped at a minimum with a display screen, which are designed to be incorporated into articles of other headings prior to use. Display screens for flat panel display modules include, but are not limited to, those which are flat, curved, flexible, foldable or stretchable in form. Flat panel display modules may incorporate additional elements, including those necessary for receiving video signals and the allocation of those signals to pixels on the display. However, heading 8524 does not include display modules which are equipped with components for converting video signals (e.g., a scaler IC, decoder IC or application processer) or have otherwise assumed the character of goods of other headings. For the classification of flat panel display modules defined in this Note, heading 8524 shall take precedence over any other heading in the tariff schedule.",
+  "85-8": "8. For the purposes of heading 8534 \"printed circuits\" are circuits obtained by forming on an insulating base, by any printing process (for example, embossing, plating-up, etching) or by the \"film circuit\" technique, conductor elements, contacts or other printed components (for example, inductances, resistors, capacitors) alone or interconnected according to a pre-established pattern, other than elements which can produce, rectify, modulate or amplify an electrical signal (for example, semiconductor elements). The term \"printed circuits\" does not cover circuits combined with elements other than those obtained during the printing process, nor does it cover individual, discrete resistors, capacitors or inductances. Printed circuits may, however, be fitted with non-printed connecting elements. Thin- or thick-film circuits comprising passive and active elements obtained during the same technological process are to be classified in heading 8542.",
+  "85-9": "9. For the purpose of heading 8536, \"connectors for optical fibres, optical fibre bundles or cables\" means connectors that simply mechanically align optical fibres end to end in a digital line system. They perform no other function, such as the amplification, regeneration or modification of a signal.",
+  "85-10": "10 Heading 8537 does not include cordless infrared devices for the remote control of television receivers or other electrical equipment (heading 8543).",
+  "85-11": "11. For the purposes of heading 8539, the expression \"light-emitting diode (LED) light sources\" covers: (a) \"Light-emitting diode (LED) modules\" which are electrical light sources based on light-emitting diodes (LED) arranged in electrical circuits and containing further elements like electrical, mechanical, thermal or optical elements. They also contain discrete active elements, discrete passive elements, or articles of heading 8536 or 8542 for the purposes of providing power supply or power control. Light-emitting diode (LED) modules do not have a cap designed to allow easy installation or replacement in a luminaire and ensure mechanical and electrical contact. (b) \"Light-emitting diode (LED) lamps\" which are electrical light sources containing one or more LED modules containing further elements like electrical, mechanical, thermal or optical elements. The distinction between light-emitting diode (LED) modules and light-emitting diode (LED) lamps is that lamps have a cap designed to allow easy installation or replacement in a luminaire and ensure mechanical and electrical contact.",
+  "85-12": "12. For the purposes of headings 8541 and 8542: (a) (i) \"Semiconductor devices\" are semiconductor devices the operation of which depends on variations in resistivity on the application of an electric field or semiconductor-based transducers. Semiconductor devices may also include assembly of plural elements, whether or not equipped with active and passive device ancillary functions. \"Semiconductor-based transducers\" are, for the purposes of this definition, semiconductor-based sensors, semiconductor-based actuators, semiconductor-based resonators and semiconductor-based oscillators, which are types of discrete semiconductor-based devices, which perform an intrinsic function, which are able to convert any kind of physical or chemical phenomena or an action into an electrical signal or an electrical signal into any type of physical phenomenon or an action. All the elements in semiconductor-based transducers are indivisibly combined, and may also include necessary materials indivisibly attached, that enable their construction or function. The following expressions mean: (1) \"Semiconductor-based\" means built or manufactured on a semiconductor substrate or made of semiconductor materials, manufactured by semiconductor technology, in which the semiconductor substrate or material plays a critical and unreplaceable role of transducer function and performance, and the operation of which is based on semiconductor properties including physical, electrical, chemical and optical properties. (2) \"Physical or chemical phenomena\" relate to phenomena, such as pressure, acoustic waves, acceleration, vibration, movement, orientation, strain, magnetic field strength, electric field strength, light, radioactivity, humidity, flow, chemicals concentration, etc. (3) \"Semiconductor-based sensor\" is a type of semiconductor device, which consists of microelectronic or mechanical structures that are created in the mass or on the surface of a semiconductor and that have the function of detecting physical or chemical quantities and converting these into electric signals caused by resulting variations in electric properties or displacement of a mechanical structure. (4) \"Semiconductor-based actuator\" is a type of semiconductor device, which consists of microelectronic or mechanical structures that are created in the mass or on the surface of a semiconductor and that have the function of converting electric signals into physical movement. (5) \"Semiconductor-based resonator\" is a type of semiconductor device, which consists of microelectronic or mechanical structures that are created in the mass or on the surface of a semiconductor and that have the function of generating a mechanical or electrical oscillation of a predefined frequency that depends on the physical geometry of these structures in response to an external input. (6) \"Semiconductor-based oscillator\" is a type of semiconductor device, which consists of microelectronic or mechanical structures that are created in the mass or on the surface of a semiconductor and that have the function of generating a mechanical or electrical oscillation of a predefined frequency that depends on the physical geometry of these structures. (ii) \"Light-emitting diodes (LED)\" are semiconductor devices based on semiconductor materials which convert electrical energy into visible, infra-red or ultra-violet rays, whether or not electrically connected among each other and whether or not combined with protective diodes. Light-emitting diodes (LED) of heading 8541 do not incorporate elements for the purposes of providing power supply or power control; (b) \"Electronic integrated circuits\" are: (i) Monolithic integrated circuits in which the circuit elements (diodes, transistors, resistors, capacitors, inductances, etc.) are created in the mass (essentially) and on the surface of a semiconductor or compound semiconductor material (for example, doped silicon, gallium arsenide, silicon germanium, iridium phosphide) and are inseparably associated; (ii) Hybrid integrated circuits in which passive elements (resistors, capacitors, inductances, etc.), obtained by thin- or thick-film technology, and active elements (diodes, transistors, monolithic integrated circuits, etc.), obtained by semiconductor technology, are combined to all intents and purposes indivisibly, by interconnections or interconnecting cables, on a single insulating substrate (glass, ceramic, etc.). These circuits may also include discrete components; (iii) Multichip integrated circuits consisting of two or more interconnected monolithic integrated circuits combined to all intents and purposes indivisibly, whether or not on one or more insulating substrates, with or without leadframes, but with no other active or passive circuit elements. (iv) Multi-component integrated circuits (MCOs): a combination of one or more monolithic, hybrid, or multi-chip integrated circuits with at least one of the following components: silicon-based sensors, actuators, oscillators, resonators or combinations thereof, or components performing the functions of articles classifiable under heading 8532, 8533, 8541, or inductors classifiable under heading 8504, formed to all intents and purposes indivisibly into a single body like an integrated circuit, as a component of a kind used for assembly onto a printed circuit board (PCB) or other carrier, through the connecting of pins, leads, balls, lands, bumps, or pads. For the purpose of this definition: 1. “Components” may be discrete, manufactured independently then assembled onto the rest of the MCO, or integrated into other components. 2. “Silicon-based” means built on a silicon substrate, or made of silicon materials, or manufactured onto integrated circuit die. 3. (a) \"Silicon-based sensors\" consist of microelectronic or mechanical structures that are created in the mass or on the surface of a semiconductor and that have the function of detecting physical or chemical phenomena and transducing these into electric signals, caused by resulting variations in electric properties or displacement of a mechanical structure. \"Physical or chemical phenomena\" relates to phenomena, such as pressure, acoustic waves, acceleration, vibration, movement, orientation, strain, magnetic field strength, electric field strength, light, radioactivity, humidity, flow, chemicals concentration, etc. (b) “Silicon-based actuators” consist of microelectronic and mechanical structures that are created in the mass or on the surface of a semiconductor and that have the function of converting electrical signals into physical movement. (c) “Silicon-based resonators” are components that consist of microelectronic or mechanical structures that are created in the mass or on the surface of a semiconductor and have the function of generating a mechanical or electrical oscillation of a predefined frequency that depends on the physical geometry of these structures in response to an external input. (d) “Silicon-based oscillators” are active components that consist of microelectronic or mechanical structures that are created in the mass or on the surface of a semiconductor and that have the function of generating a mechanical or electrical oscillation of a predefined frequency that depends on the physical geometry of these structures. For the classification of the articles defined in this note, headings 8541 and 8542 shall take precedence over any other heading in the Nomenclature, except in the case of heading 8523, which might cover them by reference to, in particular, their function.",
+  "85-S1": "1. Subheading 8525.81 covers only high-speed television cameras, digital cameras and video camera recorders having one or more of the following characteristics: - writing speed exceeding 0.5 mm per microsecond; - time resolution 50 nanoseconds or less; - frame time exceeding 225,000 frames per second.",
+  "85-S2": "2. In respect of subheading 8525.82, radiation-hardened or radiation-tolerant television cameras, digital cameras and video camera recorders are designed or shielded to enable operation in a high-radiation environment. These cameras are designed to withstand a total radiation dose of at least 50 x 103 Gy (silicon)(5 x 106 RAD (silicon)), without operational degradation.",
+  "85-S3": "3. Subheading 8525.83 covers night vision television cameras, digital cameras and video camera recorders which use a photocathode to convert available light to electrons, which can be amplified and converted to yield a visible image. This subheading excludes thermal imaging cameras (generally subheading 8525.89).",
+  "85-S4": "4. Subheading 8527.12 covers only cassette players with built-in amplifier, without built-in loudspeaker, capable of operating without an external source of electric power and the dimensions of which do not exceed 170 mm x 100 mm x 45 mm.",
+  "85-S5": "5. For the purposes of subheadings 8549.11 to 8549.19, “spent primary cells, spent primary batteries and spent electric accumulators: are those which are neither usable as such because of breakage, cutting-up, wear or other reasons, nor capable of being recharged.",
+  "85-US1": "1. For the purposes of headings 8501 and 8503, 746 watts (W) is taken to be equivalent to 1 horsepower (hp).",
+  "85-US2": "2. For the purposes of subheading 8516.72, the term \"toasters\" includes toaster-ovens which are designed essentially for toasting bread but can also bake small items, such as potatoes.",
+  "85-US3": "3. For the purposes of headings 8517 and 8525 the term \"transceivers\" refers to combinations of radio transmitting and receiving equipment in a common housing, employing common circuit components for both transmitting and receiving, and which are not capable of simultaneously receiving and transmitting.",
+  "85-US4": "4. For the purposes of 8529.90.05, 8529.90.06, 8529.90.33, 8529.90.36, 8529.90.43, 8529.90.46, 8529.90.88 and 8529.90.89: (a) Each subassembly that contains as a component, or is covered in the same entry with, one or more of the following television components, viz., tuner, channel selector assembly, antenna, deflection yoke, degaussing coil, picture tube mounting bracket, grounding assembly, parts necessary for fixing the picture tube or tuner in place, consumer-operated controls or speaker, shall be classified in subheading 8529.90.05, 8529.90.33, 8529.90.43 or 8529.90.88, as appropriate; and (b) Each subassembly shall be counted as a single unit, except that two or more different printed circuit boards or ceramic substrates covered by the same entry and designed for assembly into the same television models shall be counted as one unit.",
+  "85-US5": "5. Picture tubes imported in combination with, or incorporated into, other articles are to be classified in subheadings 8540.11 through 8540.12, inclusive, unless they are-- (a) incorporated into complete television receivers, as defined in additional U.S. note 6 below; (b) incorporated into fully assembled units such as word processors, ADP terminals, or similar articles; (c) put up in kits containing all the parts necessary for assembly into complete television receivers, as defined in additional U.S. note 6 below; or (d) put up in kits containing all the parts necessary for assembly into fully assembled units such as word processors, ADP terminals, or similar articles.",
+  "85-US6": "6. For the purposes of additional U.S. note 5 above the term \"complete television receivers\" means television receivers, fully assembled in their cabinets, whether or not packaged or tested for distribution to the ultimate purchaser(s).",
+  "85-US7": "7. For the purposes of this chapter, references to \"high definition\" as it applies to television receivers and cathode-ray tubes refer to articles having: (a) a screen aspect ratio equal to or greater than 16:9; and (b) a viewing screen capable of displaying more than 700 scanning lines.",
+  "85-US8": "8. For the purposes of this chapter, the video display diagonal is determined by measuring the maximum straight line dimension across the visible portion of the faceplate used for displaying video.",
+  "85-US9": "9. Subheadings 8529.90.29, 8529.90.33, 8529.90.36 and 8529.90.39 cover the following parts of television receivers (including video monitors and video projectors): (a) Video intermediate (IF) amplifying and detecting systems; (b) Video processing and amplification systems; (c) Synchronizing and deflection circuitry; (d) Tuners and tuner control systems; and (e) Audio detection and amplification systems.",
+  "85-US10": "10. For the purposes of subheading 8540.91.15, the term \"front panel assembly\" refers to: (a) with respect to a color cathode-ray television picture tube, an assembly which consists of a glass panel and a shadow mask or aperture grille, attached for ultimate use, which is suitable for incorporation into a color cathode-ray television picture tube (including video monitor cathode-ray tube), and which has undergone the necessary chemical and physical processes for imprinting phosphors on the glass panel with sufficient precision to render a video image when excited by a stream of electrons; or (b) with respect to a monochrome cathode-ray picture tube, an assembly which consists of either a glass panel or a glass envelope, which is suitable for incorporation into a monochrome cathode-ray television picture tube (including video monitor or video projector cathode-rate tube), and which has undergone the necessary chemical and physical processes for imprinting phosphors on the glass panel or glass envelope with sufficient precision to render a video image when excited by a stream of electrons.",
+  "85-US11": "11. For the purposes of subheading 8538.90.10, the expression \"articles described in additional U.S. note 11 to chapter 85\" means any of the following goods: photocopying apparatus of subheading 8443.32.30, 8443.32.50, 8443.39.20 or 8443.39.40; word processing machines of heading 8469; articles of heading 8470 or heading 8471; automatic teller machines of subheading 8472.90.10; articles of subheadings 8486.10 through 8486.40; articles of heading 8517; articles of subheading 8519.50; transmission apparatus of subheading 8525.50.10; articles of subheading 8525.60; digital still image cameras of subheading 8525.89.40; articles of subheading 8543.70.93; plotters of subheading 9017.10.40 or 9017.20.70; instruments and apparatus of heading 9026; instruments and apparatus of heading 9027 except of subheading 9027.10 or 9027.90.20; instruments and apparatus of subheading 9030.40; instruments and apparatus of subheading 9030.82; optical instruments and appliances of subheading 9031.41; optical instruments and appliances of subheading 9031.49.70; articles of subheading 9031.80.40.",
+  "85-US12": "12. For the purposes of subheading 8517.69.00, the term \"paging receivers\" includes paging alert devices designed merely to emit a sound or visual signal (e.g., flashing light) upon the reception of a pre-set radio signal.",
+  "85-ST1": "1. For the purposes of this chapter the terms \"AM\" and \"FM\" refer to the entertainment broadcast bands of 550-1650 kHz and 88-108MHz, respectively.",
+  "85-ST2": "2. For the purposes of statistical reporting number 8507.60.0030, the term “battery energy storage system” consists of an electrochemical device that has the following characteristics: (a) is designed to (i) store collected energy and (ii) discharge stored energy; (b) consists of one or more lithium-ion battery modules, battery management circuitry, and other components to enable the storage or discharge of energy; (c) has a minimum energy capacity of one kilowatt-hour; and (d) is fully encased within a housing.",
+  "85-ST3": "3. For statistical reporting purposes under subheading 8539.10, the size of a sealed beam lamp unit is determined by measuring the largest diagonal dimension across the faceplate.",
+  "85-ST4": "4. For statistical reporting purposes under subheading 8544.70, the unit of quantity \"fiber m\", as it pertains to optical fiber cables, is determined by multiplying the number of individual fibers contained therein by the length in meters.",
+  "85-ST5": "5. For statistical reporting purposes in heading 8542 the following definitions will apply: (a) The term \"static read-write random access (SRAM)\" refers to integrated circuit memory devices in which the memory cells may be addressed in any sequence, randomly, for the storage or retrieval of data and in which in which the stored information is retained without further intervention as long as electric power is supplied to the device. (b) The term \"volatile memory\" refers to integrated circuit memory devices which lose all stored information in the absence of electric power. (c) The term \"dynamic read-write random access (DRAM)\" refers to integrated circuit memory devices in which the memory cells may be addressed in any sequence, randomly, for the storage or retrieval of data and in which the stored information must continually be refreshed in order to hold the information in memory. (d) The term \"electrically erasable programmable read-only memory (EEPROM)\" refers to user programmable integrated circuit memory devices which retain the stored information in the absence of electric power and in which the stored information may be altered electrically. (e) The term \"erasable (except electrically) programmable read-only memory (EPROM)\" refers to user programmable integrated circuit memory devices which retain the stored information in the absence of electric power and from which the stored information may be removed (except electrically). Such devices are usually erased by exposure to ultraviolet light after which they may be rewritten with new information. (f) The term \"microprocessor\" refers to a central processing unit (CPU) fabricated as a monolithic integrated circuit. (g) The term \"kilobit\" refers to 1,024 bits of data storage capacity, the term \"megabit\" refers to 1,024 kilobits of data storage capacity, and the term \"gigabit\" refers to 1,024 megabits of data storage capacity.",
+  "85-ST6": "6. For statistical reporting purposes under subheading 8532.22, the diameter of aluminum electrolytic capacitors not having a circular cross-section shall be the maximum dimension measured through the center.",
+  "85-ST7": "7. For the purposes of statistical reporting number 8544.42.9010, \"Extension cords\" is defined as a flexible cord assembly incorporating an electrical plug conforming to types 1-15P, 5-15P or 5-20P of the National Electrical Manufacturers Association (NEMA) and one or more receptacles conforming to NEMA type 1-15R, 5-15R or 5-20R.",
+  "85-ST8": "8. For statistical reporting purposes under subheading 8539.52.00, the types of light-emitting (LED) lamps are defined by American National Standards Institute for Electric Lamps as follows: (a) ANSI shapes A, BT, P, PS or T described under 8539.52.0010, except for the straight linear tubes or U-shaped tubes of statistical reporting number 8539.52.0051; (b) ANSI shapes B, BA, C, CA, DC, F, G or ST described under 8539.52.0020; (c) ANSI shapes R, BR or PAR described under 8539.52.0030; or (d) ANSI shapes MR11, MR16 or MRX16 described under 8539.52.0040.",
+  "85-ST9": "9. For the purposes of heading 8501, photovoltaic generators consist of panels of photocells combined with other apparatus, e.g., storage batteries and electronic controls (voltage regulator, inverter, etc.) and panels or modules equipped with elements, however simple (for example, diodes to control the direction of the current), which supply the power directly to, for example, a motor, an electrolyser. In these devices, electricity is produced by means of solar cells which convert solar energy directly into electricity (photovoltaic conversion).",
+  "85-ST10": "10. For the purposes of statistical reporting numbers 8501.71.0000, 8501.72.1000, 8501.72.2000, 8501.72.3000, 8501.72.9000, 8501.80.1000, 8501.80.2000, 8501.80.3000, 8501.80.9000, 8541.42.0010, 8541.42.0080, 8541.43.0010 and 8541.43.0080, importers should report the total watts at maximum power based on standard test conditions according to the latest revision of International Electrotechnical Commission (IEC) 60904, \"Photovoltaic Devices.”",
+  "85-ST11": "11. For the purposes of calculating the second unit of quantity for statistical reporting numbers under subheadings 8504.21.00, 8504.22.00, 8504.23.00, 8504.32.00, 8504.33.00 and 8504.34.00, the weight of the transformers is the total weight of the transformer from the nameplate, included cooling equipment and systems, such as coolant oils, heat exchangers, fans, tanks, and insulation; bushings; cores; coils; and tap changes, but not: (a) Pallets or other rigging needed exclusively for shipping or transportation; and (b) Other ancillary electrical equipment that may be attached to the transformer which performs a function unrelated to the changing of alternating current voltage levels.",
+  "85-ST12": "12. For the purposes of statistical reporting numbers 8541.42.0010 and 8541.43.0010, the term \"crystalline silicon photovoltaic cells\" means crystalline silicon photovoltaic cells of a thickness equal to or greater than 20 micrometers, having a p/n junction (or variant thereof) formed by any means, whether or not the cell imported under statistical reporting number 8541.42.0010 (or subassemblies thereof imported under statistical reporting number 8541.43.0010) has undergone other processing, including, but not limited to, cleaning, etching, coating, and/or addition of materials (including, but not limited to, metallization and conductor patterns) to collect and forward the electricity that is generated by the cell. Such cells include photovoltaic cells that contain crystalline silicon in addition to other photovoltaic materials. This includes, but is not limited to, passivated emitter rear contact cells, heterojunction with intrinsic thin-layer cells, and other so-called hybrid cells."
+ },
+ "root": {
+  "code": "HTS",
+  "description": "Harmonized Tariff Schedule of the United States (curated subset)",
+  "children": [
+   {
+    "code": "84",
+    "description": "Nuclear reactors, boilers, machinery and mechanical appliances; parts thereof",
+    "keywords": [
+     "machine",
+     "computer",
+     "server",
+     "processor",
+     "cpu",
+     "printer",
+     "data",
+     "processing"
+    ],
+    "legal_notes": [
+     "XVI-1",
+     "XVI-2",
+     "XVI-3",
+     "XVI-4",
+     "XVI-5",
+     "XVI-6",
+     "XVI-US1",
+     "XVI-ST1",
+     "84-1",
+     "84-2",
+     "84-3",
+     "84-4",
+     "84-5",
+     "84-6",
+     "84-7",
+     "84-8",
+     "84-9",
+     "84-10",
+     "84-11",
+     "84-S1",
+     "84-S2",
+     "84-S3",
+     "84-S4",
+     "84-US1",
+     "84-US2",
+     "84-US3",
+     "84-US4",
+     "84-ST1",
+     "84-ST2",
+     "84-ST3",
+     "84-ST4",
+     "84-ST5",
+     "84-ST6",
+     "84-ST7",
+     "84-ST8",
+     "84-ST9"
+    ],
+    "children": [
+     {
+      "code": "8443",
+      "description": "Printing machinery used for printing by means of plates, cylinders and other printing components of heading 8442; other printers, copying machines and facsimile machines, whether or not combined; parts and accessories thereof",
+      "keywords": [
+       "printer",
+       "copier",
+       "fax",
+       "printing"
+      ],
+      "legal_notes": [
+       "84-2"
+      ],
+      "children": [
+       {
+        "code": "8443/1",
+        "description": "Printing machinery used for printing by means of plates, cylinders and other printing components of heading 8442",
+        "children": [
+         {
+          "code": "8443.11",
+          "description": "Offset printing machinery, reel-fed",
+          "children": [
+           {
+            "code": "8443.11.1000",
+            "description": "Double-width newspaper printing presses"
+           },
+           {
+            "code": "8443.11.5000",
+            "description": "Other"
+           }
+          ]
+         },
+         {
+          "code": "8443.12.0000",
+          "description": "Offset printing machinery, sheet-fed, office type (using sheets with one side not exceeding 22 cm and the other side not exceeding 36 cm in the unfolded state)"
+         },
+         {
+          "code": "8443.13.0000",
+          "description": "Other offset printing machinery"
+         },
+         {
+          "code": "8443.14.0000",
+          "description": "Letterpress printing machinery, reel fed, excluding flexographic printing"
+         },
+         {
+          "code": "8443.15.0000",
+          "description": "Letterpress printing machinery, other than reel fed, excluding flexographic printing"
+         },
+         {
+          "code": "8443.16.0000",
+          "description": "Flexographic printing machinery"
+         },
+         {
+          "code": "8443.17.0000",
+          "description": "Gravure printing machinery"
+         },
+         {
+          "code": "8443.19",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8443.19.2000",
+            "description": "Textile printing machinery"
+           },
+           {
+            "code": "8443.19.3000",
+            "description": "Other"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8443/2",
+        "description": "Other printers, copying machines and facsimile machines, whether or not combined",
+        "children": [
+         {
+          "code": "8443.31.0000",
+          "description": "Machines which perform two or more of the functions of printing, copying or facsimile transmission, capable of connecting to an automatic data processing machine or to a network"
+         },
+         {
+          "code": "8443.32",
+          "description": "Other, capable of connecting to an automatic data processing machine or to a network",
+          "children": [
+           {
+            "code": "8443.32.10",
+            "description": "Printer units",
+            "legal_notes": [
+             "84-US2"
+            ],
+            "children": [
+             {
+              "code": "8443.32.10/1",
+              "description": "Laser",
+              "children": [
+               {
+                "code": "8443.32.1010",
+                "description": "Capable of producing more than 20 pages per minute"
+               },
+               {
+                "code": "8443.32.1020",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8443.32.1030",
+              "description": "Light bar electronic type"
+             },
+             {
+              "code": "8443.32.1040",
+              "description": "Ink jet"
+             },
+             {
+              "code": "8443.32.1050",
+              "description": "Thermal transfer"
+             },
+             {
+              "code": "8443.32.1060",
+              "description": "Ionographic"
+             },
+             {
+              "code": "8443.32.1070",
+              "description": "Daisy wheel"
+             },
+             {
+              "code": "8443.32.1080",
+              "description": "Dot matrix"
+             },
+             {
+              "code": "8443.32.1090",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8443.32.5000",
+            "description": "Other",
+            "legal_notes": [
+             "85-US11"
+            ]
+           }
+          ]
+         },
+         {
+          "code": "8443.39",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8443.39/1",
+            "description": "Copying machines",
+            "children": [
+             {
+              "code": "8443.39/1/1",
+              "description": "Electrostatic photocopying apparatus",
+              "children": [
+               {
+                "code": "8443.39.1000",
+                "description": "Operating by reproducing the original image directly onto the copy (direct process)"
+               },
+               {
+                "code": "8443.39.2000",
+                "description": "Operating by reproducing the original image via an intermediate onto the copy (indirect process)",
+                "legal_notes": [
+                 "84-US4",
+                 "85-US11"
+                ]
+               }
+              ]
+             },
+             {
+              "code": "8443.39/1/2",
+              "description": "Other photocopying apparatus",
+              "children": [
+               {
+                "code": "8443.39.3000",
+                "description": "Incorporating an optical system"
+               },
+               {
+                "code": "8443.39.4000",
+                "description": "Of the contact type",
+                "legal_notes": [
+                 "85-US11"
+                ]
+               }
+              ]
+             },
+             {
+              "code": "8443.39.5000",
+              "description": "Thermocopying apparatus"
+             },
+             {
+              "code": "8443.39.6000",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8443.39.9000",
+            "description": "Other"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8443/3",
+        "description": "Parts and accessories",
+        "children": [
+         {
+          "code": "8443.91",
+          "description": "Parts and accessories of printing machinery used for printing by means of plates, cylinders and other printing components of heading 8442",
+          "children": [
+           {
+            "code": "8443.91.1000",
+            "description": "Machines for uses ancillary to printing"
+           },
+           {
+            "code": "8443.91.2000",
+            "description": "Parts for textile printing machinery"
+           },
+           {
+            "code": "8443.91.3000",
+            "description": "Other"
+           }
+          ]
+         },
+         {
+          "code": "8443.99",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8443.99.1000",
+            "description": "Accessory and auxiliary machines which are intended for attachment to an electrostatic photocopier and which do not operate independently of such photocopier"
+           },
+           {
+            "code": "8443.99/1",
+            "description": "Parts and accessories of printers",
+            "children": [
+             {
+              "code": "8443.99.20",
+              "description": "Parts of printer units of subheading 8443.32.10 specified in additional U.S. note 2 to this chapter",
+              "legal_notes": [
+               "84-US2"
+              ],
+              "children": [
+               {
+                "code": "8443.99.2010",
+                "description": "Ink cartridges"
+               },
+               {
+                "code": "8443.99.2050",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8443.99.25",
+              "description": "Other",
+              "children": [
+               {
+                "code": "8443.99.2510",
+                "description": "Ink cartridges"
+               },
+               {
+                "code": "8443.99.2550",
+                "description": "Other"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "code": "8443.99/2",
+            "description": "Parts and accessories of facsimile machines",
+            "children": [
+             {
+              "code": "8443.99.3000",
+              "description": "Parts of facsimile machines specified in additional U.S. note 3 to this chapter",
+              "legal_notes": [
+               "84-US3"
+              ]
+             },
+             {
+              "code": "8443.99.3500",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8443.99/3",
+            "description": "Parts and accessories of copying machines",
+            "children": [
+             {
+              "code": "8443.99.4000",
+              "description": "Parts of photocopying apparatus of subheading 8443.39.20 specified in additional U.S. note 4 to this chapter",
+              "legal_notes": [
+               "84-US4"
+              ]
+             },
+             {
+              "code": "8443.99.4500",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8443.99.50",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8443.99.50/1",
+              "description": "For the goods of subheading 8443.31",
+              "children": [
+               {
+                "code": "8443.99.5011",
+                "description": "Ink cartridges"
+               },
+               {
+                "code": "8443.99.5015",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8443.99.5050",
+              "description": "Other"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "code": "8471",
+      "description": "Automatic data processing machines and units thereof; magnetic or optical readers, machines for transcribing data onto data media in coded form and machines for processing such data, not elsewhere specified or included",
+      "keywords": [
+       "computer",
+       "server",
+       "laptop",
+       "processor",
+       "cpu",
+       "data",
+       "processing"
+      ],
+      "legal_notes": [
+       "84-2",
+       "84-6",
+       "85-US11"
+      ],
+      "children": [
+       {
+        "code": "8471.30.0100",
+        "description": "Portable automatic data processing machines, weighing not more than 10 kg, consisting of at least a central processing unit, a keyboard and a display",
+        "keywords": [
+         "laptop",
+         "notebook",
+         "portable",
+         "tablet"
+        ],
+        "notes": "Must be portable, <= 10 kg, and include CPU, keyboard and display.",
+        "constraints": {
+         "portable": {
+          "equals": true
+         },
+         "unit_weight_kg": {
+          "max": 10
+         },
+         "has_keyboard": {
+          "equals": true
+         },
+         "has_display": {
+          "equals": true
+         }
+        }
+       },
+       {
+        "code": "8471/1",
+        "description": "Other automatic data processing machines",
+        "keywords": [
+         "desktop",
+         "workstation",
+         "system"
+        ],
+        "children": [
+         {
+          "code": "8471.41.01",
+          "description": "Comprising in the same housing at least a central processing unit and an input and output unit, whether or not combined",
+          "keywords": [
+           "desktop",
+           "all-in-one"
+          ],
+          "constraints": {
+           "has_keyboard": {
+            "equals": true
+           },
+           "has_display": {
+            "equals": true
+           }
+          },
+          "children": [
+           {
+            "code": "8471.41.0110",
+            "description": "With cathode-ray tube (CRT)"
+           },
+           {
+            "code": "8471.41.0150",
+            "description": "Other"
+           }
+          ]
+         },
+         {
+          "code": "8471.49.0000",
+          "description": "Other, entered in the form of systems",
+          "keywords": [
+           "system"
+          ],
+          "constraints": {
+           "presented_as_system": {
+            "equals": true
+           }
+          },
+          "legal_notes": [
+           "84-S2"
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8471.50.01",
+        "description": "Processing units other than those of subheading 8471.41 or 8471.49, whether or not containing in the same housing one or two of the following types of unit: storage units, input units, output units",
+        "keywords": [
+         "server",
+         "rack",
+         "blade",
+         "processing",
+         "processor",
+         "cpu",
+         "xeon"
+        ],
+        "children": [
+         {
+          "code": "8471.50.0110",
+          "description": "With cathode-ray tube (CRT)",
+          "keywords": [
+           "crt"
+          ],
+          "constraints": {
+           "has_crt": {
+            "equals": true
+           }
+          }
+         },
+         {
+          "code": "8471.50.0150",
+          "description": "Other",
+          "keywords": [
+           "server",
+           "rack",
+           "blade"
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8471.60",
+        "description": "Input or output units, whether or not containing storage units in the same housing",
+        "keywords": [
+         "keyboard",
+         "mouse",
+         "monitor",
+         "scanner"
+        ],
+        "children": [
+         {
+          "code": "8471.60.10",
+          "description": "Combined input/output units",
+          "children": [
+           {
+            "code": "8471.60.1010",
+            "description": "With cathode-ray tube (CRT)"
+           },
+           {
+            "code": "8471.60.1050",
+            "description": "Other"
+           }
+          ]
+         },
+         {
+          "code": "8471.60/1",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8471.60.2000",
+            "description": "Keyboards"
+           },
+           {
+            "code": "8471.60.7000",
+            "description": "Units suitable for physical incorporation into automatic data processing machines or units thereof"
+           },
+           {
+            "code": "8471.60.8000",
+            "description": "Optical scanners and magnetic ink recognition devices"
+           },
+           {
+            "code": "8471.60.90",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8471.60.9030",
+              "description": "Card key and magnetic media entry devices"
+             },
+             {
+              "code": "8471.60.9050",
+              "description": "Other"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8471.70",
+        "description": "Storage units",
+        "keywords": [
+         "storage",
+         "disk",
+         "drive",
+         "ssd",
+         "hdd"
+        ],
+        "children": [
+         {
+          "code": "8471.70/1",
+          "description": "Magnetic disk drive units",
+          "children": [
+           {
+            "code": "8471.70/1/1",
+            "description": "For a disk of a diameter exceeding 21 cm",
+            "children": [
+             {
+              "code": "8471.70.1000",
+              "description": "Without read-write unit assembled therein; read-write units entered separately"
+             },
+             {
+              "code": "8471.70.2000",
+              "description": "Units for physical incorporation into automatic data processing machines or units thereof"
+             },
+             {
+              "code": "8471.70.3000",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8471.70/1/2",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8471.70.40",
+              "description": "Not assembled in cabinets, and without attached external power supply",
+              "children": [
+               {
+                "code": "8471.70.4035",
+                "description": "Flexible (floppy) magnetic disk drive units"
+               },
+               {
+                "code": "8471.70.4065",
+                "description": "Hard magnetic disk drive units"
+               },
+               {
+                "code": "8471.70.4095",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8471.70.50",
+              "description": "Other",
+              "children": [
+               {
+                "code": "8471.70.5035",
+                "description": "Flexible (floppy) magnetic disk drive units"
+               },
+               {
+                "code": "8471.70.5065",
+                "description": "Hard magnetic disk drive units"
+               },
+               {
+                "code": "8471.70.5095",
+                "description": "Other"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "code": "8471.70/2",
+          "description": "Other storage units",
+          "children": [
+           {
+            "code": "8471.70.6000",
+            "description": "Not assembled in cabinets for placing on a table, desk, wall, floor or similar place"
+           },
+           {
+            "code": "8471.70.9000",
+            "description": "Other"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8471.80",
+        "description": "Other units of automatic data processing machines",
+        "keywords": [
+         "unit",
+         "module"
+        ],
+        "children": [
+         {
+          "code": "8471.80.1000",
+          "description": "Control or adapter units"
+         },
+         {
+          "code": "8471.80/1",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8471.80.4000",
+            "description": "Units suitable for physical incorporation into automatic data processing machines"
+           },
+           {
+            "code": "8471.80.9000",
+            "description": "Other"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8471.90.0000",
+        "description": "Other"
+       }
+      ]
+     },
+     {
+      "code": "8473",
+      "description": "Parts and accessories (other than covers, carrying cases and the like) suitable for use solely or principally with machines of headings 8470 to 8472",
+      "keywords": [
+       "part",
+       "accessory",
+       "motherboard",
+       "memory",
+       "module"
+      ],
+      "legal_notes": [
+       "XVI-2",
+       "84-2"
+      ],
+      "children": [
+       {
+        "code": "8473/1",
+        "description": "Parts and accessories of the machines of heading 8470",
+        "children": [
+         {
+          "code": "8473.21.0000",
+          "description": "Of the electronic calculating machines of subheading 8470.10, 8470.21 or 8470.29"
+         },
+         {
+          "code": "8473.29.0000",
+          "description": "Other"
+         }
+        ]
+       },
+       {
+        "code": "8473.30",
+        "description": "Parts and accessories of the machines of heading 8471",
+        "children": [
+         {
+          "code": "8473.30/1",
+          "description": "Not incorporating a cathode ray tube",
+          "children": [
+           {
+            "code": "8473.30.11",
+            "description": "Printed circuit assemblies",
+            "children": [
+             {
+              "code": "8473.30.1140",
+              "description": "Memory modules suitable for use solely or principally with machines of heading 8471"
+             },
+             {
+              "code": "8473.30.1180",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8473.30.2000",
+            "description": "Parts and accessories, including face plates and lock latches, of printed circuit assemblies"
+           },
+           {
+            "code": "8473.30.5100",
+            "description": "Other"
+           }
+          ]
+         },
+         {
+          "code": "8473.30.9100",
+          "description": "Other"
+         }
+        ]
+       },
+       {
+        "code": "8473.40",
+        "description": "Parts and accessories of the machines of heading 8472",
+        "children": [
+         {
+          "code": "8473.40.1000",
+          "description": "Printed circuit assemblies for automatic teller machines of subheading 8472.90.10"
+         },
+         {
+          "code": "8473.40.2100",
+          "description": "Printed circuit assemblies of word processing machines of 8472.90.50"
+         },
+         {
+          "code": "8473.40.4100",
+          "description": "Other parts and accessories of the machines of 8472.90.50"
+         },
+         {
+          "code": "8473.40.8600",
+          "description": "Other"
+         }
+        ]
+       },
+       {
+        "code": "8473.50",
+        "description": "Parts and accessories equally suitable for use with machines of two or more of the headings 8470 to 8472",
+        "children": [
+         {
+          "code": "8473.50.3000",
+          "description": "Printed circuit assemblies"
+         },
+         {
+          "code": "8473.50.6000",
+          "description": "Parts and accessories, including face plates and lock latches, of printed circuit assemblies"
+         },
+         {
+          "code": "8473.50.9000",
+          "description": "Other"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "code": "85",
+    "description": "Electrical machinery and equipment and parts thereof; sound recorders and reproducers, television image and sound recorders and reproducers, and parts and accessories of such articles",
+    "keywords": [
+     "electrical",
+     "telephone",
+     "router",
+     "switch",
+     "network",
+     "television"
+    ],
+    "legal_notes": [
+     "XVI-1",
+     "XVI-2",
+     "XVI-3",
+     "XVI-4",
+     "XVI-5",
+     "XVI-6",
+     "XVI-US1",
+     "XVI-ST1",
+     "85-1",
+     "85-2",
+     "85-3",
+     "85-4",
+     "85-5",
+     "85-6",
+     "85-7",
+     "85-8",
+     "85-9",
+     "85-10",
+     "85-11",
+     "85-12",
+     "85-S1",
+     "85-S2",
+     "85-S3",
+     "85-S4",
+     "85-S5",
+     "85-US1",
+     "85-US2",
+     "85-US3",
+     "85-US4",
+     "85-US5",
+     "85-US6",
+     "85-US7",
+     "85-US8",
+     "85-US9",
+     "85-US10",
+     "85-US11",
+     "85-US12",
+     "85-ST1",
+     "85-ST2",
+     "85-ST3",
+     "85-ST4",
+     "85-ST5",
+     "85-ST6",
+     "85-ST7",
+     "85-ST8",
+     "85-ST9",
+     "85-ST10",
+     "85-ST11",
+     "85-ST12"
+    ],
+    "children": [
+     {
+      "code": "8504",
+      "description": "Electrical transformers, static converters (for example, rectifiers) and inductors; parts thereof",
+      "legal_notes": [
+       "85-2",
+       "85-12"
+      ],
+      "children": [
+       {
+        "code": "8504.10.0000",
+        "description": "Ballasts for discharge lamps or tubes"
+       },
+       {
+        "code": "8504/1",
+        "description": "Liquid dielectric transformers",
+        "children": [
+         {
+          "code": "8504.21.00",
+          "description": "Having a power handling capacity not exceeding 650 kVA",
+          "legal_notes": [
+           "85-ST11"
+          ],
+          "children": [
+           {
+            "code": "8504.21.0020",
+            "description": "Having a power handling capacity not exceeding 50 kVA"
+           },
+           {
+            "code": "8504.21.0040",
+            "description": "Having a power handling capacity exceeding 50 kVA but not exceeding 100 kVA"
+           },
+           {
+            "code": "8504.21.0060",
+            "description": "Having a power handling capacity exceeding 100 kVA but not exceeding 500 kVA"
+           },
+           {
+            "code": "8504.21.0080",
+            "description": "Having a power handling capacity exceeding 500 kVA but not exceeding 650 kVA"
+           }
+          ]
+         },
+         {
+          "code": "8504.22.00",
+          "description": "Having a power handling capacity exceeding 650 kVA but not exceeding 10,000 kVA",
+          "legal_notes": [
+           "85-ST11"
+          ],
+          "children": [
+           {
+            "code": "8504.22.0040",
+            "description": "Having a power handling capacity exceeding 650 kVA but not exceeding 2,500 kVA"
+           },
+           {
+            "code": "8504.22.0080",
+            "description": "Having a power handling capacity exceeding 2,500 kVA but not exceeding 10,000 kVA"
+           }
+          ]
+         },
+         {
+          "code": "8504.23.00",
+          "description": "Having a power handling capacity exceeding 10,000 kVA",
+          "legal_notes": [
+           "85-ST11"
+          ],
+          "children": [
+           {
+            "code": "8504.23.0041",
+            "description": "Having a power handling capacity exceeding 10,000 kVA but not exceeding 59,999 kVA"
+           },
+           {
+            "code": "8504.23.0045",
+            "description": "Having a power handling capacity exceeding 59,999 kVA but not exceeding 100,000 kVA"
+           },
+           {
+            "code": "8504.23.0080",
+            "description": "Having a power handling capacity exceeding 100,000 kVA"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8504/2",
+        "description": "Other transformers",
+        "children": [
+         {
+          "code": "8504.31",
+          "description": "Having a power handling capacity not exceeding 1 kVA",
+          "children": [
+           {
+            "code": "8504.31.2000",
+            "description": "Unrated"
+           },
+           {
+            "code": "8504.31/1",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8504.31.40",
+              "description": "Having a power handling capacity less than 1 kVA",
+              "children": [
+               {
+                "code": "8504.31.4035",
+                "description": "Having a power handling capacity less than 40 VA"
+               },
+               {
+                "code": "8504.31.4065",
+                "description": "Having a power handling capacity 40 VA or greater"
+               }
+              ]
+             },
+             {
+              "code": "8504.31.6000",
+              "description": "Having a power handling capacity of 1 kVA"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "code": "8504.32.0000",
+          "description": "Having a power handling capacity exceeding 1 kVA but not exceeding 16 kVA",
+          "legal_notes": [
+           "85-ST11"
+          ]
+         },
+         {
+          "code": "8504.33.00",
+          "description": "Having a power handling capacity exceeding 16 kVA but not exceeding 500 kVA",
+          "legal_notes": [
+           "85-ST11"
+          ],
+          "children": [
+           {
+            "code": "8504.33.0020",
+            "description": "Having a power handling capacity exceeding 16 kVA but not exceeding 50 kVA"
+           },
+           {
+            "code": "8504.33.0040",
+            "description": "Having a power handling capacity exceeding 50 kVA but not exceeding 500 kVA"
+           }
+          ]
+         },
+         {
+          "code": "8504.34.0000",
+          "description": "Having a power handling capacity exceeding 500 kVA",
+          "legal_notes": [
+           "85-ST11"
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8504.40",
+        "description": "Static converters",
+        "children": [
+         {
+          "code": "8504.40.4000",
+          "description": "Speed drive controllers for electric motors"
+         },
+         {
+          "code": "8504.40/1",
+          "description": "Power supplies for automatic data processing machines or units thereof of heading 8471; power supplies for goods of subheading 8443.31 or 8443.32; power supplies for monitors of subheading 8528.42 or 8528.52 or projectors of subheading 8528.62",
+          "children": [
+           {
+            "code": "8504.40.60",
+            "description": "Suitable for physical incorporation into automatic data processing machines or units thereof of heading 8471",
+            "children": [
+             {
+              "code": "8504.40.6001",
+              "description": "With a power output not exceeding 50 W"
+             },
+             {
+              "code": "8504.40.6007",
+              "description": "With a power output exceeding 50 W but not exceeding 150 W"
+             },
+             {
+              "code": "8504.40.6012",
+              "description": "With a power output exceeding 150 W but not exceeding 500 W"
+             },
+             {
+              "code": "8504.40.6018",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8504.40.70",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8504.40.7001",
+              "description": "With a power output not exceeding 50 W"
+             },
+             {
+              "code": "8504.40.7007",
+              "description": "With a power output exceeding 50 W but not exceeding 150 W"
+             },
+             {
+              "code": "8504.40.7012",
+              "description": "With a power output exceeding 150 W but not exceeding 500 W"
+             },
+             {
+              "code": "8504.40.7018",
+              "description": "Other"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "code": "8504.40.8500",
+          "description": "For telecommunication apparatus"
+         },
+         {
+          "code": "8504.40.95",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8504.40.95/1",
+            "description": "Rectifiers and rectifying apparatus",
+            "children": [
+             {
+              "code": "8504.40.95/1/1",
+              "description": "Power supplies",
+              "children": [
+               {
+                "code": "8504.40.9510",
+                "description": "With a power output not exceeding 50 W"
+               },
+               {
+                "code": "8504.40.9520",
+                "description": "With a power output exceeding 50 W but not exceeding 150 W"
+               },
+               {
+                "code": "8504.40.9530",
+                "description": "With a power output exceeding 150 W but not exceeding 500 W"
+               },
+               {
+                "code": "8504.40.9540",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8504.40.9550",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8504.40.9570",
+            "description": "Inverters",
+            "valid_to": "2026-06-30"
+           },
+           {
+            "code": "8504.40.95/2",
+            "description": "Inverters",
+            "valid_from": "2026-07-01",
+            "children": [
+             {
+              "code": "8504.40.9571",
+              "description": "Of a capacity not exceeding 200 W",
+              "valid_from": "2026-07-01"
+             },
+             {
+              "code": "8504.40.9573",
+              "description": "Of a capacity exceeding 200 W but not exceeding 650 W",
+              "valid_from": "2026-07-01"
+             },
+             {
+              "code": "8504.40.9575",
+              "description": "Of a capacity exceeding 650 W but not exceeding 20,000 W",
+              "valid_from": "2026-07-01"
+             },
+             {
+              "code": "8504.40.9577",
+              "description": "Of a capacity exceeding 20,000 W but not exceeding 125,000 W",
+              "valid_from": "2026-07-01"
+             },
+             {
+              "code": "8504.40.9578",
+              "description": "Of a capacity exceeding 125,000 W but not exceeding 1,000,000 W",
+              "valid_from": "2026-07-01"
+             },
+             {
+              "code": "8504.40.9579",
+              "description": "Other",
+              "valid_from": "2026-07-01"
+             }
+            ]
+           },
+           {
+            "code": "8504.40.9580",
+            "description": "Other"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8504.50",
+        "description": "Other inductors",
+        "children": [
+         {
+          "code": "8504.50.4000",
+          "description": "For power supplies for automatic data processing machines or units thereof of heading 8471; power supplies for goods of subheading 8443.31 or 8443.32; power supplies for monitors of subheading 8528.42 or 8528.52 or projectors of subheading 8528.62; for telecommunication apparatus"
+         },
+         {
+          "code": "8504.50.8000",
+          "description": "Other"
+         }
+        ]
+       },
+       {
+        "code": "8504.90",
+        "description": "Parts",
+        "children": [
+         {
+          "code": "8504.90/1",
+          "description": "Of power supplies for automatic data processing machines or units thereof of heading 8471; of power supplies for goods of subheading 8443.31 or 8443.32; of power supplies for monitors of subheading 8528.42 or 8528.52 or projectors of subheading 8528.62",
+          "children": [
+           {
+            "code": "8504.90.2000",
+            "description": "Printed circuit assemblies"
+           },
+           {
+            "code": "8504.90.4100",
+            "description": "Other"
+           }
+          ]
+         },
+         {
+          "code": "8504.90/2",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8504.90/2/1",
+            "description": "Printed circuit assemblies",
+            "children": [
+             {
+              "code": "8504.90.6500",
+              "description": "Of the goods of subheading 8504.40 or 8504.50 for telecommunication apparatus"
+             },
+             {
+              "code": "8504.90.7500",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8504.90.96",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8504.90.96/1",
+              "description": "Ferrites",
+              "children": [
+               {
+                "code": "8504.90.9610",
+                "description": "For transformers"
+               },
+               {
+                "code": "8504.90.9630",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8504.90.96/2",
+              "description": "Other parts",
+              "children": [
+               {
+                "code": "8504.90.96/2/1",
+                "description": "Of transformers",
+                "children": [
+                 {
+                  "code": "8504.90.9634",
+                  "description": "Laminations for incorporation into stacked cores"
+                 },
+                 {
+                  "code": "8504.90.9638",
+                  "description": "Stacked cores for incorporation into transformers"
+                 },
+                 {
+                  "code": "8504.90.9642",
+                  "description": "Wound cores for incorporation into transformers"
+                 },
+                 {
+                  "code": "8504.90.9646",
+                  "description": "Other"
+                 }
+                ]
+               },
+               {
+                "code": "8504.90.9650",
+                "description": "Of static converters"
+               },
+               {
+                "code": "8504.90.9690",
+                "description": "Other"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "code": "8517",
+      "description": "Telephone sets, including smartphones and other telephones for cellular networks or for other wireless networks; other apparatus for the transmission or reception of voice, images or other data, including apparatus for communication in a wired or wireless network (such as a local or wide area network), other than transmission or reception apparatus of heading 8443, 8525, 8527 or 8528; parts thereof",
+      "keywords": [
+       "router",
+       "switch",
+       "network",
+       "smartphone",
+       "telephone",
+       "modem"
+      ],
+      "legal_notes": [
+       "XVI-2",
+       "85-5",
+       "85-US3",
+       "85-US11"
+      ],
+      "children": [
+       {
+        "code": "8517/1",
+        "description": "Telephone sets, including smartphones and other telephones for cellular networks or for other wireless networks ",
+        "children": [
+         {
+          "code": "8517.11.0000",
+          "description": "Line telephone sets with cordless handsets"
+         },
+         {
+          "code": "8517.13.0000",
+          "description": "Smartphones"
+         },
+         {
+          "code": "8517.14.00",
+          "description": "Other telephones for cellular networks or for other wireless networks",
+          "children": [
+           {
+            "code": "8517.14.0020",
+            "description": "Radio telephones designed for installation in motor vehicles for the Public Cellular Radiotelecommunication Service"
+           },
+           {
+            "code": "8517.14.0050",
+            "description": "Other radio telephones designed for the Public Cellular Radiotelecommunication Service"
+           },
+           {
+            "code": "8517.14.0080",
+            "description": "Other"
+           }
+          ]
+         },
+         {
+          "code": "8517.18.00",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8517.18.0010",
+            "description": "Videophones"
+           },
+           {
+            "code": "8517.18.0020",
+            "description": "Multiline telephones (including key, call director and consoles)"
+           },
+           {
+            "code": "8517.18.0050",
+            "description": "Other"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8517/2",
+        "description": "Other apparatus for transmission or reception of voice, images or other data, including apparatus for communication in a wired or wireless network (such as a local or wide area network)",
+        "children": [
+         {
+          "code": "8517.61.0000",
+          "description": "Base stations"
+         },
+         {
+          "code": "8517.62.00",
+          "description": "Machines for the reception, conversion and transmission or regeneration of voice, images or other data, including switching and routing apparatus",
+          "children": [
+           {
+            "code": "8517.62.0010",
+            "description": "Modems, of a kind used with data processing machines of heading 8471"
+           },
+           {
+            "code": "8517.62.0020",
+            "description": "Switching and routing apparatus"
+           },
+           {
+            "code": "8517.62.0090",
+            "description": "Other"
+           }
+          ]
+         },
+         {
+          "code": "8517.69.0000",
+          "description": "Other",
+          "legal_notes": [
+           "85-US12"
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8517/3",
+        "description": "Parts",
+        "children": [
+         {
+          "code": "8517.71.0000",
+          "description": "Aerials and aerial reflectors of all kinds; parts suitable for use therewith"
+         },
+         {
+          "code": "8517.79.0000",
+          "description": "Other"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "code": "8528",
+      "description": "Monitors and projectors, not incorporating television reception apparatus; reception apparatus for television, whether or not incorporating radio-broadcast receivers or sound or video recording or reproducing apparatus",
+      "legal_notes": [
+       "XVI-2"
+      ],
+      "children": [
+       {
+        "code": "8528/1",
+        "description": "Cathode-ray tube monitors",
+        "children": [
+         {
+          "code": "8528.42.0000",
+          "description": "Capable of directly connecting to and designed for use with an automatic data processing machine of heading 8471"
+         },
+         {
+          "code": "8528.49",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8528.49/1",
+            "description": "Color",
+            "children": [
+             {
+              "code": "8528.49/1/1",
+              "description": "Incomplete or unfinished (including assemblies consisting of the parts specified in subdivisions (a), (b), (c) and (e) in additional U.S. note 9 to this chapter plus a power supply), presented without a display device",
+              "children": [
+               {
+                "code": "8528.49.0500",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.49.1000",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.49/1/2",
+              "description": "Non-high definition, having a single picture tube intended for direct viewing (non-projection type), with a video display diagonal not exceeding 35.56 cm",
+              "children": [
+               {
+                "code": "8528.49/1/2/1",
+                "description": "Incorporating video recording or reproducing apparatus",
+                "children": [
+                 {
+                  "code": "8528.49.1500",
+                  "description": "With a video display diagonal not exceeding 34.29 cm"
+                 },
+                 {
+                  "code": "8528.49.2000",
+                  "description": "Other"
+                 }
+                ]
+               },
+               {
+                "code": "8528.49/1/2/2",
+                "description": "Other",
+                "children": [
+                 {
+                  "code": "8528.49.2500",
+                  "description": "With a video display diagonal not exceeding 34.29 cm"
+                 },
+                 {
+                  "code": "8528.49.3000",
+                  "description": "Other"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "code": "8528.49/1/3",
+              "description": "Non-high definition, having a single picture tube intended for direct viewing (non-projection type), with a video display diagonal exceeding 35.56 cm",
+              "children": [
+               {
+                "code": "8528.49.3500",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.49.4000",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.49/1/4",
+              "description": "Non-high definition, projection type, with a cathode-ray tube",
+              "children": [
+               {
+                "code": "8528.49.4500",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.49.5000",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.49/1/5",
+              "description": "High definition, non-projection type, with a cathode-ray tube",
+              "children": [
+               {
+                "code": "8528.49.6000",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.49.6500",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.49/1/6",
+              "description": "High definition, projection type, with a cathode-ray tube",
+              "children": [
+               {
+                "code": "8528.49.7000",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.49.7500",
+                "description": "Other"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "code": "8528.49.8000",
+            "description": "Black and white or other monochrome"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8528/2",
+        "description": "Other monitors",
+        "children": [
+         {
+          "code": "8528.52.0000",
+          "description": "Capable of directly connecting to and designed for use with an automatic data processing machine of heading 8471"
+         },
+         {
+          "code": "8528.59",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8528.59/1",
+            "description": "Color",
+            "children": [
+             {
+              "code": "8528.59/1/1",
+              "description": "Incomplete or unfinished (including assemblies consisting of the parts specified in subdivisions (a), (b), (c) and (e) in additional U.S. note 9 to this chapter plus a power supply), presented without a display device",
+              "children": [
+               {
+                "code": "8528.59.0500",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.59.1000",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.59/1/2",
+              "description": "With a flat panel screen",
+              "children": [
+               {
+                "code": "8528.59/1/2/1",
+                "description": "Incorporating video recording or reproducing apparatus",
+                "children": [
+                 {
+                  "code": "8528.59.1500",
+                  "description": "With a video display diagonal not exceeding 34.29 cm"
+                 },
+                 {
+                  "code": "8528.59.2300",
+                  "description": "Other"
+                 }
+                ]
+               },
+               {
+                "code": "8528.59/1/2/2",
+                "description": "Other",
+                "children": [
+                 {
+                  "code": "8528.59.2500",
+                  "description": "With a video display diagonal not exceeding 34.29 cm"
+                 },
+                 {
+                  "code": "8528.59.33",
+                  "description": "Other",
+                  "children": [
+                   {
+                    "code": "8528.59.3310",
+                    "description": "Plasma-type"
+                   },
+                   {
+                    "code": "8528.59.3350",
+                    "description": "LCD-type (direct view)"
+                   },
+                   {
+                    "code": "8528.59.3370",
+                    "description": "Other"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "code": "8528.59/1/3",
+              "description": "Other",
+              "children": [
+               {
+                "code": "8528.59/1/3/1",
+                "description": "Incorporating video recording or reproducing apparatus",
+                "children": [
+                 {
+                  "code": "8528.59.3500",
+                  "description": "With a video display diagonal not exceeding 34.29 cm"
+                 },
+                 {
+                  "code": "8528.59.4000",
+                  "description": "Other"
+                 }
+                ]
+               },
+               {
+                "code": "8528.59/1/3/2",
+                "description": "Other",
+                "children": [
+                 {
+                  "code": "8528.59.4500",
+                  "description": "With a video display diagonal not exceeding 34.29 cm"
+                 },
+                 {
+                  "code": "8528.59.5000",
+                  "description": "Other"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "code": "8528.59.6000",
+            "description": "Black and white or other monochrome"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8528/3",
+        "description": "Projectors",
+        "children": [
+         {
+          "code": "8528.62.0000",
+          "description": "Capable of directly connecting to and designed for use with an automatic data processing machine of heading 8471"
+         },
+         {
+          "code": "8528.69",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8528.69/1",
+            "description": "Color",
+            "children": [
+             {
+              "code": "8528.69/1/1",
+              "description": "Incomplete or unfinished (including assemblies consisting of the parts specified in subdivisions (a), (b), (c) and (e) in additional U.S. note 9 to this chapter plus a power supply), presented without a display device",
+              "children": [
+               {
+                "code": "8528.69.0500",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.69.1000",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.69/1/2",
+              "description": "Non-high definition, with a cathode-ray tube",
+              "children": [
+               {
+                "code": "8528.69.1500",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.69.2000",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.69/1/3",
+              "description": "High definition, with a cathode-ray tube",
+              "children": [
+               {
+                "code": "8528.69.2500",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.69.3000",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.69/1/4",
+              "description": "With a flat panel screen",
+              "children": [
+               {
+                "code": "8528.69/1/4/1",
+                "description": "Incorporating video recording or reproducing apparatus",
+                "children": [
+                 {
+                  "code": "8528.69.3500",
+                  "description": "With a video display diagonal not exceeding 34.29 cm"
+                 },
+                 {
+                  "code": "8528.69.4000",
+                  "description": "Other"
+                 }
+                ]
+               },
+               {
+                "code": "8528.69/1/4/2",
+                "description": "Other",
+                "children": [
+                 {
+                  "code": "8528.69.4500",
+                  "description": "With a video display diagonal not exceeding 34.29 cm"
+                 },
+                 {
+                  "code": "8528.69.5000",
+                  "description": "Other"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "code": "8528.69/1/5",
+              "description": "Other",
+              "children": [
+               {
+                "code": "8528.69.5500",
+                "description": "Incorporating video recording or reproducing apparatus"
+               },
+               {
+                "code": "8528.69.6000",
+                "description": "Other"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "code": "8528.69.7000",
+            "description": "Black and white or other monochrome"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8528/4",
+        "description": "Reception apparatus for television, whether or not incorporating radio-broadcast receivers or sound or video recording or reproducing apparatus",
+        "children": [
+         {
+          "code": "8528.71",
+          "description": "Not designed to incorporate a video display or screen",
+          "children": [
+           {
+            "code": "8528.71.1000",
+            "description": "Incorporating video recording or reproducing apparatus"
+           },
+           {
+            "code": "8528.71/1",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8528.71.2000",
+              "description": "Set top boxes which have a communications function"
+             },
+             {
+              "code": "8528.71.3000",
+              "description": "Printed circuit assemblies incorporating a tuner, of a kind used with data processing machines of heading 8471"
+             },
+             {
+              "code": "8528.71/1/1",
+              "description": "Other",
+              "children": [
+               {
+                "code": "8528.71.4000",
+                "description": "Color"
+               },
+               {
+                "code": "8528.71.4500",
+                "description": "Black and white or other monochrome"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "code": "8528.72",
+          "description": "Other, color",
+          "children": [
+           {
+            "code": "8528.72/1",
+            "description": "Incomplete or unfinished (including assemblies for television receivers consisting of all the parts specified in additional U.S. note 9 to this chapter plus a power supply), presented without a display device",
+            "children": [
+             {
+              "code": "8528.72.0400",
+              "description": "Incorporating video recording or reproducing apparatus"
+             },
+             {
+              "code": "8528.72.0800",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8528.72/2",
+            "description": "Non-high definition, having a single picture tube intended for direct viewing (non-projection type), with a video display diagonal not exceeding 35.56 cm",
+            "children": [
+             {
+              "code": "8528.72/2/1",
+              "description": "Incorporating video recording or reproducing apparatus",
+              "children": [
+               {
+                "code": "8528.72.1200",
+                "description": "With a video display diagonal not exceeding 34.29 cm"
+               },
+               {
+                "code": "8528.72.1600",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.72/2/2",
+              "description": "Other",
+              "children": [
+               {
+                "code": "8528.72.2000",
+                "description": "With a video display diagonal not exceeding 34.29 cm"
+               },
+               {
+                "code": "8528.72.2400",
+                "description": "Other"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "code": "8528.72/3",
+            "description": "Non-high definition, having a single picture tube intended for direct viewing (non-projection type), with a video display diagonal exceeding 35.56 cm",
+            "children": [
+             {
+              "code": "8528.72.2800",
+              "description": "Incorporating video recording or reproducing apparatus"
+             },
+             {
+              "code": "8528.72.3200",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8528.72/4",
+            "description": "Non-high definition, projection type, with a cathode-ray tube",
+            "children": [
+             {
+              "code": "8528.72.3600",
+              "description": "Incorporating video recording or reproducing apparatus"
+             },
+             {
+              "code": "8528.72.4000",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8528.72/5",
+            "description": "High definition, non-projection type, with a cathode-ray tube",
+            "children": [
+             {
+              "code": "8528.72.4400",
+              "description": "Incorporating video recording or reproducing apparatus"
+             },
+             {
+              "code": "8528.72.4800",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8528.72/6",
+            "description": "High definition, projection type, with a cathode-ray tube",
+            "children": [
+             {
+              "code": "8528.72.5200",
+              "description": "Incorporating video recording or reproducing apparatus"
+             },
+             {
+              "code": "8528.72.5600",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8528.72/7",
+            "description": "With a flat panel screen",
+            "children": [
+             {
+              "code": "8528.72/7/1",
+              "description": "Incorporating video recording or reproducing apparatus",
+              "children": [
+               {
+                "code": "8528.72.6200",
+                "description": "With a video display diagonal not exceeding 34.29 cm"
+               },
+               {
+                "code": "8528.72.64",
+                "description": "Other",
+                "children": [
+                 {
+                  "code": "8528.72.64/1",
+                  "description": "With a video display diagonal",
+                  "children": [
+                   {
+                    "code": "8528.72.6420",
+                    "description": "Not exceeding 75 cm"
+                   },
+                   {
+                    "code": "8528.72.6430",
+                    "description": "Exceeding 75 cm but not exceeding 88 cm"
+                   },
+                   {
+                    "code": "8528.72.6440",
+                    "description": "Exceeding 88 cm but not exceeding 113 cm"
+                   },
+                   {
+                    "code": "8528.72.6460",
+                    "description": "Exceeding 113 cm"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "code": "8528.72/7/2",
+              "description": "Other",
+              "children": [
+               {
+                "code": "8528.72.6800",
+                "description": "With a video display diagonal not exceeding 34.29 cm"
+               },
+               {
+                "code": "8528.72.72",
+                "description": "Other",
+                "children": [
+                 {
+                  "code": "8528.72.72/1",
+                  "description": "LCD-type (direct-view), with a video display diagonal",
+                  "children": [
+                   {
+                    "code": "8528.72.7220",
+                    "description": "Not exceeding 75 cm"
+                   },
+                   {
+                    "code": "8528.72.7230",
+                    "description": "Exceeding 75 cm but not exceeding 88 cm"
+                   },
+                   {
+                    "code": "8528.72.7240",
+                    "description": "Exceeding 88 cm but not exceeding 113 cm"
+                   },
+                   {
+                    "code": "8528.72.7260",
+                    "description": "Exceeding 113 cm"
+                   }
+                  ]
+                 },
+                 {
+                  "code": "8528.72.7290",
+                  "description": "Other, including plasma-type"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "code": "8528.72/8",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8528.72/8/1",
+              "description": "Incorporating video recording or reproducing apparatus",
+              "children": [
+               {
+                "code": "8528.72.7600",
+                "description": "With a video display diagonal not exceeding 34.29 cm"
+               },
+               {
+                "code": "8528.72.8000",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8528.72/8/2",
+              "description": "Other",
+              "children": [
+               {
+                "code": "8528.72.8400",
+                "description": "With a video display diagonal not exceeding 34.29 cm"
+               },
+               {
+                "code": "8528.72.9700",
+                "description": "Other"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "code": "8528.73.0000",
+          "description": "Other, monochrome"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "code": "8544",
+      "description": "Insulated (including enameled or anodized) wire, cable (including coaxial cable) and other insulated electric conductors, whether or not fitted with connectors; optical fiber cables, made up of individually sheathed fibers, whether or not assembled with electric conductors or fitted with connectors",
+      "legal_notes": [
+       "XVI-2"
+      ],
+      "children": [
+       {
+        "code": "8544/1",
+        "description": "Winding wire",
+        "children": [
+         {
+          "code": "8544.11.00",
+          "description": "Of copper",
+          "children": [
+           {
+            "code": "8544.11.0020",
+            "description": "33 AWG (0.18 mm in diameter) and finer"
+           },
+           {
+            "code": "8544.11.0030",
+            "description": "22 AWG (0.643 mm in diameter) and finer but larger than 33 AWG (0.18 mm in diameter)"
+           },
+           {
+            "code": "8544.11.0050",
+            "description": "Other"
+           }
+          ]
+         },
+         {
+          "code": "8544.19.0000",
+          "description": "Other"
+         }
+        ]
+       },
+       {
+        "code": "8544.20.0000",
+        "description": "Coaxial cable and other coaxial electric conductors"
+       },
+       {
+        "code": "8544.30.0000",
+        "description": "Ignition wiring sets and other wiring sets of a kind used in vehicles, aircraft or ships"
+       },
+       {
+        "code": "8544/2",
+        "description": "Other electric conductors, for a voltage not exceeding 1,000 V",
+        "children": [
+         {
+          "code": "8544.42",
+          "description": "Fitted with connectors",
+          "children": [
+           {
+            "code": "8544.42.1000",
+            "description": "Fitted with modular telephone connectors"
+           },
+           {
+            "code": "8544.42/1",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8544.42.2000",
+              "description": "Of a kind used for telecommunications"
+             },
+             {
+              "code": "8544.42.90",
+              "description": "Other",
+              "children": [
+               {
+                "code": "8544.42.9010",
+                "description": "Extension cords as defined in statistical note 7 to this chapter",
+                "legal_notes": [
+                 "85-ST7"
+                ]
+               },
+               {
+                "code": "8544.42.9090",
+                "description": "Other"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "code": "8544.49",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8544.49/1",
+            "description": "For a voltage not exceeding 80 V",
+            "children": [
+             {
+              "code": "8544.49.1000",
+              "description": "Of a kind used for telecommunications"
+             },
+             {
+              "code": "8544.49.2000",
+              "description": "Other"
+             }
+            ]
+           },
+           {
+            "code": "8544.49/2",
+            "description": "Other",
+            "children": [
+             {
+              "code": "8544.49.30",
+              "description": "Of copper",
+              "children": [
+               {
+                "code": "8544.49.3040",
+                "description": "For a voltage exceeding 600 V"
+               },
+               {
+                "code": "8544.49.3080",
+                "description": "Other"
+               }
+              ]
+             },
+             {
+              "code": "8544.49.9000",
+              "description": "Other"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8544.60",
+        "description": "Other electric conductors, for a voltage exceeding 1,000 V",
+        "children": [
+         {
+          "code": "8544.60.2000",
+          "description": "Fitted with connectors"
+         },
+         {
+          "code": "8544.60/1",
+          "description": "Other",
+          "children": [
+           {
+            "code": "8544.60.4000",
+            "description": "Of copper"
+           },
+           {
+            "code": "8544.60.6000",
+            "description": "Other"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "code": "8544.70.0000",
+        "description": "Optical fiber cables",
+        "legal_notes": [
+         "85-ST4"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
 }

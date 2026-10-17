@@ -1,0 +1,50 @@
+{
+ "_note": "Curated additions to the official HTS text in data/hts/usitc_snapshot.json, applied by `make hts` (freight_exceptions.hts). Keywords, notes and constraints are the starter tree's, written before the CBP rulings test set existed; never add keywords tuned to the rulings (that leaks answers into E2). Chapter titles must match the USITC chapter notes. `changes` keeps codes that the snapshot edition no longer has, with dates from archived USITC releases.",
+ "root": {"code": "HTS", "description": "Harmonized Tariff Schedule of the United States (curated subset)"},
+ "chapters": [
+  {
+   "code": "84",
+   "description": "Nuclear reactors, boilers, machinery and mechanical appliances; parts thereof",
+   "keywords": ["machine", "computer", "server", "processor", "cpu", "printer", "data", "processing"]
+  },
+  {
+   "code": "85",
+   "description": "Electrical machinery and equipment and parts thereof; sound recorders and reproducers, television image and sound recorders and reproducers, and parts and accessories of such articles",
+   "keywords": ["electrical", "telephone", "router", "switch", "network", "television"]
+  }
+ ],
+ "nodes": {
+  "8443": {"keywords": ["printer", "copier", "fax", "printing"]},
+  "8471": {"keywords": ["computer", "server", "laptop", "processor", "cpu", "data", "processing"]},
+  "8471.30.0100": {
+   "keywords": ["laptop", "notebook", "portable", "tablet"],
+   "notes": "Must be portable, <= 10 kg, and include CPU, keyboard and display.",
+   "constraints": {"portable": {"equals": true}, "unit_weight_kg": {"max": 10}, "has_keyboard": {"equals": true}, "has_display": {"equals": true}}
+  },
+  "8471/1": {"keywords": ["desktop", "workstation", "system"]},
+  "8471.41.01": {"keywords": ["desktop", "all-in-one"], "constraints": {"has_keyboard": {"equals": true}, "has_display": {"equals": true}}},
+  "8471.49.0000": {"keywords": ["system"], "constraints": {"presented_as_system": {"equals": true}}},
+  "8471.50.01": {"keywords": ["server", "rack", "blade", "processing", "processor", "cpu", "xeon"]},
+  "8471.50.0110": {"keywords": ["crt"], "constraints": {"has_crt": {"equals": true}}},
+  "8471.50.0150": {"keywords": ["server", "rack", "blade"]},
+  "8471.60": {"keywords": ["keyboard", "mouse", "monitor", "scanner"]},
+  "8471.70": {"keywords": ["storage", "disk", "drive", "ssd", "hdd"]},
+  "8471.80": {"keywords": ["unit", "module"]},
+  "8473": {"keywords": ["part", "accessory", "motherboard", "memory", "module"]},
+  "8517": {"keywords": ["router", "switch", "network", "smartphone", "telephone", "modem"]}
+ },
+ "changes": [
+  {
+   "release": "2026HTSRev11",
+   "effective": "2026-07-01",
+   "removed": [
+    {"code": "8504.40.9570", "description": "Inverters", "parent": "8504.40.95", "before": "8504.40.95/2"}
+   ],
+   "added": ["8504.40.95/2"],
+   "evidence": [
+    {"release": "2026HTSRev10", "url": "https://hts.usitc.gov/reststop/file?release=2026HTSRev10&filename=Chapter%2085", "sha256": "dc9095e314e1d7674ac3a35a2f83523671fad476bcca93ac6a8e712bf121a518", "shows": "page 85-20: 8504.40.95 ... Inverters 70"},
+    {"release": "2026HTSRev11", "url": "https://hts.usitc.gov/reststop/file?release=2026HTSRev11&filename=Chapter%2085", "sha256": "6963bf2ab21ec36d4863650cb4671bb995c2759a2f151667eaa4b19c4233da27", "shows": "page 85-20: 8504.40.95 ... Inverters: 71, 73, 75, 77, 78, 79"}
+   ]
+  }
+ ]
+}

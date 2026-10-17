@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M09.2 - HTS subtree expansion. M08.2 gate still pending `make e1-test` (~4.7 h, resumable)
-- **Next step:** M10.1 - Keyword and BM25
+- **Current step:** M10.1 - Keyword and BM25. M08.2 gate still pending: finish it from `make e1-test` (untracked `results/m08_e1.{json,md}` now exist; not read in M09.2)
+- **Next step:** M10.2 - Vector baseline
 
 ## Status board
 
@@ -29,7 +29,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M08.1 | VLM extraction | [x] | 2026-10-16 | [ ] |  |
 | M08.2 | E1 evaluation | [ ] |  | [ ] |  |
 | M09.1 | CBP rulings test set | [x] | 2026-10-17 | [ ] |  |
-| M09.2 | HTS subtree expansion | [ ] |  | [ ] |  |
+| M09.2 | HTS subtree expansion | [x] | 2026-10-17 | [ ] |  |
 | M10.1 | Keyword and BM25 | [ ] |  | [ ] |  |
 | M10.2 | Vector baseline | [ ] |  | [ ] |  |
 | M11.1 | LLM navigator | [ ] |  | [ ] |  |
@@ -64,6 +64,12 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1341 | M09.2 | 2026-10-17 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q --cov`) |
+| Ruling codes found in the tree / rulings whose code is a leaf in force on the ruling date | 36 / 36; 83 / 83 | M09.2 | 2026-10-17 | `make hts-check` |
+| Tree nodes (leaves / groups / legal notes) | 405 (253 / 89 / 77) | M09.2 | 2026-10-17 | data/tariff_tree_subset.json (`make hts`) |
+| Source edition; USITC requests per fetch | 2026HTSRev21 (in force from 2026-10-09); 13 | M09.2 | 2026-10-17 | data/hts/usitc_snapshot.json (`make hts-fetch`) |
+| Dated changes in the curation file (8504.40.9570 -> 9571-9579 from 2026-07-01 in 2026 Rev 11; 4 rulings) | 1 | M09.2 | 2026-10-17 | data/hts/curation.json |
+| Tree builds byte-identical (sha256 52b293d6…) | 3 of 3 | M09.2 | 2026-10-17 | `make hts` twice and the committed file, `cmp` |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1278 | M09.1 | 2026-10-17 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q --cov`) |
 | CBP rulings in the test set (NY, 2022-01-01 to 2026-09-30, rule cbp-rulings-v1) | 83 | M09.1 | 2026-10-17 | data/rulings/cbp_v1.jsonl (`make rulings`) |
 | Rulings with a source link | 83 / 83 | M09.1 | 2026-10-17 | `make rulings-check` |
@@ -128,6 +134,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M09.2: HTS hierarchy from row indents (unnumbered group rows, statistical suffix), official text vs our own curation (snapshot + curation file -> generated tree), effective-dated tree nodes (valid_from/valid_to, inclusive bounds, as-of search), HTS editions and revisions, why a code can vanish from the current edition, content negotiation (the Accept header changed the encoding: UTF-8 vs ISO-8859-1), HTMLParser, legal notes (section, chapter, subheading, additional U.S., statistical) and linking a note to the topmost node it names, answer leakage through keywords, polite read-only API clients, byte-stable generated files, mutation checks
 - M09.1: HTS structure (chapter, heading, subheading, statistical suffix; Chapters 98 and 99), CBP rulings (NY vs HQ, revocation, modification, correction), public JSON APIs and polite clients (pause, request cap, User-Agent, no retries), full-text search tokens vs wildcards, pre-registered selection rules, answer leakage into test inputs, verbatim excerpt vs paraphrase, data minimisation (no names, addresses, e-mails), seeded audit samples, JSONL, byte-stable data sets and hashes, mutation checks
 - M08.2 (gate pending): held-out test split vs dev tuning, exact-match accuracy, deterministic normalisation, precision/recall/F1 with null predictions, IoU hit rate vs median IoU, pre-registered selection rules, image downscaling and vision-token cost, paired comparison of two systems, confidence thresholds and review routing, resumable batch jobs, atomic writes (os.replace), SIGINT/KeyboardInterrupt and exit codes (2, 130)
 - M08.1: vision-language models, image tokens and prompt evaluation vs generation time, KV/prompt cache, context window (num_ctx) and GPU offload, thinking models and chat templates (assistant prefill), constrained decoding with a JSON schema, temperature and seed, strict schema validation (Pydantic strict types, extra=forbid), normalised vs pixel coordinates, IoU and hit rate, OCR (Tesseract TSV) plus label rules as a baseline, dependency injection of transports for testing, timeouts without retries, dev vs held-out split, train/test leakage (never sending ground truth)
@@ -146,6 +153,68 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M09.2 - HTS subtree expansion (2026-10-17)
+**Phase / milestone:** Phase 2 / M09 Tariff test set
+**Goal:** Expand the curated HTS subtree and legal notes so that it covers the 83 CBP rulings
+**Gate:** Every ruling's code exists in the tree - MET (evidence, 2026-10-17: `make hts-fetch` -> `release 2026HTSRev21 (Revision 21 (2026)), in force from 2026-10-09`, `rows per heading: 8443 65, 8471 45, 8473 21, 8504 81, 8517 22, 8528 135, 8544 32`, `13 requests`, snapshot sha256 `9482be3a…`; `make hts` -> sha256 `52b293d6…`; `make hts-check` -> `rulings: 83`, `codes in the tree: 36/36`, `in force on the ruling date: 83/83`, `tree: OK`, exit 0. Before the change record, 35 of 36 codes were found: 8504.40.9570 ("Inverters", 4 rulings dated 2025-06-02 to 2025-10-06) is not in 2026 Rev 21. USITC's Chapter 85 PDFs show it in 2025 Rev 32 and 2026 Basic, Rev 5, 8, 9 and 10 (sha256 of Rev 10 `dc9095e3…`) and the split into 9571 to 9579 in 2026 Rev 11 (from 2026-07-01, sha256 `6963bf2a…`). The tree keeps 9570 with `valid_to` 2026-06-30 and marks the new group and its codes `valid_from` 2026-07-01. Three builds (`make hts` twice to temp files, and the committed file) are byte-identical, `cmp` -> `IDENTICAL_3_WAYS`. Tests: `REQUIRE_DB=1 uv run --env-file .env pytest -q --cov` -> `1341 passed`; coverage hts.py 95%, tariff_tree.py 99%, settlement+rates `TOTAL 147 0 40 0 100%` exit 0; `ruff check .` -> `All checks passed!`, `ruff format --check .` -> `66 files already formatted`. The starter's server and laptop classification tests, the M06 committed results and the synthetic tree-search test still pass on the new tree. Mutation checks: 14 mutants, all caught:
+
+| Mutant | Result |
+| --- | --- |
+| notes linked to every node under a named heading (topmost rule dropped) | 1 test fails |
+| notes linked by one name per note, not per name | error (exception) |
+| `valid_to` = effective day, not the day before | 1 fails |
+| added group's subtree not marked `valid_from` | 1 fails |
+| dates ignored in `check` | 1 fails |
+| non-leaf ruling code allowed | 1 fails |
+| rate columns kept in the snapshot | 1 fails |
+| no pause between USITC requests | 1 fails |
+| no release-change guard in `fetch` | 1 fails |
+| child-inside-parent number rule dropped | 1 fails |
+| `in_force` lower bound exclusive | 1 fails |
+| `search` ignores `as_of` | 1 fails |
+| workflow does not pass the entry date | 1 fails |
+| group ids not numbered | 1 fails |
+
+**Files:**
+- src/freight_exceptions/hts.py: polite read-only USITC client, `fetch`, notes parser, `build` (hierarchy, groups, curation, dated changes, note links), `tree_errors`, `check`, CLI
+- tests/test_hts.py: 62 tests: 57 offline with synthetic USITC answers, 5 on the committed data and the gate
+- data/hts/usitc_snapshot.json: official text of 7 headings and the notes of Section XVI and Chapters 84 and 85 (no rates)
+- data/hts/curation.json: the starter tree's keywords, notes and constraints on the real codes, chapter titles, the 2026 Rev 11 change record with evidence
+- data/tariff_tree_subset.json: regenerated by `make hts` (405 nodes, 77 legal notes)
+- src/freight_exceptions/tariff_tree.py: nodes carry `valid_from`, `valid_to` and `legal_notes`; `search(..., as_of=)`; `load_legal_notes`
+- src/freight_exceptions/workflow.py: the tree search uses the entry date
+- tests/test_workflow.py: +1 test (a code that ended before the entry date is not offered)
+- Makefile: hts-fetch, hts, hts-check (new targets only)
+- README.md
+- docs/decisions/ADRs.md: ADR-020
+
+**Concepts used:** HTS hierarchy, group rows, edition/revision, effective-dated nodes, legal notes, content negotiation, HTML parsing, generated data, mutation checks
+**Decisions:**
+- **Source:** official text from the public USITC REST API - exact codes and descriptions, no typing errors - hand-typed nodes rejected.
+- **Old edition:** a dated change record with PDF evidence for 8504.40.9570 - the 4 rulings were correct on their dates and the set is fixed by ADR-019 - dropping them, or a current-edition-only tree, rejected.
+- **Keywords:** only the starter's, none added - keywords tuned on the rulings would leak answers into E2.
+- **Encoding:** notes requested with `Accept: application/json, text/plain` (UTF-8, real quotation marks) - `*/*` gives ISO-8859-1 with `?` in their place.
+- **Notes:** each note is linked to the topmost nodes it names, per name - a retrieval aid for M11, not a legal reading.
+
+All of these are recorded in ADR-020.
+**How to run:**
+1. `make hts-fetch` (network, 13 requests at 1 request/s; only when the edition changes)
+2. `make hts`
+3. `make hts-check` (exit 0 when all 83 ruling codes are leaves in force on their dates)
+4. Run the tests: `uv run pytest -v tests/test_hts.py`
+
+**Tests:** added 63 (62 hts, 1 workflow), total passing 1341
+**Numbers:** 36/36 ruling codes in the tree; 83/83 in force on their dates; 405 nodes (253 leaves, 89 groups); 77 legal notes; 13 requests; 1 dated change; 3 identical builds - in the ledger
+**Problems and fixes:**
+- The `release` parameter of USITC `exportList` is ignored (an archived edition returned the current rows), and usitc.gov archive pages answer 403, so the old edition is known only from the archived Chapter 85 PDFs (text extracted with pypdf outside the repo). The change record is a manual entry with its evidence.
+- The first fetch failed: the same notes URL gave 19 147 ASCII bytes with `curl` and 19 155 UTF-8 bytes from the client, depending on the Accept header. The client now decodes strict UTF-8 and the header is fixed in the code.
+- A note naming "heading 8471" hid its "subheading 8471.41" link, because the topmost test ran over the whole note. It now runs per named number.
+- `results/m08_e1.json` and `results/m08_e1.md` are untracked and were not made in this step. `./scripts/commit.sh` runs `git add -A`, so it would add them to the M09.2 commit; add or move them first if that is not wanted.
+- The legal notes are stored, not used yet: the tree search still scores by description and keywords.
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M10.1 - Keyword and BM25
 
 ## M09.1 - CBP rulings test set (2026-10-17)
 **Phase / milestone:** Phase 2 / M09 Tariff test set

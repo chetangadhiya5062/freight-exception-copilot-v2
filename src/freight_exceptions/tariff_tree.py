@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Optional, Protocol
 
@@ -75,6 +76,9 @@ class Node:
     keywords: list[str] = field(default_factory=list)
     notes: str = ""
     constraints: dict[str, dict] = field(default_factory=dict)
+    legal_notes: list[str] = field(default_factory=list)  # ids into the tree's legal_notes
+    valid_from: Optional[date] = None  # inclusive; None = no known start
+    valid_to: Optional[date] = None  # inclusive; None = still in force
     children: list["Node"] = field(default_factory=list)
 
     @staticmethod
@@ -85,6 +89,9 @@ class Node:
             keywords=obj.get("keywords", []),
             notes=obj.get("notes", ""),
             constraints=obj.get("constraints", {}),
+            legal_notes=obj.get("legal_notes", []),
+            valid_from=_day(obj.get("valid_from")),
+            valid_to=_day(obj.get("valid_to")),
             children=[Node.from_json(c) for c in obj.get("children", [])],
         )
 
@@ -92,9 +99,22 @@ class Node:
     def is_leaf(self) -> bool:
         return not self.children
 
+    def in_force(self, day: date) -> bool:
+        return (self.valid_from is None or self.valid_from <= day) and (
+            self.valid_to is None or day <= self.valid_to
+        )
+
+
+def _day(text: Optional[str]) -> Optional[date]:
+    return date.fromisoformat(text) if text else None
+
 
 def load_tree(path: str | Path) -> Node:
     return Node.from_json(json.loads(Path(path).read_text(encoding="utf-8"))["root"])
+
+
+def load_legal_notes(path: str | Path) -> dict[str, str]:
+    return json.loads(Path(path).read_text(encoding="utf-8")).get("legal_notes", {})
 
 
 @dataclass
@@ -212,7 +232,9 @@ def search(
     navigator: Optional[Navigator] = None,
     beam: int = 2,
     max_candidates: int = 3,
+    as_of: Optional[date] = None,
 ) -> SearchResult:
+    """With `as_of`, nodes not in force on that day are skipped and listed in `rejected`."""
     nav = navigator or KeywordNavigator()
     rejected: list[tuple[str, str]] = []
     candidates: list[Candidate] = []
@@ -226,6 +248,9 @@ def search(
             continue
         viable = []
         for c in node.children:
+            if as_of is not None and not c.in_force(as_of):
+                rejected.append((c.code, f"not in force on {as_of.isoformat()}"))
+                continue
             ok, why, unknown = check_constraints(c, facts)
             if ok:
                 viable.append((c, unknown))

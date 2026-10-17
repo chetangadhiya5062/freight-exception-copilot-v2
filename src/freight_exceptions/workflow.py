@@ -177,7 +177,9 @@ def investigate(
     # 2. classification by vectorless tree search
     tree = load_tree(tree_path)
     p = scenario["product"]
-    sr = search(tree, ProductFacts(p["description"], p.get("attributes", {})))
+    ship = scenario["shipment"]
+    entry_date = date.fromisoformat(ship["entry_date"])
+    sr = search(tree, ProductFacts(p["description"], p.get("attributes", {})), as_of=entry_date)
     case.context["classification"] = sr
     case.audit.append(
         case.case_id,
@@ -187,8 +189,6 @@ def investigate(
     )
 
     # 3. deterministic settlement
-    ship = scenario["shipment"]
-    entry_date = date.fromisoformat(ship["entry_date"])
     value = Decimal(str(ship["entered_value_usd"]))
     origin = ship["country_of_origin"]
     by_type = {d.doc_type: d for d in docs}

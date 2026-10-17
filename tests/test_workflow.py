@@ -1,6 +1,7 @@
 """End-to-end workflow tests: state machine, approval rules, idempotency, verification."""
 
-from datetime import date
+import json
+from datetime import date, timedelta
 
 import pytest
 
@@ -108,3 +109,28 @@ def test_missing_document_waits(scenario, rates, data_dir):
     investigate(c, scenario, rates, data_dir / "tariff_tree_subset.json", date(2026, 10, 7))
     assert c.state == State.WAITING_DOCS
     assert c.context["missing_docs"] == ["house_bl"]
+
+
+def test_classification_uses_the_tree_in_force_on_the_entry_date(
+    scenario, rates, data_dir, tmp_path
+):
+    """The tree search is dated by the entry date: a code that ended before it is not offered."""
+    entry_date = scenario["shipment"]["entry_date"]
+    tree = json.loads((data_dir / "tariff_tree_subset.json").read_text(encoding="utf-8"))
+
+    def mark(node):
+        if node["code"] == "8471.50.0150":
+            node["valid_to"] = (date.fromisoformat(entry_date) - timedelta(days=1)).isoformat()
+        for c in node.get("children", []):
+            mark(c)
+
+    def classified(path):
+        c = Case("CASE-D", scenario["shipment"]["container_no"], "CUSTOMS_HOLD")
+        investigate(c, scenario, rates, path, date(2026, 10, 7))
+        return [x.code for x in c.context["classification"].candidates]
+
+    assert "8471.50.0150" in classified(data_dir / "tariff_tree_subset.json")
+    mark(tree["root"])
+    ended = tmp_path / "tree.json"
+    ended.write_text(json.dumps(tree), encoding="utf-8")
+    assert "8471.50.0150" not in classified(ended)

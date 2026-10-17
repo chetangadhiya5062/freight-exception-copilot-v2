@@ -74,3 +74,19 @@ rulings-sample:
 
 rulings-check:
 	uv run python -m freight_exceptions.rulings check --data $(RULINGS) --hand-check $(RULINGS_HAND)
+
+# HTS subtree for the tariff tree (M09.2, ADR-020); `make hts-fetch` reads the public USITC API
+HTS_SNAPSHOT ?= data/hts/usitc_snapshot.json
+HTS_CURATION ?= data/hts/curation.json
+HTS_TREE ?= data/tariff_tree_subset.json
+
+.PHONY: hts-fetch hts hts-check
+
+hts-fetch:
+	uv run python -m freight_exceptions.hts fetch --out $(HTS_SNAPSHOT)
+
+hts:
+	uv run python -m freight_exceptions.hts build --snapshot $(HTS_SNAPSHOT) --curation $(HTS_CURATION) --out $(HTS_TREE)
+
+hts-check:
+	uv run python -m freight_exceptions.hts check --tree $(HTS_TREE) --rulings $(RULINGS)
