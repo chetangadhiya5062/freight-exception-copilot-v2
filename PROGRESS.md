@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M09.1 - CBP rulings test set (83 rulings collected and checked; gate pending: Chetan fills in `data/rulings/cbp_v1_hand_check.csv`, then `make rulings-check`). M08.2 gate still pending `make e1-test` (~4.7 h, resumable)
-- **Next step:** M09.2 - HTS subtree expansion
+- **Current step:** M09.2 - HTS subtree expansion. M08.2 gate still pending `make e1-test` (~4.7 h, resumable)
+- **Next step:** M10.1 - Keyword and BM25
 
 ## Status board
 
@@ -28,7 +28,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M07.1 | Rendered PDFs and PNGs | [x] | 2026-10-16 | [ ] |  |
 | M08.1 | VLM extraction | [x] | 2026-10-16 | [ ] |  |
 | M08.2 | E1 evaluation | [ ] |  | [ ] |  |
-| M09.1 | CBP rulings test set | [ ] |  | [ ] |  |
+| M09.1 | CBP rulings test set | [x] | 2026-10-17 | [ ] |  |
 | M09.2 | HTS subtree expansion | [ ] |  | [ ] |  |
 | M10.1 | Keyword and BM25 | [ ] |  | [ ] |  |
 | M10.2 | Vector baseline | [ ] |  | [ ] |  |
@@ -72,7 +72,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 | Candidates dropped for code leaks | 0 | M09.1 | 2026-10-17 | data/rulings/cbp_v1_collect.json |
 | Other skips: too long / superseded / garbled text | 5 / 1 / 1 | M09.1 | 2026-10-17 | data/rulings/cbp_v1_collect.json |
 | CROSS requests per collect; collects byte-identical | 96; 2 of 2 (sha256 cae9fdb8…2936a98) | M09.1 | 2026-10-17 | `make rulings` twice, `cmp` |
-| Hand check of the seeded 10 | 0 / 10 (pending Chetan) | M09.1 | 2026-10-17 | data/rulings/cbp_v1_hand_check.csv |
+| Hand check of the seeded 10 | 10 / 10 (checked by Chetan on CROSS, 2026-10-17) | M09.1 | 2026-10-17 | data/rulings/cbp_v1_hand_check.csv |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1151 | M08.1 | 2026-10-16 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q`) |
 | VLM trial pages valid against the schema (qwen3-vl:4b, bundles 1-5) | 25 / 25 (0 errors, 0 thinking leaks) | M08.1 | 2026-10-16 | data/extracted/trial-vlm/run.json (`make extract-trial`) |
 | VLM seconds per page, mean / max (GTX 1660 Ti, model loaded; ~25 s is image prompt eval) | 32.233 / 38.339 | M08.1 | 2026-10-16 | data/extracted/trial-vlm/run.json |
@@ -128,7 +128,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
-- M09.1 (gate pending): HTS structure (chapter, heading, subheading, statistical suffix; Chapters 98 and 99), CBP rulings (NY vs HQ, revocation, modification, correction), public JSON APIs and polite clients (pause, request cap, User-Agent, no retries), full-text search tokens vs wildcards, pre-registered selection rules, answer leakage into test inputs, verbatim excerpt vs paraphrase, data minimisation (no names, addresses, e-mails), seeded audit samples, JSONL, byte-stable data sets and hashes, mutation checks
+- M09.1: HTS structure (chapter, heading, subheading, statistical suffix; Chapters 98 and 99), CBP rulings (NY vs HQ, revocation, modification, correction), public JSON APIs and polite clients (pause, request cap, User-Agent, no retries), full-text search tokens vs wildcards, pre-registered selection rules, answer leakage into test inputs, verbatim excerpt vs paraphrase, data minimisation (no names, addresses, e-mails), seeded audit samples, JSONL, byte-stable data sets and hashes, mutation checks
 - M08.2 (gate pending): held-out test split vs dev tuning, exact-match accuracy, deterministic normalisation, precision/recall/F1 with null predictions, IoU hit rate vs median IoU, pre-registered selection rules, image downscaling and vision-token cost, paired comparison of two systems, confidence thresholds and review routing, resumable batch jobs, atomic writes (os.replace), SIGINT/KeyboardInterrupt and exit codes (2, 130)
 - M08.1: vision-language models, image tokens and prompt evaluation vs generation time, KV/prompt cache, context window (num_ctx) and GPU offload, thinking models and chat templates (assistant prefill), constrained decoding with a JSON schema, temperature and seed, strict schema validation (Pydantic strict types, extra=forbid), normalised vs pixel coordinates, IoU and hit rate, OCR (Tesseract TSV) plus label rules as a baseline, dependency injection of transports for testing, timeouts without retries, dev vs held-out split, train/test leakage (never sending ground truth)
 - M07.1: raster vs vector PDFs (image-only PDF, text layer), pixels, dpi and page size, bounding boxes (x0, y0, x1, y1; origin top-left), ink box vs text box (side bearings), rotation matrices and axis-aligned envelopes, resampling (bicubic), Gaussian blur, speckle noise, alpha compositing, layout variation, deterministic output (seeded RNG, no PDF dates, library version pinning), visual overlays as a check, mutation checks
@@ -150,7 +150,7 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 ## M09.1 - CBP rulings test set (2026-10-17)
 **Phase / milestone:** Phase 2 / M09 Tariff test set
 **Goal:** 50 to 100 public CBP rulings in JSONL (description, correct code, source link) as answer keys for E2
-**Gate:** Every ruling has a source link; you checked 10 by hand - NOT MET, PENDING Chetan's hand check. The source-link part is MET. Evidence: `make rulings` -> `kept 83 rulings in 96 requests`, `dropped for code leaks: 0`, `sha256 cae9fdb85969d26cf1b21f1b70aec75fa746b176b9903dab59cf73b2b2936a98`. A second `make rulings` gave the same sha256 for the JSONL and for the collect report (`355bbb0d…`), and `cmp` -> `IDENTICAL_JSONL`, `IDENTICAL_REPORT`. `make rulings-sample` wrote 10 seeded rulings: N328363, N340288, N345404, N345694, N345860, N350043, N351474, N352935, N360409, N363912. `make rulings-check` -> `rulings: 83 (need 50-100)`, `with source link: 83/83`, `per heading: 8443 5, 8471 14, 8473 12, 8504 14, 8517 14, 8528 10, 8544 14`, `data: OK`, `hand check: 0/10 filled, pending Chetan`, exit 1. 11 records were compared with raw CROSS texts: 9 are in the set, and all 9 are verbatim, with a matching SHA-256, the code in the text and the right date. The 2 others were correctly left out (superseded, garbled). Tests: `REQUIRE_DB=1 uv run --env-file .env pytest -q --cov` -> `1278 passed`; coverage rulings.py 94%, settlement+rates `TOTAL 147 0 40 0 100%` exit 0; ruff `All checks passed!`, `63 files already formatted`. Mutation checks: 8 mutants, all caught:
+**Gate:** Every ruling has a source link; you checked 10 by hand - MET (evidence, 2026-10-17, after Chetan filled in data/rulings/cbp_v1_hand_check.csv with all 10 rows `yes,yes,2026-10-17`: `make rulings-check` -> `rulings: 83 (need 50-100)`, `with source link: 83/83`, `per heading: 8443 5, 8471 14, 8473 12, 8504 14, 8517 14, 8528 10, 8544 14`, `data: OK`, `hand check: 10/10 filled, complete (data/rulings/cbp_v1_hand_check.csv)`, exit 0). Earlier evidence: `make rulings` -> `kept 83 rulings in 96 requests`, `dropped for code leaks: 0`, `sha256 cae9fdb85969d26cf1b21f1b70aec75fa746b176b9903dab59cf73b2b2936a98`. A second `make rulings` gave the same sha256 for the JSONL and for the collect report (`355bbb0d…`), and `cmp` -> `IDENTICAL_JSONL`, `IDENTICAL_REPORT`. `make rulings-sample` wrote 10 seeded rulings: N328363, N340288, N345404, N345694, N345860, N350043, N351474, N352935, N360409, N363912. `make rulings-check` -> `rulings: 83 (need 50-100)`, `with source link: 83/83`, `per heading: 8443 5, 8471 14, 8473 12, 8504 14, 8517 14, 8528 10, 8544 14`, `data: OK`, `hand check: 0/10 filled, pending Chetan`, exit 1 (before the hand check). 11 records were compared with raw CROSS texts: 9 are in the set, and all 9 are verbatim, with a matching SHA-256, the code in the text and the right date. The 2 others were correctly left out (superseded, garbled). Tests: `REQUIRE_DB=1 uv run --env-file .env pytest -q --cov` -> `1278 passed`; coverage rulings.py 94%, settlement+rates `TOTAL 147 0 40 0 100%` exit 0; ruff `All checks passed!`, `63 files already formatted`. Mutation checks: 8 mutants, all caught:
 
 | Mutant | Tests failing |
 | --- | --- |
@@ -192,7 +192,7 @@ All of these are recorded in ADR-019.
 5. Run the tests: `uv run pytest -v tests/test_rulings.py`
 
 **Tests:** added 74, total passing 1278
-**Numbers:** 83 rulings; 83/83 with a source link; per heading 5/14/12/14/14/10/14; 176 candidates, 89 fetched, 96 requests; 0 dropped for code leaks; skips: too long 5, superseded 1, garbled 1; 2 identical collects; hand check 0/10 pending
+**Numbers:** 83 rulings; 83/83 with a source link; per heading 5/14/12/14/14/10/14; 176 candidates, 89 fetched, 96 requests; 0 dropped for code leaks; skips: too long 5, superseded 1, garbled 1; 2 identical collects; hand check 10/10 (checked by Chetan on CROSS, 2026-10-17)
 **Problems and fixes:**
 - The CROSS term `8443` found 1-3 qualifying rulings per heading, because it matches whole tokens only. The search now uses `8443*`.
 - In the first run, the excerpt for N328827 was its correction notice, and N363912 started at "A.Phillips Industries Inc." because initials split sentences. Correction and returned-sample sentences now count as procedural, an initial no longer ends a sentence, and the replaced N328251 is dropped as superseded.
@@ -202,7 +202,7 @@ All of these are recorded in ADR-019.
 - 8443 has only 5 qualifying rulings and 8528 has 10.
 **Time:** -
 **Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
-**Next step:** finish M09.1 after Chetan's hand check (fill in the CSV, `make rulings-check` exit 0, tick Built); finish M08.2 after `make e1-test`; then M09.2 - HTS subtree expansion
+**Next step:** M09.2 - HTS subtree expansion (M08.2 is finished after `make e1-test`)
 
 ## M08.2 - E1 evaluation (2026-10-16)
 **Phase / milestone:** Phase 2 / M08 Extraction, experiment E1
