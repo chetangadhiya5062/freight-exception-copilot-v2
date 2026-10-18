@@ -4,7 +4,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M10.1 - Keyword and BM25. M08.2 gate still pending: finish it from `make e1-test` (untracked `results/m08_e1.{json,md}` now exist; not read in M09.2)
+- **Current step:** M10.1 - Keyword and BM25. R1 review fixes run first, from a separate prompt
 - **Next step:** M10.2 - Vector baseline
 
 ## Status board
@@ -27,7 +27,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M06.2 | Reconciliation scoring | [x] | 2026-10-16 | [ ] |  |
 | M07.1 | Rendered PDFs and PNGs | [x] | 2026-10-16 | [ ] |  |
 | M08.1 | VLM extraction | [x] | 2026-10-16 | [ ] |  |
-| M08.2 | E1 evaluation | [ ] |  | [ ] |  |
+| M08.2 | E1 evaluation | [x] | 2026-10-17 | [ ] |  |
 | M09.1 | CBP rulings test set | [x] | 2026-10-17 | [ ] |  |
 | M09.2 | HTS subtree expansion | [x] | 2026-10-17 | [ ] |  |
 | M10.1 | Keyword and BM25 | [ ] |  | [ ] |  |
@@ -56,7 +56,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 | Gate | Test | Status | Date |
 | --- | --- | --- | --- |
 | Gate 1 | Slice reproducible; settlement math fully tested; evidence on every finding; case runs end to end through the API on Postgres in CI | met locally and in a CI replay (test_end_to_end_mscu8849201_resolves on Postgres); GitHub CI run follows the push | 2026-10-16 |
-| Gate 2 | Each AI part beats its baseline or is dropped; E1 and E2 in results/ | not yet | |
+| Gate 2 | Each AI part beats its baseline or is dropped; E1 and E2 in results/ | not yet (E1 done: candidate beats baseline; E2 pending) | |
 | Gate 3 | 0 duplicate writes under crashes; 0 unauthorised writes from injected documents; proposal < 5 min | not yet | |
 | Gate 4 | Partner-measured savings | not yet | |
 
@@ -64,6 +64,11 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| E1 normalised accuracy, candidate qwen3-vl:4b vs baseline tesseract 5.3.4 (bundles 101-200, 2570 fields) | 0.987 vs 0.882 | M08.2 | 2026-10-17 | results/m08_e1.json |
+| E1 normalised F1, candidate vs baseline | 0.987 vs 0.915 | M08.2 | 2026-10-17 | results/m08_e1.json |
+| E1 box hit rate (IoU >= 0.5), candidate vs baseline | 0.958 vs 0.908 | M08.2 | 2026-10-17 | results/m08_e1.json |
+| E1 seconds per page (mean), candidate vs baseline | 33.868 vs 0.278 | M08.2 | 2026-10-17 | results/m08_e1.json |
+| E1 fields routed to review at threshold 0.9, baseline vs candidate | 0.226 vs 0.000 | M08.2 | 2026-10-17 | results/m08_e1.json |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1341 | M09.2 | 2026-10-17 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q --cov`) |
 | Ruling codes found in the tree / rulings whose code is a leaf in force on the ruling date | 36 / 36; 83 / 83 | M09.2 | 2026-10-17 | `make hts-check` |
 | Tree nodes (leaves / groups / legal notes) | 405 (253 / 89 / 77) | M09.2 | 2026-10-17 | data/tariff_tree_subset.json (`make hts`) |
@@ -136,7 +141,7 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 - M09.2: HTS hierarchy from row indents (unnumbered group rows, statistical suffix), official text vs our own curation (snapshot + curation file -> generated tree), effective-dated tree nodes (valid_from/valid_to, inclusive bounds, as-of search), HTS editions and revisions, why a code can vanish from the current edition, content negotiation (the Accept header changed the encoding: UTF-8 vs ISO-8859-1), HTMLParser, legal notes (section, chapter, subheading, additional U.S., statistical) and linking a note to the topmost node it names, answer leakage through keywords, polite read-only API clients, byte-stable generated files, mutation checks
 - M09.1: HTS structure (chapter, heading, subheading, statistical suffix; Chapters 98 and 99), CBP rulings (NY vs HQ, revocation, modification, correction), public JSON APIs and polite clients (pause, request cap, User-Agent, no retries), full-text search tokens vs wildcards, pre-registered selection rules, answer leakage into test inputs, verbatim excerpt vs paraphrase, data minimisation (no names, addresses, e-mails), seeded audit samples, JSONL, byte-stable data sets and hashes, mutation checks
-- M08.2 (gate pending): held-out test split vs dev tuning, exact-match accuracy, deterministic normalisation, precision/recall/F1 with null predictions, IoU hit rate vs median IoU, pre-registered selection rules, image downscaling and vision-token cost, paired comparison of two systems, confidence thresholds and review routing, resumable batch jobs, atomic writes (os.replace), SIGINT/KeyboardInterrupt and exit codes (2, 130)
+- M08.2: uncalibrated confidence, held-out test split vs dev tuning, exact-match accuracy, deterministic normalisation, precision/recall/F1 with null predictions, IoU hit rate vs median IoU, pre-registered selection rules, image downscaling and vision-token cost, paired comparison of two systems, confidence thresholds and review routing, resumable batch jobs, atomic writes (os.replace), SIGINT/KeyboardInterrupt and exit codes (2, 130)
 - M08.1: vision-language models, image tokens and prompt evaluation vs generation time, KV/prompt cache, context window (num_ctx) and GPU offload, thinking models and chat templates (assistant prefill), constrained decoding with a JSON schema, temperature and seed, strict schema validation (Pydantic strict types, extra=forbid), normalised vs pixel coordinates, IoU and hit rate, OCR (Tesseract TSV) plus label rules as a baseline, dependency injection of transports for testing, timeouts without retries, dev vs held-out split, train/test leakage (never sending ground truth)
 - M07.1: raster vs vector PDFs (image-only PDF, text layer), pixels, dpi and page size, bounding boxes (x0, y0, x1, y1; origin top-left), ink box vs text box (side bearings), rotation matrices and axis-aligned envelopes, resampling (bicubic), Gaussian blur, speckle noise, alpha compositing, layout variation, deterministic output (seeded RNG, no PDF dates, library version pinning), visual overlays as a check, mutation checks
 - M06.2: precision, recall and F1 from TP/FP/FN, per-class vs micro-averaged metrics, zero-denominator handling, negative controls as false-alarm probes, flag-everything baseline, label mapping (findings -> labels), byte-stable results (Decimal ratios, no timestamps), regression test on committed results, mutation checks on the system under test, why perfect scores on synthetic data are a warning sign
@@ -153,6 +158,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M08.2 - E1 evaluation (gate met, 2026-10-17)
+**Phase / milestone:** Phase 2 / M08 Extraction, experiment E1
+**Goal:** Compare qwen3-vl:4b with the Tesseract baseline on held-out bundles 101-200
+**Gate:** E1 table on 50 pages in `results/` - MET (evidence: `make e1-test` wrote `results/m08_e1.{md,json}` for 494 pages, 2570 fields, 0 page errors; `grep -rliE 'connection|http 5[0-9]{2}' data/extracted/e1-test/ollama | wc -l` -> 0. qwen3-vl:4b full size vs tesseract 5.3.4: normalised accuracy 0.987 vs 0.882, raw 0.966 vs 0.855, normalised F1 0.987 vs 0.915, box hit rate 0.958 vs 0.908, median IoU 0.722 vs 0.739, 33.87 vs 0.278 s/page, API cost 0; heavy noise 0.975 vs 0.666. Full table: `results/m08_e1.md`)
+**Files:** results/m08_e1.md, results/m08_e1.json (committed by accident inside bdffc2f, the M09.2 commit; history not rewritten)
+**Concepts used:** held-out split, exact match, F1, IoU hit rate, confidence routing
+**Decisions:** none new (ADR-018 protocol applied unchanged)
+**How to run:** `make e1-report` (re-reads data/extracted/e1-test)
+**Tests:** added 0, total passing 1341
+**Numbers:** see the ledger (M08.2 rows)
+**Problems and fixes:** the candidate's own confidence never falls below 0.95, so it routes 0.000 of fields to review at every threshold and its 33 wrong fields would be accepted (baseline: 0.226 at 0.9). Routing needs another signal (for example disagreement with Tesseract, or reconciliation checks) before M16.
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M10.1 - Keyword and BM25
 
 ## M09.2 - HTS subtree expansion (2026-10-17)
 **Phase / milestone:** Phase 2 / M09 Tariff test set
