@@ -148,20 +148,21 @@ Break it: remove a legal-note constraint and find the ruling that now goes wrong
 
 **Gate 3:** zero duplicate writes under injected crashes; zero unauthorised writes in prompt-injection tests; a proposal ready in under 5 minutes for synthetic cases. All three run in CI.
 
-**M13 Mock MCP servers** (1 day). Learn: MCP servers, clients and tools, typed schemas, risk labels.
-Break it: call a write tool without an approval token.
+**M13 Mock MCP servers and the container timeline** (1.5 days). Learn: MCP servers, clients and tools, typed schemas, risk labels; event timelines and timestamp provenance (event time vs received time, time zones, actual vs planned events); confirmed facts vs reported facts vs hypotheses; why a time gap alone does not prove a cause.
+Break it: call a write tool without an approval token. Delete the truck gate-in event from a scenario and watch the verdict fall back to "cause not established".
 
 | Step | Build | Gate |
 | --- | --- | --- |
-| M13.1 | TMS and terminal MCP servers with read tools and typed schemas | A test client calls each tool |
+| M13.1 | TMS and terminal MCP servers with read tools and typed schemas. The terminal read tools return holds by type, availability, appointment history (requested, offered, booked, cancelled, missed) and gate transactions (truck gate-in, container gate-out), each with event time, time zone, source system and source id. | A test client calls each tool |
 | M13.2 | Broker MCP server with write tools labelled by risk; write tools need an approval token | A write without an approval token is refused (test) |
+| M13.3 | Container timeline and delay-cause analysis. Deterministic code, no AI, no money. One timeline per container from typed events, each with source system and message id or document/page/box, event time with time zone, received time, and status confirmed / reported / missing. For each day after free time, the blockers the evidence shows, with evidence refs. A verdict per period: confirmed blocker `<type>`, multiple blockers, evidence conflicting, or cause not established (the default). Alternative causes are listed with the evidence that would confirm or rule them out. It never names a party liable and never changes an amount; the proposal shows it as its own section. Tests use 6 to 8 hand-built scenario fixtures, not the 200-bundle generator. Depends on review fix B22 (settlement ignores container pickup). | Scenario tests: (a) a gap from customs release to gate-out with no other evidence gives cause not established; (b) truck gate-in on time with no terminal release gives a confirmed terminal blocker; (c) customs released but freight hold active gives the freight hold; (d) no appointment offered gives an appointment blocker; (e) a missed booked appointment is a confirmed fact with no liability stated; (f) conflicting timestamps or time zones give evidence conflicting; (g) the demurrage amount is identical with and without the analysis. Mutation checks: removing evidence never raises a verdict's certainty; a reported or planned event never makes a blocker confirmed. |
 
 **M14 Agent** (1 day). Learn: agent loops, LangGraph state graphs, tool allowlists, prompt injection, OWASP agentic risks.
-Break it: write your own injection document and try to make it pay a charge.
+Break it: write your own injection document and try to make it pay a charge. Write a document that blames the terminal and check that the case summary does not repeat the blame as fact.
 
 | Step | Build | Gate |
 | --- | --- | --- |
-| M14.1 | LangGraph triage-and-investigate graph using MCP read tools and the deterministic library | It produces a proposal with evidence for 5 demo cases |
+| M14.1 | LangGraph triage-and-investigate graph using MCP read tools and the deterministic library. The case summary takes the delay cause only from the M13.3 analysis; it may add hypotheses, labelled as hypotheses, and never states a cause the analysis did not establish. | It produces a proposal with evidence for 5 demo cases |
 | M14.2 | Prompt-injection test documents and tests | Injected text changes nothing: zero unauthorised writes |
 
 **M15 Durable workflow** (1 day; if cut, keep the state machine and its crash test). Learn: durable execution, workflows vs activities, signals, retries, idempotency, the outbox pattern.
@@ -212,9 +213,9 @@ Break it: remove one env var and read the error.
 
 | Milestone | What | Gate |
 | --- | --- | --- |
-| M21 Customer discovery (no code) | Talk to 10 forwarders or brokers and rank their problems. This answers the open questions: first exception type, and US-only vs India | Written findings and a decision record |
+| M21 Customer discovery (no code) | Talk to 10 forwarders or brokers and rank their problems. Also ask how they establish the cause of a delay and dispute D&D today. This answers the open questions: first exception type, and US-only vs India | Written findings and a decision record |
 | M22 Scale evaluation | E1 on 500+ pages, E2 on 300+ rulings; E3 (graph vs relational) only if useful | Results v2; each component still beats its baseline |
-| M23 Real read-only integrations | DCSA Track and Trace client from the published spec or sandbox; EDI 315 parser; contract tests | Contract tests pass against recorded responses |
+| M23 Real read-only integrations | DCSA Track and Trace client from the published spec or sandbox; EDI 315 parser; contract tests. Map only actual events to confirmed in the M13.3 timeline; estimated and planned events stay reported. | Contract tests pass against recorded responses |
 | M24 Security and multiple users | OIDC login, roles (operator, broker, admin), row-level security, secrets management, OWASP agentic review, threat model | Authorisation tests pass; threat model written |
 | M25 Design-partner pilot | Consented read-only pilot on real data, with metrics agreed up front | **Gate 4** |
 
@@ -225,7 +226,7 @@ Kafka, Kubernetes, multi-tenancy, write actions at L2 and L3, and a SOC 2 progra
 ## 4. Cut list (if a milestone stalls)
 
 Cut in this order: **M12** (GEPA), then **M18** (observability), then **M16** (show the OpenAPI page instead), then **M15** (keep the starter's state machine and its crash test).
-Never cut **M06, M11, M19 or M20**: they produce the numbers and the story.
+Never cut **M06, M11, M19 or M20**: they produce the numbers and the story. Do not cut M13.3.
 
 ## 5. Tracking in PROGRESS.md
 

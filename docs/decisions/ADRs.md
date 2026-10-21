@@ -157,3 +157,19 @@
   - keywords written after reading the rulings;
   - ISO-8859-1 notes (they replace the quotation marks with `?`).
 - **Consequences:** 405 nodes (253 leaves, 89 groups) and 77 notes. The tree holds the 2026-10-09 edition plus the one dated change, so a ruling code that an earlier edition had and Revision 21 lacks needs a new change record; `make hts-check` fails loudly then. The snapshot is the official text on 2026-10-17 and is committed (about 130 KB). A newer edition means a new fetch and a diff of the tree. The change record is verified by PDF text from hts.usitc.gov, not by a machine-readable archive.
+
+
+## ADR-021 - Delay cause is established from evidence by deterministic code, separate from money and liability
+- **Status:** accepted (2026-10-20)
+- **Context:** Demurrage accrues after free time, but the container may have been blocked by a customs or freight hold, a missing appointment or a terminal-side problem. A time gap between customs release and gate-out looks like a cause but is not one. Settlement today ignores container pickup in the workflow (review item B22), and no code analyses why a container stayed.
+- **Decision:** Step M13.3 builds the delay-cause analysis as deterministic code with no AI and no money.
+  - One timeline per container from typed events, each with source system and message id or document/page/box, event time with time zone, received time, and status confirmed / reported / missing.
+  - For each day after free time, the blockers the evidence shows, with evidence references.
+  - A verdict per period: confirmed blocker `<type>`, multiple blockers, evidence conflicting, or **cause not established (the default)**.
+  - Alternative causes are listed with the evidence that would confirm or rule them out.
+  - It never names a party liable and never changes an amount. The proposal shows it as its own section. The M14.1 case summary takes the cause only from this analysis.
+- **Rejected:**
+  - inferring the cause from the time gap (a gap proves nothing about why);
+  - LLM attribution of cause (not reproducible, and document text could steer it);
+  - changing the 200-bundle generator to carry events (the scenarios need hand-built fixtures with known answers; the generator's hash and the M06 results must stay fixed).
+- **Consequences:** M13.1 terminal tools must return holds, availability, appointment history and gate transactions with event time, time zone, source system and source id. M13.3 depends on fix B22. Tests use 6 to 8 hand-built scenario fixtures. Liability stays with a human. Real event sources (M23) map only actual events to confirmed.

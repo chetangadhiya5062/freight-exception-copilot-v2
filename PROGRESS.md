@@ -6,6 +6,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 - **Phase:** 2 - Research prototype
 - **Current step:** M10.1 - Keyword and BM25. R1 review fixes run first, from a separate prompt
 - **Next step:** M10.2 - Vector baseline
+- Plan change 2026-10-20: M13.3 added (ADR-021)
 
 ## Status board
 
@@ -37,6 +38,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M12.1 | GEPA E8 (stretch) | [ ] |  | [ ] |  |
 | M13.1 | TMS and terminal MCP | [ ] |  | [ ] |  |
 | M13.2 | Broker MCP with risk labels | [ ] |  | [ ] |  |
+| M13.3 | Container timeline and delay-cause analysis | [ ] |  | [ ] |  |
 | M14.1 | LangGraph agent | [ ] |  | [ ] |  |
 | M14.2 | Prompt-injection tests | [ ] |  | [ ] |  |
 | M15.1 | Temporal workflow | [ ] |  | [ ] |  |
