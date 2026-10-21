@@ -27,7 +27,7 @@ from freight_exceptions.extract import (
     sent_size,
     strip_to_json,
 )
-from freight_exceptions.modelio import FakeBackend, RawPageResult
+from freight_exceptions.modelio import BackendUnavailable, FakeBackend, RawPageResult
 from freight_exceptions.models import Document
 from freight_exceptions.synth import generate
 
@@ -416,6 +416,126 @@ def test_interrupted_write_leaves_no_page_file(rendered, tmp_path, monkeypatch):
     again = FakeBackend(responses=lambda req: answer(req.doc_type))
     run(rendered, [1], out, again, "norm1000", resume=True)
     assert len(again.requests) == 2
+
+
+def going_down_backend(after: int) -> FakeBackend:
+    calls = []
+
+    def respond(req):
+        calls.append(req.doc_type)
+        if len(calls) > after:
+            raise BackendUnavailable("connection failed: [Errno 111] Connection refused")
+        return answer(req.doc_type)
+
+    return FakeBackend(responses=respond)
+
+
+def test_backend_going_down_aborts_the_run_and_resume_continues(rendered, tmp_path):
+    out = tmp_path / "out"
+    with pytest.raises(BackendUnavailable, match="nothing written for bundle_0001/02_packing_list"):
+        run(rendered, [1], out, going_down_backend(after=1), "norm1000")
+    assert [p.name for p in (out / "bundle_0001").iterdir()] == ["01_commercial_invoice.json"]
+    assert not (out / "run.json").exists()
+    healthy = FakeBackend(responses=lambda req: answer(req.doc_type))
+    summary = run(rendered, [1], out, healthy, "norm1000", resume=True)
+    assert [r.doc_type for r in healthy.requests] == ["packing_list"]
+    assert (summary["pages"], summary["pages_valid"], summary["pages_error"]) == (2, 2, 0)
+
+
+def test_cli_exits_3_when_the_backend_is_down(rendered, tmp_path, monkeypatch, capsys):
+    out = tmp_path / "out"
+    monkeypatch.setenv("BBOX_MODE", "norm1000")
+    monkeypatch.setattr(extract, "get_backend", lambda env: going_down_backend(after=0))
+    args = ["--rendered", str(rendered), "--bundles", "1", "--out", str(out)]
+    assert main(args) == 3
+    message = capsys.readouterr().out
+    assert "backend unavailable" in message and "run the same command to resume" in message
+    assert not list(out.glob("bundle_*/*.json"))
+
+
+def test_timeouts_and_cut_output_stay_counted_page_errors(rendered, tmp_path):
+    backend = FakeBackend(responses=lambda r: "", error="output cut at 2048 tokens")
+    summary = run(rendered, [1], tmp_path / "out", backend, "norm1000")
+    assert summary["pages_error"] == 2
+
+
+def test_run_config_records_backend_settings(rendered, tmp_path):
+    out = tmp_path / "out"
+    run(rendered, [1], out, FakeBackend(responses=lambda r: answer(r.doc_type)), "norm1000")
+    assert json.loads((out / "run_config.json").read_text())["backend_config"] == {
+        "model": "fake-model"
+    }
+
+
+def test_resume_refuses_changed_backend_settings(rendered, tmp_path):
+    out = tmp_path / "out"
+    run(rendered, [1], out, FakeBackend(responses=lambda r: answer(r.doc_type)), "norm1000")
+    other = FakeBackend(responses=lambda r: answer(r.doc_type), model="another-model")
+    with pytest.raises(ConfigMismatch, match="backend_config"):
+        run(rendered, [1], out, other, "norm1000", resume=True)
+
+
+def snapshot(out: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(out)): p.read_bytes() for p in sorted(out.rglob("*.json"))}
+
+
+def test_rerun_without_flags_refuses_and_deletes_nothing(rendered, tmp_path, monkeypatch, capsys):
+    out = tmp_path / "out"
+    run(rendered, [1], out, FakeBackend(responses=lambda r: answer(r.doc_type)), "norm1000")
+    before = snapshot(out)
+    again = FakeBackend(responses=lambda r: answer(r.doc_type))
+    with pytest.raises(extract.OutNotEmpty, match="use --resume to continue or --fresh"):
+        run(rendered, [1], out, again, "norm1000")
+    assert again.requests == [] and snapshot(out) == before
+    monkeypatch.setenv("BBOX_MODE", "norm1000")
+    monkeypatch.setattr(extract, "get_backend", lambda env: again)
+    assert main(["--rendered", str(rendered), "--bundles", "1", "--out", str(out)]) == 2
+    assert (
+        f"error: {out} already has pages; use --resume to continue or --fresh to delete them "
+        "and start over"
+    ) in capsys.readouterr().out
+    assert snapshot(out) == before
+
+
+def test_fresh_deletes_old_pages_and_counts_them(rendered, tmp_path, capsys):
+    out = tmp_path / "out"
+    stale = rendered / "bundle_0002"
+    stale.mkdir()
+    Image.new("RGB", (1275, 1650), "white").save(stale / "01_commercial_invoice.png")
+    run(rendered, [1, 2], out, FakeBackend(responses=lambda r: answer(r.doc_type)), "norm1000")
+    assert (out / "bundle_0002" / "01_commercial_invoice.json").exists()
+    capsys.readouterr()
+    run(
+        rendered,
+        [1],
+        out,
+        FakeBackend(responses=lambda r: answer(r.doc_type)),
+        "norm1000",
+        fresh=True,
+    )
+    assert "fresh: deleted 4 files in" in capsys.readouterr().out
+    assert not list((out / "bundle_0002").glob("*.json"))
+    assert sorted(p.name for p in out.glob("bundle_*/*.json")) == [
+        "01_commercial_invoice.json",
+        "02_packing_list.json",
+    ]
+    assert json.loads((out / "run.json").read_text())["pages"] == 2
+
+
+def test_fresh_and_resume_exclude_each_other(rendered, tmp_path):
+    with pytest.raises(SystemExit):
+        main(
+            [
+                "--rendered",
+                str(rendered),
+                "--bundles",
+                "1",
+                "--out",
+                str(tmp_path),
+                "--fresh",
+                "--resume",
+            ]
+        )
 
 
 def test_cli_refuses_config_mismatch(rendered, tmp_path, monkeypatch, capsys):

@@ -1,16 +1,23 @@
 """The one model interface: backend selection, request shapes, no retries, Tesseract rules."""
 
+import io
 import json
+import socket
+import urllib.error
+import urllib.request
 
 import pytest
 
 from freight_exceptions.modelio import (
     AnthropicBackend,
+    BackendError,
     BackendTimeout,
+    BackendUnavailable,
     OllamaBackend,
     PageRequest,
     TesseractBackend,
     get_backend,
+    http_transport,
     parse_tsv,
     rules_extract,
 )
@@ -46,6 +53,8 @@ class FakeTransport:
         self.calls.append((method, url, body, dict(headers), timeout))
         if url.endswith("/api/tags"):
             return TAGS
+        if url.endswith("/api/version"):
+            return json.dumps({"version": "0.99.9"}).encode()
         if self.exc:
             raise self.exc
         return json.dumps(self.chat).encode()
@@ -140,6 +149,70 @@ def test_ollama_timeout_is_returned_and_not_retried():
     result = get_backend(OLLAMA_ENV, transport=t).extract(REQ)
     assert result.error == "timed out after 30s"
     assert sum(1 for c in t.calls if c[1].endswith("/api/chat")) == 1
+
+
+def refusing(*args, **kwargs):
+    raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+
+
+def http_error(code):
+    def raiser(*args, **kwargs):
+        raise urllib.error.HTTPError("http://x", code, "msg", {}, io.BytesIO(b"body"))
+
+    return raiser
+
+
+def test_http_transport_separates_unavailable_from_page_errors(monkeypatch):
+    monkeypatch.setattr(urllib.request, "urlopen", refusing)
+    with pytest.raises(BackendUnavailable, match="connection failed"):
+        http_transport("POST", "http://x", b"", {}, 1)
+    monkeypatch.setattr(urllib.request, "urlopen", http_error(503))
+    with pytest.raises(BackendUnavailable, match="HTTP 503"):
+        http_transport("POST", "http://x", b"", {}, 1)
+    monkeypatch.setattr(urllib.request, "urlopen", http_error(400))
+    with pytest.raises(BackendError, match="HTTP 400") as e:
+        http_transport("POST", "http://x", b"", {}, 1)
+    assert not isinstance(e.value, BackendUnavailable)
+    timeout = urllib.error.URLError(socket.timeout("timed out"))
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(timeout))
+    with pytest.raises(BackendTimeout):
+        http_transport("POST", "http://x", b"", {}, 1)
+
+
+def test_unavailable_backend_raises_instead_of_returning_a_page_error():
+    t = FakeTransport(exc=BackendUnavailable("connection failed: refused"))
+    with pytest.raises(BackendUnavailable):
+        get_backend(OLLAMA_ENV, transport=t).extract(REQ)
+    assert sum(1 for c in t.calls if c[1].endswith("/api/chat")) == 1
+    a = FakeTransport(exc=BackendUnavailable("HTTP 503"))
+    with pytest.raises(BackendUnavailable):
+        get_backend({**ANTHROPIC_ENV, "ANTHROPIC_ENABLED": "1"}, transport=a).extract(REQ)
+
+
+def test_ollama_run_config_records_every_output_setting():
+    backend = get_backend(OLLAMA_ENV, transport=FakeTransport())
+    assert backend.run_config() == {
+        "model": "some-vlm:4b",
+        "num_ctx": 4096,
+        "prefill_empty_think": False,
+        "seed": 42,
+        "timeout_s": 30,
+        "backend_version": "0.99.9",
+    }
+    changed = get_backend({**OLLAMA_ENV, "OLLAMA_NUM_CTX": "8192"}, transport=FakeTransport())
+    assert changed.run_config() != backend.run_config()
+
+
+def test_other_backends_run_config():
+    anthropic = get_backend({**ANTHROPIC_ENV, "ANTHROPIC_ENABLED": "1"}, transport=FakeTransport())
+    assert anthropic.run_config() == {
+        "model": "some-claude-model",
+        "timeout_s": 30,
+        "backend_version": "2023-06-01",
+    }
+    runner = lambda args, stdin, timeout: "tesseract 5.3.4\n leptonica"  # noqa: E731
+    tess = get_backend({"EXTRACT_BACKEND": "tesseract", "EXTRACT_TIMEOUT_S": "10"}, runner=runner)
+    assert tess.run_config() == {"timeout_s": 10, "backend_version": "tesseract 5.3.4"}
 
 
 def test_ollama_missing_model_is_an_error():

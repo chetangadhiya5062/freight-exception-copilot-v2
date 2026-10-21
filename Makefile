@@ -64,7 +64,7 @@ e1-test:
 	$(MAKE) e1-report
 
 e1-report:
-	uv run python -m freight_exceptions.e1 report --baseline $(E1_TEST_OUT)/$(E1_BASELINE) --candidate $(E1_TEST_OUT)/$(E1_CANDIDATE) --sweep results/m08_e1_size_sweep.json --rendered $(RENDER_OUT) --out results
+	uv run python -m freight_exceptions.e1 report --baseline $(E1_TEST_OUT)/$(E1_BASELINE) --candidate $(E1_TEST_OUT)/$(E1_CANDIDATE) --sweep results/m08_e1_size_sweep.json --sweep-runs $(E1_SWEEP_OUT) --rendered $(RENDER_OUT) --out results
 
 rulings:
 	uv run python -m freight_exceptions.rulings collect --out $(RULINGS)

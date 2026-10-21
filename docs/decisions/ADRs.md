@@ -159,6 +159,19 @@
 - **Consequences:** 405 nodes (253 leaves, 89 groups) and 77 notes. The tree holds the 2026-10-09 edition plus the one dated change, so a ruling code that an earlier edition had and Revision 21 lacks needs a new change record; `make hts-check` fails loudly then. The snapshot is the official text on 2026-10-17 and is committed (about 130 KB). A newer edition means a new fetch and a diff of the tree. The change record is verified by PDF text from hts.usitc.gov, not by a machine-readable archive.
 
 
+## ADR-022 - A dead backend aborts the run; run config and the E1 report bind to the tuned run
+- **Status:** accepted (2026-10-21); amends ADR-017 and ADR-018
+- **Context:** The 17 Oct review found that a refused connection or an HTTP 5xx was written as an ordinary page error (an outage would fill a run with error pages), that `run_config.json` left out settings that change the output, that E1 did not check image size and box mode page by page, and that the report did not tie the candidate to the model the size was tuned on.
+- **Decision:**
+  - **Outage:** `http_transport` raises `BackendUnavailable` for a connection failure and for HTTP 5xx. The backends re-raise it. `extract.run` writes no file for that page, and the CLI exits 3 with the page name and the count of pages written. Timeouts, HTTP 4xx, cut output and schema failures stay counted page errors (ADR-018).
+  - **Run config:** each backend reports `run_config()`: model, `num_ctx`, empty-think prefill, seed, timeout and backend version (Ollama `/api/version`, `tesseract --version`). It is stored as `backend_config` and compared on `--resume`. Run folders written before this change lack the key and are not resumed.
+  - **E1 consistency:** `max_side` and `image_size_sent` must be equal on every page of a run, and `max_side` must equal the run config. `bbox_mode` must be equal on every valid page (error pages carry none).
+  - **E1 report:** it also needs `--sweep-runs` and refuses unless the candidate backend is the sweep's `tuned_backend` and its model digest equals the digest of the sweep run at the chosen size.
+  - **Folders:** a run into a folder that already has page files or `run.json` is refused unless `--resume` or `--fresh` is given (exit 2). `--fresh` deletes `bundle_*/*.json` and `run.json` there and prints the count. No Makefile target passes `--fresh`.
+  - **Cost:** `api_cost_usd` comes from the backend: "0" for local backends, with its basis stated, and "n/a" for any other backend, because no price table exists and no price is invented.
+- **Rejected:** retrying after an outage (rule 5 and ADR-018); deleting old pages silently on a non-resume run (it can destroy hours of work); changing the committed results to add the new fields.
+- **Consequences:** The committed E1 run passes every new check and reproduces `results/m08_e1.json` apart from the new `api_cost_basis` key, which is not written into the committed file. `make extract-trial` now refuses to rerun into a folder with pages: use `--fresh` by hand or a new `--out`.
+
 ## ADR-021 - Delay cause is established from evidence by deterministic code, separate from money and liability
 - **Status:** accepted (2026-10-20)
 - **Context:** Demurrage accrues after free time, but the container may have been blocked by a customs or freight hold, a missing appointment or a terminal-side problem. A time gap between customs release and gate-out looks like a cause but is not one. Settlement today ignores container pickup in the workflow (review item B22), and no code analyses why a container stayed.

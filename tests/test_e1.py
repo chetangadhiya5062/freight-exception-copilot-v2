@@ -3,15 +3,16 @@
 import builtins
 import io
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 from PIL import Image
 
 from freight_exceptions import e1
-from freight_exceptions.e1 import E1Error, choose_size, field_rows, normalise, report, sweep
+from freight_exceptions.e1 import E1Error, choose_size, field_rows, normalise, sweep
 from freight_exceptions.extract import FIELDS, run
-from freight_exceptions.modelio import FakeBackend
+from freight_exceptions.modelio import FakeBackend, api_cost_usd
 
 GOLD = {
     "consignee": "Example Importer 1 LLC",
@@ -71,6 +72,8 @@ def page(doc_type, values=None, boxes=None, conf=None, seconds="1.000", error=No
         "image_size_sent": [1275, 1650],
         "fields": fields,
     }
+    if error is None:
+        record["bbox_mode"] = "pixels"
     record.update(kw)
     return record
 
@@ -80,7 +83,7 @@ def write_run(run_dir: Path, bundles, split="test", max_side=0, pages=None, skip
         for stem, doc_type in DOCS:
             if (n, stem) in skip:
                 continue
-            rec = (pages or {}).get((n, stem)) or page(doc_type)
+            rec = {"max_side": max_side, **((pages or {}).get((n, stem)) or page(doc_type))}
             path = run_dir / f"bundle_{n:04d}" / f"{stem}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(rec))
@@ -90,10 +93,30 @@ def write_run(run_dir: Path, bundles, split="test", max_side=0, pages=None, skip
     return run_dir
 
 
-def sweep_file(tmp_path, chosen=1024):
+def sweep_file(tmp_path, chosen=1024, tuned_backend="fake", digest="d"):
+    """A sweep result plus the tuned run's page folder in tmp_path / "sweep-runs"."""
+    run_name = f"fake-{chosen}"
+    tuned = tmp_path / "sweep-runs" / run_name / "bundle_0006"
+    tuned.mkdir(parents=True, exist_ok=True)
+    (tuned / "01_commercial_invoice.json").write_text(
+        json.dumps(page("commercial_invoice", model_digest=digest))
+    )
     path = tmp_path / "sweep.json"
-    path.write_text(json.dumps({"chosen_max_side": chosen}))
+    sweep = {
+        "chosen_max_side": chosen,
+        "tuned_backend": tuned_backend,
+        "runs": [{"run": run_name, "backend": "fake", "max_side": chosen}],
+    }
+    path.write_text(json.dumps(sweep))
     return path
+
+
+def runs_of(sweep_path):
+    return sweep_path.parent / "sweep-runs"
+
+
+def report(base, cand, sweep_path, rendered, sweep_runs=None):
+    return e1.report(base, cand, sweep_path, rendered, sweep_runs or runs_of(sweep_path))
 
 
 @pytest.mark.parametrize(
@@ -368,7 +391,8 @@ def test_preflight(tmp_path):
 def test_cli_writes_byte_stable_results_without_floats_or_truth(test_split, tmp_path, monkeypatch):
     rendered, base, cand, sweep_path = test_split
     args = ["report", "--baseline", str(base), "--candidate", str(cand)]
-    args += ["--sweep", str(sweep_path), "--rendered", str(rendered)]
+    args += ["--sweep", str(sweep_path), "--sweep-runs", str(runs_of(sweep_path))]
+    args += ["--rendered", str(rendered)]
     opened = []
     real_open, real_io_open = builtins.open, io.open
 
@@ -402,10 +426,72 @@ def test_cli_writes_byte_stable_results_without_floats_or_truth(test_split, tmp_
 def test_cli_refusal_exits_2(test_split, tmp_path, capsys):
     rendered, base, _, sweep_path = test_split
     args = ["report", "--baseline", str(base), "--candidate", str(tmp_path / "none")]
-    args += ["--sweep", str(sweep_path), "--rendered", str(rendered), "--out", str(tmp_path)]
+    args += ["--sweep", str(sweep_path), "--sweep-runs", str(runs_of(sweep_path))]
+    args += ["--rendered", str(rendered), "--out", str(tmp_path)]
     assert e1.main(args) == 2
     assert "error:" in capsys.readouterr().out
     assert not (tmp_path / "m08_e1.json").exists()
+
+
+@pytest.mark.parametrize(
+    "key, value, match",
+    [
+        ("max_side", 1024, "differ in max_side"),
+        ("image_size_sent", [640, 827], "differ in image_size_sent"),
+        ("bbox_mode", "norm1000", "differ in bbox_mode"),
+    ],
+)
+def test_one_odd_page_in_a_run_is_refused(tmp_path, key, value, match):
+    rendered = make_rendered(tmp_path / "rendered", [1])
+    odd = page("packing_list", **{key: value})
+    runs = write_run(tmp_path / "run", [1], pages={(1, "02_packing_list"): odd})
+    with pytest.raises(E1Error, match=match):
+        e1.backend_result(runs, rendered, [1])
+
+
+def test_pages_must_match_the_run_config_max_side(tmp_path):
+    rendered = make_rendered(tmp_path / "rendered", [1])
+    runs = write_run(tmp_path / "run", [1], max_side=1024)
+    config = json.loads((runs / "run_config.json").read_text())
+    (runs / "run_config.json").write_text(json.dumps({**config, "max_side": 0}))
+    with pytest.raises(E1Error, match="run_config has 0"):
+        e1.backend_result(runs, rendered, [1])
+
+
+def test_report_refuses_a_candidate_the_sweep_did_not_tune(test_split, tmp_path):
+    rendered, base, cand, _ = test_split
+    with pytest.raises(E1Error, match="not the one the sweep tuned"):
+        report(base, cand, sweep_file(tmp_path, tuned_backend="other"), rendered)
+
+
+def test_report_refuses_another_model_digest_than_the_tuned_run(test_split, tmp_path):
+    rendered, base, cand, _ = test_split
+    with pytest.raises(E1Error, match="differs from the sweep's tuned run"):
+        report(base, cand, sweep_file(tmp_path, digest="zzz"), rendered)
+
+
+def test_report_refuses_a_missing_tuned_run(test_split, tmp_path):
+    rendered, base, cand, sweep_path = test_split
+    shutil.rmtree(runs_of(sweep_path))
+    with pytest.raises(E1Error, match="exactly one model digest"):
+        report(base, cand, sweep_path, rendered)
+
+
+def test_api_cost_is_computed_from_the_backend(test_split, tmp_path):
+    assert api_cost_usd("ollama")[0] == "0"
+    assert api_cost_usd("tesseract")[0] == "0"
+    assert api_cost_usd("anthropic") == ("n/a", "no price table for this backend")
+    rendered, base, cand, sweep_path = test_split
+    r = report(base, cand, sweep_path, rendered)
+    assert r["candidate"]["api_cost_usd"] == "0"
+    assert r["candidate"]["api_cost_basis"] == "local backend, no API charge"
+    md = e1.report_markdown(r)
+    assert "baseline 0 (local backend, no API charge)" in md
+    paid = {(1, stem): page(dt, backend="anthropic") for stem, dt in DOCS}
+    rendered = make_rendered(tmp_path / "paid-rendered", [1])
+    runs = write_run(tmp_path / "paid", [1], pages=paid)
+    result, _, _ = e1.backend_result(runs, rendered, [1])
+    assert result["api_cost_usd"] == "n/a"
 
 
 def test_field_rows_need_every_printed_field(tmp_path):

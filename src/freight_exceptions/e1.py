@@ -37,6 +37,7 @@ from .extract import (
     doc_type_of,
     parse_money,
 )
+from .modelio import api_cost_usd
 from .score import ratio
 
 STEP = "M08.2"
@@ -239,6 +240,8 @@ def page_stats(pages: list[dict]) -> dict[str, Any]:
 
 def one_value(pages: list[dict], key: str, run: Path) -> Any:
     values = {json.dumps(p.get(key)) for p in pages}
+    if not pages and key == "bbox_mode":
+        return None  # a run of error pages only has no box mode
     if len(values) != 1:
         raise E1Error(f"{run}: pages differ in {key}: {sorted(values)}")
     return pages[0].get(key)
@@ -253,9 +256,17 @@ def backend_result(run: Path, rendered: Path, bundles: list[int]) -> tuple[dict,
             f"(first: {missing[0]}); finish the run first"
         )
     info = run_info(run)
+    # One image size and one box mode over the whole run (B19); error pages carry no bbox_mode.
+    max_side = one_value(pages, "max_side", run)
+    if max_side != info["max_side"]:
+        raise E1Error(f"{run}: pages have max_side {max_side}, run_config has {info['max_side']}")
+    one_value(pages, "image_size_sent", run)
+    one_value([p for p in pages if p.get("valid")], "bbox_mode", run)
+    backend = one_value(pages, "backend", run)
+    cost, cost_basis = api_cost_usd(backend)
     result = {
         "run": str(run),
-        "backend": one_value(pages, "backend", run),
+        "backend": backend,
         "model": one_value(pages, "model", run),
         "model_digest": one_value(pages, "model_digest", run),
         "prompt_version": one_value(pages, "prompt_version", run),
@@ -270,7 +281,8 @@ def backend_result(run: Path, rendered: Path, bundles: list[int]) -> tuple[dict,
         "by_noise": by(rows, "noise"),
         "routing": routing(rows),
         "pages": page_stats(pages),
-        "api_cost_usd": "0",
+        "api_cost_usd": cost,
+        "api_cost_basis": cost_basis,
     }
     return result, rows, pages
 
@@ -435,7 +447,31 @@ def paired(base: list[dict], cand: list[dict]) -> dict[str, int]:
     }
 
 
-def report(baseline: Path, candidate: Path, sweep_file: Path, rendered: Path) -> dict[str, Any]:
+def tuned_digest(sweep_file: Path, sweep_runs: Path, backend: str) -> str:
+    """Model digest of the sweep run that chose the size; the candidate must be that model."""
+    sweep_data = json.loads(sweep_file.read_text())
+    if backend != sweep_data["tuned_backend"]:
+        raise E1Error(
+            f"the candidate backend {backend!r} is not the one the sweep tuned "
+            f"({sweep_data['tuned_backend']!r})"
+        )
+    rows = [
+        r
+        for r in sweep_data["runs"]
+        if r["backend"] == backend and r["max_side"] == sweep_data["chosen_max_side"]
+    ]
+    if len(rows) != 1:
+        raise E1Error(f"{sweep_file} has {len(rows)} tuned runs; expected exactly one")
+    run = sweep_runs / rows[0]["run"]
+    digests = {json.loads(p.read_text()).get("model_digest") for p in run.glob("bundle_*/*.json")}
+    if len(digests) != 1:
+        raise E1Error(f"{run}: the tuned sweep run needs exactly one model digest, found {digests}")
+    return digests.pop()
+
+
+def report(
+    baseline: Path, candidate: Path, sweep_file: Path, rendered: Path, sweep_runs: Path
+) -> dict[str, Any]:
     for run in (baseline, candidate):
         if run_info(run).get("split") != "test" or _bundles_of(run) != TEST_BUNDLES:
             raise E1Error(
@@ -449,6 +485,12 @@ def report(baseline: Path, candidate: Path, sweep_file: Path, rendered: Path) ->
     cand, cand_rows, _ = backend_result(candidate, rendered, TEST_BUNDLES)
     if base["prompt_sha256"] != cand["prompt_sha256"]:
         raise E1Error("baseline and candidate used different prompts")
+    tuned = tuned_digest(sweep_file, sweep_runs, cand["backend"])
+    if cand["model_digest"] != tuned:
+        raise E1Error(
+            f"the candidate model digest {cand['model_digest'][:12]} differs from the sweep's "
+            f"tuned run {tuned[:12]}; the size was not tuned on this model"
+        )
     return {
         "step": STEP,
         "experiment": "E1",
@@ -585,8 +627,9 @@ def report_markdown(r: dict[str, Any]) -> str:
         "## Assumptions and limits",
         "",
         "- Pages are synthetic renders (3 layouts, seeded noise); real scans will score lower.",
-        "- Seconds are wall time on the machine that ran the extraction, model loaded; API "
-        "cost is 0 because both backends run locally.",
+        "- Seconds are wall time on the machine that ran the extraction, model loaded. API cost: "
+        f"baseline {b['api_cost_usd']} ({b['api_cost_basis']}); "
+        f"candidate {c['api_cost_usd']} ({c['api_cost_basis']}).",
         "- The design target (+10 F1 points on real pages) cannot be judged on synthetic pages.",
         "- Confidence values are self-reported by each backend and are not calibrated.",
         "",
@@ -612,6 +655,7 @@ def main(argv=None) -> int:
     rp.add_argument("--baseline", required=True)
     rp.add_argument("--candidate", required=True)
     rp.add_argument("--sweep", required=True)
+    rp.add_argument("--sweep-runs", required=True, help="folder holding the sweep's run folders")
     rp.add_argument("--rendered", default="data/rendered/v1")
     rp.add_argument("--out", default="results")
     args = ap.parse_args(argv)
@@ -628,7 +672,11 @@ def main(argv=None) -> int:
             return 0
         else:
             result = report(
-                Path(args.baseline), Path(args.candidate), Path(args.sweep), Path(args.rendered)
+                Path(args.baseline),
+                Path(args.candidate),
+                Path(args.sweep),
+                Path(args.rendered),
+                Path(args.sweep_runs),
             )
             out = Path(args.out)
             _dump(out / f"{RESULTS_STEM}.json", result)

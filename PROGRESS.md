@@ -4,7 +4,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M10.1 - Keyword and BM25. R1 review fixes run first, from a separate prompt
+- **Current step:** M10.1 - Keyword and BM25. R1a done; R1b next
 - **Next step:** M10.2 - Vector baseline
 - Plan change 2026-10-20: M13.3 added (ADR-021)
 
@@ -160,6 +160,15 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## R1a - review fixes (extraction and E1) (2026-10-21)
+**Goal:** B1 outage aborts the run; B18 full run_config; B19 and B20 E1 guards; real api cost; commit.sh needs the DB; `.env.*` ignored (no status-board row)
+**Gate:** MET - `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> 1361 passed, 0 skipped; ruff check and format clean; `git status results data` empty; the committed E1 run passes the new checks and gives the same numbers
+**Files:** modelio.py (BackendUnavailable, run_config, api_cost_usd), extract.py (abort exit 3, --fresh, refuse non-empty out), e1.py (page consistency, tuned-run binding, --sweep-runs), Makefile, scripts/commit.sh, .gitignore, ADR-022, tests (+20)
+**Decisions:** ADR-022 - a rerun into a folder with pages is refused (no silent delete); `make extract-trial` now needs `--fresh` or a new `--out`
+**Tests:** added 20, total passing 1361
+**Problems and fixes:** results/m08_e1.* not regenerated, so the committed JSON has no `api_cost_basis` key
+**Next step:** R1b, then M10.1 - Keyword and BM25
 
 ## M08.2 - E1 evaluation (gate met, 2026-10-17)
 **Phase / milestone:** Phase 2 / M08 Extraction, experiment E1

@@ -40,7 +40,7 @@ from pydantic import (
     create_model,
 )
 
-from .modelio import Backend, PageRequest, RawPageResult, get_backend
+from .modelio import Backend, BackendUnavailable, PageRequest, RawPageResult, get_backend
 from .settings import SettingsError
 
 PROMPTS = Path(__file__).resolve().parent.parent.parent / "prompts"
@@ -252,6 +252,17 @@ class ConfigMismatch(Exception):
     pass
 
 
+class OutNotEmpty(Exception):
+    pass
+
+
+def written_files(out: Path) -> list[Path]:
+    """Page files and the summary of a run folder (what --fresh deletes)."""
+    files = sorted(out.glob("bundle_*/*.json"))
+    summary = out / "run.json"
+    return files + [summary] if summary.exists() else files
+
+
 def sent_size(size: tuple[int, int], max_side: int) -> tuple[int, int]:
     """Size after scaling the long side down to max_side (0 or a larger max_side: unchanged)."""
     w, h = size
@@ -370,6 +381,7 @@ def run(
     max_side: int = 0,
     split: str = "dev",
     resume: bool = False,
+    fresh: bool = False,
 ) -> dict[str, Any]:
     template, prompt_sha = load_prompt()
     config = {
@@ -380,7 +392,20 @@ def run(
         "prompt_version": PROMPT_NAME,
         "prompt_sha256": prompt_sha,
         "split": split,
+        "backend_config": backend.run_config(),
     }
+    if resume and fresh:
+        raise ValueError("--resume and --fresh cannot be used together")
+    old = written_files(out)
+    if fresh:
+        for path in old:
+            path.unlink()
+        print(f"fresh: deleted {len(old)} files in {out}", flush=True)
+    elif old and not resume:
+        raise OutNotEmpty(
+            f"{out} already has pages; use --resume to continue or --fresh to delete them "
+            "and start over"
+        )
     if resume:
         check_config(out, config)
     _dump(out / "run_config.json", config)
@@ -398,7 +423,15 @@ def run(
             pages.append(json.loads(path.read_text()))
             skipped += 1
             continue
-        record = extract_page(png, backend, bbox_mode, template, prompt_sha, max_side)
+        try:
+            record = extract_page(png, backend, bbox_mode, template, prompt_sha, max_side)
+        except BackendUnavailable as e:
+            # No page file for this page: the failure says nothing about the page (ADR-022).
+            written = len(list(out.glob("bundle_*/*.json")))
+            raise BackendUnavailable(
+                f"{e}; nothing written for {png.parent.name}/{png.name}; "
+                f"{written} pages written in {out}"
+            ) from e
         _dump(path, record)
         pages.append(record)
         status = "ok" if record["valid"] else f"ERROR {record['error']}"
@@ -442,7 +475,11 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--split", choices=SPLITS, default="dev", help="test allows only 101-200")
     ap.add_argument("--max-side", type=int, default=0, help="long side in px; 0 = full size")
-    ap.add_argument("--resume", action="store_true", help="skip pages already written")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--resume", action="store_true", help="skip pages already written")
+    mode.add_argument(
+        "--fresh", action="store_true", help="delete the pages already in --out, then start over"
+    )
     args = ap.parse_args(argv)
     out = Path(args.out)
     try:
@@ -462,10 +499,14 @@ def main(argv=None) -> int:
             max_side=args.max_side,
             split=args.split,
             resume=args.resume,
+            fresh=args.fresh,
         )
-    except (ValueError, SettingsError, ConfigMismatch) as e:
+    except (ValueError, SettingsError, ConfigMismatch, OutNotEmpty) as e:
         print(f"error: {e}")
         return 2
+    except BackendUnavailable as e:
+        print(f"error: backend unavailable: {e}; run the same command to resume")
+        return 3
     except KeyboardInterrupt:
         written = len(list(out.glob("bundle_*/*.json")))
         print(f"\nstopped: {written} pages written in {out}; run the same command to resume")

@@ -49,6 +49,10 @@ class BackendError(Exception):
     pass
 
 
+class BackendUnavailable(BackendError):
+    """The backend cannot be reached or answers HTTP 5xx. Aborts a run (ADR-022); never a page error."""
+
+
 @dataclass(frozen=True)
 class PageRequest:
     image_png: bytes
@@ -78,6 +82,23 @@ class Backend(Protocol):
 
     def extract(self, request: PageRequest) -> RawPageResult: ...
 
+    def run_config(self) -> dict: ...
+
+
+LOCAL_BACKENDS = ("ollama", "tesseract", "fake")
+
+
+def api_cost_usd(backend: Backend | str) -> tuple[str, str]:
+    """(API cost as a Decimal string or "n/a", basis); takes a backend or its name.
+    No price is invented (rule 1)."""
+    if backend_name(backend) in LOCAL_BACKENDS:
+        return "0", "local backend, no API charge"
+    return "n/a", "no price table for this backend"
+
+
+def backend_name(backend: Backend | str) -> str:
+    return backend if isinstance(backend, str) else backend.name
+
 
 # ---------------------------------------------------------------- transport
 
@@ -95,11 +116,12 @@ def http_transport(
     except (TimeoutError, socket.timeout) as e:
         raise BackendTimeout(f"timed out after {timeout}s") from e
     except urllib.error.HTTPError as e:
-        raise BackendError(f"HTTP {e.code}: {e.read()[:300]!r}") from e
+        message = f"HTTP {e.code}: {e.read()[:300]!r}"
+        raise (BackendUnavailable if e.code >= 500 else BackendError)(message) from e
     except urllib.error.URLError as e:
         if isinstance(e.reason, (TimeoutError, socket.timeout)):
             raise BackendTimeout(f"timed out after {timeout}s") from e
-        raise BackendError(f"connection failed: {e.reason}") from e
+        raise BackendUnavailable(f"connection failed: {e.reason}") from e
 
 
 def _seconds(start: float) -> str:
@@ -150,6 +172,17 @@ class OllamaBackend:
                 raise BackendError(f"model {self.model!r} is not pulled on {self.url}")
         return self._digest
 
+    def run_config(self) -> dict:
+        raw = self.transport("GET", f"{self.url}/api/version", None, {}, self.timeout_s)
+        return {
+            "model": self.model,
+            "num_ctx": self.num_ctx,
+            "prefill_empty_think": self.prefill_empty_think,
+            "seed": self.seed,
+            "timeout_s": self.timeout_s,
+            "backend_version": json.loads(raw)["version"],
+        }
+
     def payload(self, request: PageRequest) -> dict:
         messages = [
             {
@@ -187,6 +220,8 @@ class OllamaBackend:
                 {"Content-Type": "application/json"},
                 self.timeout_s,
             )
+        except BackendUnavailable:
+            raise
         except (BackendTimeout, BackendError) as e:
             return RawPageResult(text="", seconds=_seconds(start), error=str(e), **base)
         seconds = _seconds(start)
@@ -221,6 +256,13 @@ class AnthropicBackend:
     transport: Transport = http_transport
     name: str = "anthropic"
 
+    def run_config(self) -> dict:
+        return {
+            "model": self.model,
+            "timeout_s": self.timeout_s,
+            "backend_version": ANTHROPIC_VERSION,
+        }
+
     def payload(self, request: PageRequest) -> dict:
         image = base64.b64encode(request.image_png).decode("ascii")
         return {
@@ -252,6 +294,8 @@ class AnthropicBackend:
         base = dict(backend=self.name, model=self.model)
         try:
             raw = self.transport("POST", ANTHROPIC_URL, body, headers, self.timeout_s)
+        except BackendUnavailable:
+            raise
         except (BackendTimeout, BackendError) as e:
             return RawPageResult(
                 text="", model_digest="", seconds=_seconds(start), error=str(e), **base
@@ -417,6 +461,9 @@ class TesseractBackend:
             self._version = out.splitlines()[0].strip() if out else "tesseract unknown"
         return self._version
 
+    def run_config(self) -> dict:
+        return {"timeout_s": self.timeout_s, "backend_version": self.version()}
+
     def extract(self, request: PageRequest) -> RawPageResult:
         version = self.version()
         base = dict(backend=self.name, model=version, model_digest=version, bbox_units="pixels")
@@ -444,6 +491,9 @@ class FakeBackend:
     error: Optional[str] = None
     bbox_units: Optional[str] = None
     requests: list[PageRequest] = field(default_factory=list)
+
+    def run_config(self) -> dict:
+        return {"model": self.model}
 
     def extract(self, request: PageRequest) -> RawPageResult:
         self.requests.append(request)

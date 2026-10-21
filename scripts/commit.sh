@@ -19,8 +19,20 @@ echo
 echo "== Lint"
 uv run ruff check .
 uv run ruff format --check .
-echo "== Tests"
-uv run pytest -q --cov
+echo "== Tests (REQUIRE_DB=1, .env loaded)"
+if [ ! -f .env ]; then
+    echo "error: .env not found; copy .env.example to .env" >&2
+    exit 1
+fi
+if ! uv run --env-file .env python -c "
+import psycopg
+from freight_exceptions.settings import DbSettings
+psycopg.connect(DbSettings.from_env().url, connect_timeout=5).close()
+" 2>/dev/null; then
+    echo "error: database not reachable (POSTGRES_* in .env); start it with: docker compose up -d --wait" >&2
+    exit 1
+fi
+REQUIRE_DB=1 uv run --env-file .env pytest -q --cov
 uv run coverage report --include="*/settlement.py,*/rates.py" --fail-under=100
 
 if [ "${1:-}" = "-y" ]; then
