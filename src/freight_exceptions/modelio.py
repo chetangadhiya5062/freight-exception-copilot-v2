@@ -10,6 +10,12 @@ model names live only in this module and in environment variables:
     OLLAMA_PREFILL_EMPTY_THINK=1   for thinking models that ignore `think: false`
     ANTHROPIC_ENABLED=1, ANTHROPIC_API_KEY, ANTHROPIC_MODEL   (off by default)
 
+Embeddings (M10.2, ADR-025) go through `get_embed_backend(env).embed(request)`:
+
+    EMBED_BACKEND      ollama
+    EMBED_TIMEOUT_S    per-text timeout in seconds (no retries)
+    OLLAMA_URL, OLLAMA_EMBED_MODEL
+
 A request carries only the page image and the prompt. A backend returns raw text; schema
 validation happens in `extract.py`. A timeout or transport error is returned as `error`
 and is never retried."""
@@ -17,7 +23,9 @@ and is never retried."""
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
+import math
 import re
 import socket
 import subprocess
@@ -77,12 +85,52 @@ class RawPageResult:
     tokens_out: Optional[int] = None
 
 
+@dataclass(frozen=True)
+class EmbedRequest:
+    text: str  # task prefix included
+    prompt_version: str
+
+
+@dataclass(frozen=True)
+class EmbedResult:
+    vector: tuple[float, ...]
+    backend: str
+    model: str
+    model_digest: str
+    dim: int
+    seconds: str
+    tokens_in: Optional[int] = None
+
+
 class Backend(Protocol):
     name: str
 
     def extract(self, request: PageRequest) -> RawPageResult: ...
 
     def run_config(self) -> dict: ...
+
+
+class EmbedBackend(Protocol):
+    name: str
+
+    def embed(self, request: EmbedRequest) -> EmbedResult: ...
+
+    def embed_config(self) -> dict: ...
+
+
+def _one_vector(resp: object) -> tuple[float, ...]:
+    """The answer schema: exactly one non-empty vector of finite numbers."""
+    vectors = resp.get("embeddings") if isinstance(resp, dict) else None
+    if not isinstance(vectors, list) or len(vectors) != 1:
+        raise BackendError("embed answer must hold exactly one vector")
+    vec = vectors[0]
+    if not isinstance(vec, list) or not vec:
+        raise BackendError("embed answer vector is empty")
+    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in vec):
+        raise BackendError("embed answer vector holds a non-number")
+    if not all(math.isfinite(x) for x in vec):
+        raise BackendError("embed answer vector holds a value that is not finite")
+    return tuple(float(x) for x in vec)
 
 
 LOCAL_BACKENDS = ("ollama", "tesseract", "fake")
@@ -154,8 +202,8 @@ class OllamaBackend:
     url: str
     model: str
     timeout_s: int
-    seed: int
-    num_ctx: int
+    seed: int = 0  # extraction only
+    num_ctx: int = 0  # extraction only
     prefill_empty_think: bool = False
     transport: Transport = http_transport
     name: str = "ollama"
@@ -182,6 +230,39 @@ class OllamaBackend:
             "timeout_s": self.timeout_s,
             "backend_version": json.loads(raw)["version"],
         }
+
+    def embed_config(self) -> dict:
+        raw = self.transport("GET", f"{self.url}/api/version", None, {}, self.timeout_s)
+        return {
+            "model": self.model,
+            "timeout_s": self.timeout_s,
+            "truncate": False,
+            "backend_version": json.loads(raw)["version"],
+        }
+
+    def embed(self, request: EmbedRequest) -> EmbedResult:
+        """One text per call, never truncated, never retried; errors abort the run."""
+        digest = self.digest()
+        body = json.dumps({"model": self.model, "input": request.text, "truncate": False})
+        start = time.perf_counter()
+        raw = self.transport(
+            "POST",
+            f"{self.url}/api/embed",
+            body.encode(),
+            {"Content-Type": "application/json"},
+            self.timeout_s,
+        )
+        resp = json.loads(raw)
+        vector = _one_vector(resp)
+        return EmbedResult(
+            vector=vector,
+            backend=self.name,
+            model=self.model,
+            model_digest=digest,
+            dim=len(vector),
+            seconds=_seconds(start),
+            tokens_in=resp.get("prompt_eval_count"),
+        )
 
     def payload(self, request: PageRequest) -> dict:
         messages = [
@@ -483,17 +564,47 @@ class TesseractBackend:
 # ---------------------------------------------------------------- fake (unit tests)
 
 
+FAKE_EMBED_DIM = 768
+
+
+def hash_vector(text: str, dim: int = FAKE_EMBED_DIM) -> tuple[float, ...]:
+    """A deterministic stand-in for an embedding: sha256 bytes of the text mapped to [-1, 1]."""
+    raw = b""
+    while len(raw) < dim:
+        raw += hashlib.sha256(f"{len(raw)}:{text}".encode()).digest()
+    return tuple(b / 127.5 - 1 for b in raw[:dim])
+
+
 @dataclass
 class FakeBackend:
-    responses: Callable[[PageRequest], str]
+    responses: Callable[[PageRequest], str] = lambda request: "{}"
     name: str = "fake"
     model: str = "fake-model"
     error: Optional[str] = None
     bbox_units: Optional[str] = None
     requests: list[PageRequest] = field(default_factory=list)
+    embed_fn: Callable[[str], tuple[float, ...]] = hash_vector
+    embed_digest: str = "fake-digest"
+    embed_requests: list[EmbedRequest] = field(default_factory=list)
 
     def run_config(self) -> dict:
         return {"model": self.model}
+
+    def embed_config(self) -> dict:
+        return {"model": self.model, "backend_version": "fake"}
+
+    def embed(self, request: EmbedRequest) -> EmbedResult:
+        self.embed_requests.append(request)
+        vector = tuple(self.embed_fn(request.text))
+        return EmbedResult(
+            vector=vector,
+            backend=self.name,
+            model=self.model,
+            model_digest=self.embed_digest,
+            dim=len(vector),
+            seconds="0.000",
+            tokens_in=len(request.text.split()),
+        )
 
     def extract(self, request: PageRequest) -> RawPageResult:
         self.requests.append(request)
@@ -542,3 +653,22 @@ def get_backend(
             transport=transport,
         )
     raise SettingsError("the fake backend is for unit tests; construct FakeBackend directly")
+
+
+EMBED_BACKENDS = ("ollama", "fake")
+
+
+def get_embed_backend(
+    env: Mapping[str, str], transport: Transport = http_transport
+) -> EmbedBackend:
+    name = _required(env, "EMBED_BACKEND")
+    if name not in EMBED_BACKENDS:
+        raise SettingsError(f"EMBED_BACKEND must be one of {EMBED_BACKENDS}, got {name!r}")
+    if name == "fake":
+        raise SettingsError("the fake backend is for unit tests; construct FakeBackend directly")
+    return OllamaBackend(
+        url=_required(env, "OLLAMA_URL").rstrip("/"),
+        model=_required(env, "OLLAMA_EMBED_MODEL"),
+        timeout_s=_positive_int(env, "EMBED_TIMEOUT_S"),
+        transport=transport,
+    )

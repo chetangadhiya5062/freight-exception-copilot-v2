@@ -13,10 +13,13 @@ from freight_exceptions.modelio import (
     BackendError,
     BackendTimeout,
     BackendUnavailable,
+    EmbedRequest,
+    FakeBackend,
     OllamaBackend,
     PageRequest,
     TesseractBackend,
     get_backend,
+    get_embed_backend,
     http_transport,
     parse_tsv,
     rules_extract,
@@ -370,3 +373,119 @@ def test_tesseract_timeout_is_returned_and_not_retried():
     result = TesseractBackend(timeout_s=10, runner=runner).extract(REQ)
     assert result.error == "timed out after 10s"
     assert len(calls) == 2
+
+
+# ---------------------------------------------------------------- embeddings (M10.2, ADR-025)
+
+EMBED_ENV = {
+    "EMBED_BACKEND": "ollama",
+    "EMBED_TIMEOUT_S": "30",
+    "OLLAMA_URL": "http://127.0.0.1:11434/",
+    "OLLAMA_EMBED_MODEL": "some-embedder:latest",
+}
+EMBED_TAGS = json.dumps({"models": [{"name": "some-embedder:latest", "digest": "e1e1"}]}).encode()
+
+
+class EmbedTransport:
+    def __init__(self, answer=None, exc=None):
+        self.calls = []
+        self.answer = answer if answer is not None else {"embeddings": [[0.6, 0.8]]}
+        self.exc = exc
+
+    def __call__(self, method, url, body, headers, timeout):
+        self.calls.append((method, url, body, timeout))
+        if url.endswith("/api/tags"):
+            return EMBED_TAGS
+        if url.endswith("/api/version"):
+            return json.dumps({"version": "0.99.9"}).encode()
+        if self.exc:
+            raise self.exc
+        return json.dumps(self.answer).encode()
+
+
+def embed_backend(t):
+    return get_embed_backend(EMBED_ENV, transport=t)
+
+
+def test_embed_posts_one_text_without_truncation_and_records_the_model():
+    t = EmbedTransport(answer={"embeddings": [[0.6, 0.8]], "prompt_eval_count": 7})
+    res = embed_backend(t).embed(
+        EmbedRequest(text="search_query: a keyboard", prompt_version="p/v1")
+    )
+    method, url, body, timeout = t.calls[-1]
+    assert (method, url, timeout) == ("POST", "http://127.0.0.1:11434/api/embed", 30)
+    assert json.loads(body) == {
+        "model": "some-embedder:latest",
+        "input": "search_query: a keyboard",
+        "truncate": False,
+    }
+    assert res.vector == (0.6, 0.8) and res.dim == 2 and res.tokens_in == 7
+    assert (res.backend, res.model, res.model_digest) == ("ollama", "some-embedder:latest", "e1e1")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {},
+        {"embeddings": []},
+        {"embeddings": [[0.1], [0.2]]},
+        {"embeddings": [[]]},
+        {"embeddings": [[0.1, "x"]]},
+        {"embeddings": [[0.1, True]]},
+        {"embeddings": [[0.1, None]]},
+    ],
+)
+def test_embed_rejects_an_answer_that_is_not_one_numeric_vector(answer):
+    with pytest.raises(BackendError):
+        embed_backend(EmbedTransport(answer=answer)).embed(EmbedRequest("x", "p/v1"))
+
+
+def test_embed_rejects_non_finite_values():
+    def call(method, url, body, headers, timeout):
+        if url.endswith("/api/tags"):
+            return EMBED_TAGS
+        return b'{"embeddings": [[0.1, NaN]]}'
+
+    with pytest.raises(BackendError, match="finite"):
+        embed_backend(call).embed(EmbedRequest("x", "p/v1"))
+
+
+def test_embed_errors_propagate_and_are_not_retried():
+    t = EmbedTransport(exc=BackendTimeout("timed out after 30s"))
+    with pytest.raises(BackendTimeout):
+        embed_backend(t).embed(EmbedRequest("x", "p/v1"))
+    assert sum(url.endswith("/api/embed") for _, url, _, _ in t.calls) == 1
+    with pytest.raises(BackendUnavailable):
+        embed_backend(EmbedTransport(exc=BackendUnavailable("HTTP 503"))).embed(
+            EmbedRequest("x", "p/v1")
+        )
+
+
+def test_embed_config_reports_model_and_backend_version():
+    cfg = embed_backend(EmbedTransport()).embed_config()
+    assert cfg == {
+        "model": "some-embedder:latest",
+        "timeout_s": 30,
+        "truncate": False,
+        "backend_version": "0.99.9",
+    }
+
+
+def test_embed_backend_selection_errors():
+    with pytest.raises(SettingsError, match="EMBED_BACKEND"):
+        get_embed_backend({**EMBED_ENV, "EMBED_BACKEND": "tesseract"})
+    with pytest.raises(SettingsError, match="fake backend"):
+        get_embed_backend({**EMBED_ENV, "EMBED_BACKEND": "fake"})
+    missing = dict(EMBED_ENV)
+    del missing["OLLAMA_EMBED_MODEL"]
+    with pytest.raises(SettingsError, match="OLLAMA_EMBED_MODEL"):
+        get_embed_backend(missing)
+
+
+def test_fake_embedder_is_deterministic_and_records_requests():
+    a, b = FakeBackend(), FakeBackend()
+    ra = a.embed(EmbedRequest("search_query: x", "p/v1"))
+    assert ra.vector == b.embed(EmbedRequest("search_query: x", "p/v1")).vector
+    assert ra.vector != a.embed(EmbedRequest("search_query: y", "p/v1")).vector
+    assert ra.dim == len(ra.vector) == 768 and ra.model_digest == "fake-digest"
+    assert [r.text for r in a.embed_requests] == ["search_query: x", "search_query: y"]

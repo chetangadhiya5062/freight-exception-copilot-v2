@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001-0004); a test compares
+"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001-0005); a test compares
 this metadata with the migrated database, so the two cannot drift apart silently."""
 
 from __future__ import annotations
@@ -14,6 +14,24 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase):
     pass
+
+
+VECTOR_DIM = 768  # nomic-embed-text (ADR-025)
+
+
+class Vector(sa.types.UserDefinedType):
+    """pgvector's `vector(n)`, bound and read as its text form '[x, y, ...]' (ADR-025)."""
+
+    cache_ok = True
+
+    def __init__(self, dim: Optional[int] = None):
+        self.dim = dim
+
+    def get_col_spec(self, **kw: Any) -> str:
+        return "VECTOR" if self.dim is None else f"VECTOR({self.dim})"
+
+
+pg.base.ischema_names["vector"] = Vector  # so reflection (compare_metadata) knows the type
 
 
 def _id() -> Mapped[int]:
@@ -198,3 +216,25 @@ class RateRow(Base):
     valid_to: Mapped[Optional[date]] = mapped_column(sa.Date)  # inclusive; NULL = open-ended
     source: Mapped[str] = mapped_column(sa.Text, nullable=False)
     origin: Mapped[Optional[str]] = mapped_column(sa.Text)  # NULL = all origins
+
+
+class LeafEmbeddingRow(Base):
+    __tablename__ = "leaf_embeddings"
+    __table_args__ = (sa.CheckConstraint(f"dim = {VECTOR_DIM}", name="ck_leaf_embeddings_dim"),)
+    code: Mapped[str] = mapped_column(sa.Text, primary_key=True)
+    model_digest: Mapped[str] = mapped_column(sa.Text, primary_key=True)
+    model: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    dim: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    text_sha256: Mapped[str] = mapped_column(sa.CHAR(64), nullable=False)
+    embedding: Mapped[str] = mapped_column(Vector(VECTOR_DIM), nullable=False)
+
+
+class QueryEmbeddingRow(Base):
+    __tablename__ = "query_embeddings"
+    __table_args__ = (sa.CheckConstraint(f"dim = {VECTOR_DIM}", name="ck_query_embeddings_dim"),)
+    ruling: Mapped[str] = mapped_column(sa.Text, primary_key=True)
+    model_digest: Mapped[str] = mapped_column(sa.Text, primary_key=True)
+    model: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    dim: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    text_sha256: Mapped[str] = mapped_column(sa.CHAR(64), nullable=False)
+    embedding: Mapped[str] = mapped_column(Vector(VECTOR_DIM), nullable=False)

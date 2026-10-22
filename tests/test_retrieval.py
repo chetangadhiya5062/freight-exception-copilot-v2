@@ -1,4 +1,5 @@
-"""Retrieval baselines (M10.1, ADR-024): leaf documents, BM25, ranking, top-k scoring, report."""
+"""Retrieval baselines (M10.1 ADR-024, M10.2 ADR-025): leaf documents, BM25, vectors with a
+fake embedder (no Ollama), ranking, top-k scoring, report."""
 
 import json
 import math
@@ -6,18 +7,27 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+import sqlalchemy as sa
 
 from freight_exceptions import retrieval
+from freight_exceptions.modelio import BackendError, FakeBackend, hash_vector
 from freight_exceptions.retrieval import (
     BM25,
+    EmbeddingDrift,
     evaluate,
     leaf_documents,
+    leaf_texts,
+    load_embed_prompt,
     main,
     rank_bm25,
     rank_keyword,
+    rank_vector,
+    sync_embeddings,
     top_k_hit,
+    vector_rankings,
+    without_vector,
 )
-from freight_exceptions.rulings import Ruling
+from freight_exceptions.rulings import Ruling, load
 from freight_exceptions.tariff_tree import Node, load_tree, terms, tokens
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -265,18 +275,276 @@ def test_evaluate_is_byte_stable():
     assert a == json.dumps(evaluate(small_tree(), rs), sort_keys=True)
 
 
+# ------------------------------------------------------------------ vector (M10.2, ADR-025)
+
+
+def test_leaf_texts_are_readable_path_text_with_keywords_for_every_leaf():
+    texts = dict(leaf_texts(small_tree()))
+    assert texts["8471.60.1000"] == (
+        "Machinery > Automatic data processing machines > Keyboards. Keywords: machine"
+    )
+    assert {"8471.50.0150", "8471.50.0160"} <= texts.keys()  # all dates; ranking filters
+    assert "8517/1" not in texts and all("HTS" not in t and "8471" not in t for t in texts.values())
+
+
+def test_leaf_texts_without_keywords_have_no_keyword_part():
+    tree = Node(code="HTS", description="root", children=[leaf("1.1", "Pears")])
+    assert leaf_texts(tree) == [("1.1", "Pears")]
+
+
+def test_embed_prompt_has_the_task_prefixes():
+    prompt, sha = load_embed_prompt()
+    assert prompt == {"document_prefix": "search_document: ", "query_prefix": "search_query: "}
+    assert len(sha) == 64
+
+
+def test_sync_stores_each_vector_once_and_reuses_it(conn):
+    items = leaf_texts(small_tree())
+    first = sync_embeddings(conn, "leaf", FakeBackend(), items, "search_document: ")
+    again = sync_embeddings(conn, "leaf", FakeBackend(), items, "search_document: ")
+    assert (first.new, first.same) == (len(items), 0)
+    assert (again.new, again.same) == (0, len(items))
+    n = conn.execute(sa.text("SELECT count(*) FROM leaf_embeddings")).scalar_one()
+    assert n == len(items)
+
+
+def test_another_digest_gives_separate_rows(conn):
+    items = leaf_texts(small_tree())
+    sync_embeddings(conn, "leaf", FakeBackend(), items, "search_document: ")
+    other = sync_embeddings(
+        conn, "leaf", FakeBackend(embed_digest="other"), items, "search_document: "
+    )
+    assert other.new == len(items)
+    n = conn.execute(sa.text("SELECT count(DISTINCT model_digest) FROM leaf_embeddings"))
+    assert n.scalar_one() == 2
+
+
+def test_documents_get_the_document_prefix_and_queries_the_query_prefix(conn):
+    fake = FakeBackend()
+    sync_embeddings(conn, "leaf", fake, [("1.1", "Pears")], "search_document: ")
+    sync_embeddings(conn, "query", fake, [("N000001", "A pear")], "search_query: ")
+    assert [r.text for r in fake.embed_requests] == [
+        "search_document: Pears",
+        "search_query: A pear",
+    ]
+    assert {r.prompt_version for r in fake.embed_requests} == {"embed_tariff/v1"}
+
+
+def test_a_changed_vector_for_the_same_digest_stops_the_run_and_writes_nothing(conn):
+    items = leaf_texts(small_tree())
+    sync_embeddings(conn, "leaf", FakeBackend(), items, "search_document: ")
+    flaky = FakeBackend(embed_fn=lambda t: tuple(x + 0.001 for x in hash_vector(t)))
+    with pytest.raises(EmbeddingDrift, match=rf"{len(items)} of {len(items)} vectors differ"):
+        sync_embeddings(conn, "leaf", flaky, items + [("9.9", "New")], "search_document: ")
+    assert conn.execute(sa.text("SELECT count(*) FROM leaf_embeddings")).scalar_one() == len(items)
+
+
+def test_drift_report_names_the_largest_difference(conn):
+    sync_embeddings(conn, "leaf", FakeBackend(), [("1.1", "Pears")], "search_document: ")
+    flaky = FakeBackend(embed_fn=lambda t: (hash_vector(t)[0] + 0.5,) + hash_vector(t)[1:])
+    with pytest.raises(EmbeddingDrift, match=r"1\.1.*max difference 0\.5"):
+        sync_embeddings(conn, "leaf", flaky, [("1.1", "Pears")], "search_document: ")
+
+
+def test_a_changed_text_for_a_stored_key_stops_the_run(conn):
+    sync_embeddings(conn, "leaf", FakeBackend(), [("1.1", "Pears")], "search_document: ")
+    with pytest.raises(EmbeddingDrift, match="text changed"):
+        sync_embeddings(conn, "leaf", FakeBackend(), [("1.1", "Apples")], "search_document: ")
+
+
+def test_a_vector_of_the_wrong_dimension_is_refused(conn):
+    short = FakeBackend(embed_fn=lambda t: (1.0, 0.0))
+    with pytest.raises(BackendError, match="768"):
+        sync_embeddings(conn, "leaf", short, [("1.1", "Pears")], "search_document: ")
+
+
+def _cosine(a, b):
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    return 1 - dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+
+
+def test_sql_ranking_equals_python_cosine_ranking_with_ties_by_code(conn):
+    tree, day = small_tree(), date(2026, 6, 1)
+    items = leaf_texts(tree)
+    sync_embeddings(conn, "leaf", FakeBackend(), items, "search_document: ")
+    sync_embeddings(conn, "query", FakeBackend(), [("N1", "keyboard")], "search_query: ")
+    in_force = [d.code for d in leaf_documents(tree, day)]
+    q = hash_vector("search_query: keyboard")
+    want = sorted(
+        in_force,
+        key=lambda c: (_cosine(hash_vector("search_document: " + dict(items)[c]), q), c),
+    )
+    assert rank_vector(conn, "fake-digest", "N1", in_force) == want
+
+
+def test_equal_distances_are_ordered_by_code(conn):
+    tree = Node(
+        code="HTS",
+        description="root",
+        children=[leaf(f"{n}.{n}", "Same") for n in (7, 5, 8, 3, 6, 4, 9, 1, 2)]
+        + [leaf("0.0", "Different")],
+    )
+    sync_embeddings(conn, "leaf", FakeBackend(), leaf_texts(tree), "search_document: ")
+    same = hash_vector("search_document: Same")
+    sync_embeddings(conn, "query", FakeBackend(embed_fn=lambda t: same), [("N1", "q")], "")
+    codes = [c for c, _ in leaf_texts(tree)]
+    assert rank_vector(conn, "fake-digest", "N1", codes)[:9] == [f"{n}.{n}" for n in range(1, 10)]
+
+
+def test_vector_ranking_only_returns_leaves_in_force_and_of_its_digest(conn):
+    tree = small_tree()
+    vector = vector_rankings(conn, FakeBackend(), tree, [ruling(1, "8471.50.0160", "Other data")])
+    ranked = vector["ranked"]["N000001"]  # ruling date 2026-01-15: 0150 in force, 0160 not yet
+    assert "8471.50.0150" in ranked and "8471.50.0160" not in ranked
+    assert sorted(ranked) == sorted(d.code for d in leaf_documents(tree, date(2026, 1, 15)))
+    assert rank_vector(conn, "another-digest", "N000001", ranked) == []
+
+
+def test_vector_rankings_record_model_prompt_and_tokens(conn):
+    fake = FakeBackend()
+    vector = vector_rankings(conn, fake, small_tree(), [ruling(1, "8471.60.1000", "a b c")])
+    texts = [r.text for r in fake.embed_requests]
+    assert texts[-1] == "search_query: a b c"
+    assert all(t.startswith("search_document: ") for t in texts[:-1]) and len(texts) == 5
+    m = vector["model"]
+    assert m["model_digest"] == "fake-digest" and m["dim"] == 768
+    assert m["prompt_version"] == "embed_tariff/v1" and len(m["prompt_sha256"]) == 64
+    assert m["query_prefix"] == "search_query: " and m["distance"] == "cosine"
+    assert m["embed_tokens_per_query_mean"] == "4.0"  # "search_query: a b c"
+    assert m["api_cost_usd"] == "0"
+    assert vector["sync"] == {"leaves": {"new": 4, "same": 0}, "queries": {"new": 1, "same": 0}}
+
+
+def _vector(rulings, codes):
+    return {"ranked": {r.ruling: codes for r in rulings}, "model": {"model": "fake"}}
+
+
+def test_evaluate_with_vector_adds_vector_rows_and_leaves_the_others_unchanged():
+    tree = small_tree()
+    rs = [ruling(1, "8471.60.1000", "keyboard data"), ruling(2, "8517.13.0000", "smartphone")]
+    plain = evaluate(tree, rs)
+    both = evaluate(tree, rs, vector=_vector(rs, ["8517.13.0000", "8471.60.1000"]))
+    assert both["methods"]["vector"]["all"]["top1_10"]["hits"] == 1
+    assert both["methods"]["vector"]["all"]["top3_10"]["hits"] == 2
+    assert both["per_ruling"][0]["vector"] == ["8517.13.0000", "8471.60.1000"]
+    assert both["per_heading"]["8517"]["vector"]["top1_10"]["hits"] == 1
+    assert both["vector_model"] == {"model": "fake"}
+    assert without_vector(both) == plain
+
+
+def test_markdown_with_vector_keeps_every_keyword_and_bm25_line():
+    tree = small_tree()
+    rs = [ruling(1, "8471.60.1000", "keyboard data")]
+    plain = retrieval.markdown(evaluate(tree, rs))
+    model = {
+        "backend": "fake",
+        "model": "m",
+        "distance": "cosine",
+        "api_cost_usd": "0",
+        "model_digest": "0123456789abcdef",
+        "dim": 768,
+        "backend_version": "9",
+        "prompt_version": "embed_tariff/v1",
+        "prompt_sha256": "f" * 64,
+        "document_prefix": "search_document: ",
+        "query_prefix": "search_query: ",
+        "embed_tokens_per_query_mean": "4.0",
+    }
+    md = retrieval.markdown(evaluate(tree, rs, vector={"ranked": {"N000001": []}, "model": model}))
+
+    # everything after the title and the intro line, except the closing sentence that counts methods
+    def lines(text):
+        return [s for s in text.splitlines()[3:] if s and not s.startswith("Public rulings")]
+
+    kept, body = lines(plain), lines(md)
+    assert [s for s in body if s in kept] == kept
+    assert all("vector" in s.lower() for s in body if s not in kept)
+    assert "how three simple baselines do" in md
+    assert "| vector | all | 1 |" in md and "| 8471 | 1 | vector |" in md
+    assert "digest `0123456789ab`" in md and "`search_query: `" in md
+    assert md.splitlines()[0] == "# M10 - keyword, BM25 and vector baselines"
+
+
+def _write_with_vector(out):
+    rep = evaluate(load_tree(TREE), load(RULINGS)[0])
+    rep = json.loads(json.dumps(rep))
+    rep["vector_model"] = {
+        "backend": "fake",
+        "model": "kept",
+        "model_digest": "0123456789abcdef",
+        "dim": 768,
+        "backend_version": "9",
+        "prompt_version": "embed_tariff/v1",
+        "prompt_sha256": "f" * 64,
+        "document_prefix": "search_document: ",
+        "query_prefix": "search_query: ",
+        "distance": "cosine",
+        "embed_tokens_per_query_mean": None,
+        "api_cost_usd": "0",
+    }
+    rep["methods"]["vector"] = rep["methods"]["bm25"]
+    for h in rep["per_heading"].values():
+        h["vector"] = h["bm25"]
+    for r in rep["per_ruling"]:
+        r["vector"] = r["bm25"]
+    retrieval.write_results(rep, out)
+    return rep
+
+
+def test_baselines_without_vector_keeps_existing_vector_rows(tmp_path, capsys):
+    out = tmp_path / "out"
+    rep = _write_with_vector(out)
+    args = ["baselines", "--tree", str(TREE), "--rulings", str(RULINGS), "--out", str(out)]
+    assert main(args) == 0
+    assert json.loads((out / "m10_baselines.json").read_text()) == rep
+    assert "vector rows kept" in capsys.readouterr().out
+
+
+def test_baselines_without_vector_drops_vector_rows_when_the_inputs_changed(tmp_path, capsys):
+    out = tmp_path / "out"
+    _write_with_vector(out)
+    stale = json.loads((out / "m10_baselines.json").read_text())
+    stale["per_ruling"][0]["bm25"] = ["0000.00.0000"]
+    (out / "m10_baselines.json").write_text(json.dumps(stale))
+    args = ["baselines", "--tree", str(TREE), "--rulings", str(RULINGS), "--out", str(out)]
+    assert main(args) == 0
+    assert "vector_model" not in json.loads((out / "m10_baselines.json").read_text())
+    assert "vector rows removed" in capsys.readouterr().out
+
+
+def test_vector_run_needs_the_embedding_settings(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("EMBED_BACKEND", raising=False)
+    args = ["baselines", "--tree", str(TREE), "--rulings", str(RULINGS), "--out", str(tmp_path)]
+    assert main(args + ["--vector"]) == 2
+    assert "EMBED_BACKEND" in capsys.readouterr().out
+    assert not (tmp_path / "m10_baselines.json").exists()
+
+
 # ------------------------------------------------------------------ committed data
 
 
-def test_committed_tree_and_rulings_report_matches_a_fresh_run(tmp_path):
+def test_a_fresh_keyword_and_bm25_run_equals_the_committed_report_without_vector(tmp_path):
     out = tmp_path / "out"
     assert (
         main(["baselines", "--tree", str(TREE), "--rulings", str(RULINGS), "--out", str(out)]) == 0
     )
-    assert (out / "m10_baselines.json").read_bytes() == COMMITTED.read_bytes()
-    assert (out / "m10_baselines.md").read_bytes() == (
-        ROOT / "results" / "m10_baselines.md"
-    ).read_bytes()
+    committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
+    assert json.loads((out / "m10_baselines.json").read_text()) == without_vector(committed)
+    assert (out / "m10_baselines.md").read_text() == retrieval.markdown(without_vector(committed))
+
+
+def test_committed_markdown_is_rendered_from_the_committed_json():
+    committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
+    md = (ROOT / "results" / "m10_baselines.md").read_text(encoding="utf-8")
+    assert md == retrieval.markdown(committed)
+    assert COMMITTED.read_text() == json.dumps(committed, indent=1, sort_keys=True) + "\n"
+
+
+def test_committed_report_has_all_three_baselines():
+    rep = json.loads(COMMITTED.read_text(encoding="utf-8"))
+    assert list(rep["methods"]) == ["bm25", "keyword", "vector"]
+    assert rep["vector_model"]["dim"] == 768
+    assert all(len(r["vector"]) == 3 for r in rep["per_ruling"])
 
 
 def test_committed_report_covers_all_83_rulings_and_states_the_8443_caveat():

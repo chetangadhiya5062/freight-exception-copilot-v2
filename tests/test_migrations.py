@@ -338,6 +338,50 @@ def _uniques(url, table) -> set[str]:
         return {u["name"] for u in sa.inspect(c).get_unique_constraints(table)}
 
 
+def test_0005_creates_the_vector_extension_and_embedding_tables(test_url, engine):
+    with sa.create_engine(test_url).connect() as c:
+        ext = c.execute(sa.text("SELECT extname FROM pg_extension WHERE extname = 'vector'"))
+        assert ext.scalar_one() == "vector"
+        insp = sa.inspect(c)
+        for table, key in (("leaf_embeddings", "code"), ("query_embeddings", "ruling")):
+            assert insp.get_pk_constraint(table)["constrained_columns"] == [key, "model_digest"]
+            types = {col["name"]: str(col["type"]) for col in insp.get_columns(table)}
+            assert types["embedding"] == "VECTOR(768)"
+
+
+def test_embedding_dim_and_vector_length_are_enforced(conn):
+    good = "[" + ",".join(["0"] * 767 + ["1"]) + "]"
+    sql = sa.text(
+        "INSERT INTO leaf_embeddings VALUES ('8471.60.1000', 'd', 'm', :dim, :sha, CAST(:v AS vector))"
+    )
+    conn.execute(sql, {"dim": 768, "sha": "0" * 64, "v": good})
+    with pytest.raises(DBAPIError):
+        with conn.begin_nested():
+            conn.execute(sql, {"dim": 768, "sha": "0" * 64, "v": "[1,2,3]"})
+    with pytest.raises(IntegrityError):
+        with conn.begin_nested():
+            conn.execute(
+                sa.text(
+                    "INSERT INTO leaf_embeddings VALUES ('x', 'd', 'm', 3, :sha, CAST(:v AS vector))"
+                ),
+                {"sha": "0" * 64, "v": good},
+            )
+    with pytest.raises(IntegrityError):
+        with conn.begin_nested():
+            conn.execute(sql, {"dim": 768, "sha": "1" * 64, "v": good})
+
+
+def test_downgrade_0005_then_upgrade_again(test_url, engine, alembic_cfg):
+    engine.dispose()
+    command.downgrade(alembic_cfg, "0004")
+    with sa.create_engine(test_url).connect() as c:
+        names = set(sa.inspect(c).get_table_names())
+    assert not {"leaf_embeddings", "query_embeddings"} & names
+    command.upgrade(alembic_cfg, "head")
+    with sa.create_engine(test_url).connect() as c:
+        assert {"leaf_embeddings", "query_embeddings"} <= set(sa.inspect(c).get_table_names())
+
+
 def test_downgrade_0004_then_upgrade_again(test_url, engine, alembic_cfg):
     engine.dispose()
     command.downgrade(alembic_cfg, "0003")

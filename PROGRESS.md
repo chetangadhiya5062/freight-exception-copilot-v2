@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M10.2 - Vector baseline (M10.1 Built 2026-10-22)
-- **Next step:** M11.1 - LLM navigator
+- **Current step:** M11.1 - LLM navigator (M10.2 Built 2026-10-22)
+- **Next step:** M11.2 - E2 run (Gate 2)
 - Plan change 2026-10-20: M13.3 added (ADR-021)
 
 ## Status board
@@ -32,7 +32,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M09.1 | CBP rulings test set | [x] | 2026-10-17 | [ ] |  |
 | M09.2 | HTS subtree expansion | [x] | 2026-10-17 | [ ] |  |
 | M10.1 | Keyword and BM25 | [x] | 2026-10-22 | [ ] |  |
-| M10.2 | Vector baseline | [ ] |  | [ ] |  |
+| M10.2 | Vector baseline | [x] | 2026-10-22 | [ ] |  |
 | M11.1 | LLM navigator | [ ] |  | [ ] |  |
 | M11.2 | E2 run (Gate 2) | [ ] |  | [ ] |  |
 | M12.1 | GEPA E8 (stretch) | [ ] |  | [ ] |  |
@@ -66,6 +66,13 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1444 | M10.2 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
+| Vector search (nomic-embed-text, cosine, pgvector), top-1 / top-3 at 10 digits (83 rulings, all reachable) | 0.024 / 0.108 | M10.2 | 2026-10-22 | results/m10_baselines.json (`make baselines-vector`) |
+| Vector search, top-1 / top-3 at 6 digits | 0.181 / 0.373 | M10.2 | 2026-10-22 | results/m10_baselines.json |
+| Embedding model; digest; dimension; embed tokens per query (mean); API cost | nomic-embed-text:latest; 0a109f422b47…; 768; 170.6; 0 USD | M10.2 | 2026-10-22 | results/m10_baselines.json (`vector_model`) |
+| Stored vectors (leaves / queries); re-embedding differences over 3 runs | 253 / 83; 0 | M10.2 | 2026-10-22 | `make baselines-vector` (runs 2 and 3: `same` 253 / 83) |
+| Keyword and BM25 parts of the report identical to M10.1 (json and md lines) | yes (json byte-identical after removing vector keys) | M10.2 | 2026-10-22 | `git show HEAD:results/m10_baselines.json` |
+| Vector report byte-identical over 3 runs (json sha256 c055e000…, md de4c4acd…) | 3 of 3 | M10.2 | 2026-10-22 | `make baselines-vector`, `sha256sum` |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1407 | M10.1 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Keyword tree search, top-1 / top-3 at 10 digits (83 rulings, all reachable) | 0.096 / 0.120 | M10.1 | 2026-10-22 | results/m10_baselines.json (`make baselines`) |
 | Keyword tree search, top-1 / top-3 at 6 digits | 0.181 / 0.241 | M10.1 | 2026-10-22 | results/m10_baselines.json |
@@ -148,6 +155,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M10.2: embeddings and cosine similarity, task prefixes (document vs query), pgvector (vector type, `<=>`, exact scan vs ANN index), storing a vector once per model digest, determinism of model outputs (drift check instead of rounding), float32 comparison, why a weak top-1 can come with a better top-3 at 6 digits, fake embedder for tests, one model interface for chat and embeddings, mutation checks
 - M10.1: tokenisation and normalisation (stop words, crude stemming), term frequency and document frequency, BM25 (idf, k1, b, length normalisation), flat retrieval vs tree search, top-k accuracy at 10 and 6 digits, reachable vs unreachable test items, per-class counts with small n, fixed parameters before the first run (no tuning on the test set), byte-stable result files, mutation checks
 - M09.2: HTS hierarchy from row indents (unnumbered group rows, statistical suffix), official text vs our own curation (snapshot + curation file -> generated tree), effective-dated tree nodes (valid_from/valid_to, inclusive bounds, as-of search), HTS editions and revisions, why a code can vanish from the current edition, content negotiation (the Accept header changed the encoding: UTF-8 vs ISO-8859-1), HTMLParser, legal notes (section, chapter, subheading, additional U.S., statistical) and linking a note to the topmost node it names, answer leakage through keywords, polite read-only API clients, byte-stable generated files, mutation checks
 - M09.1: HTS structure (chapter, heading, subheading, statistical suffix; Chapters 98 and 99), CBP rulings (NY vs HQ, revocation, modification, correction), public JSON APIs and polite clients (pause, request cap, User-Agent, no retries), full-text search tokens vs wildcards, pre-registered selection rules, answer leakage into test inputs, verbatim excerpt vs paraphrase, data minimisation (no names, addresses, e-mails), seeded audit samples, JSONL, byte-stable data sets and hashes, mutation checks
@@ -168,6 +176,27 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M10.2 - Vector baseline (2026-10-22)
+**Phase / milestone:** Phase 2 / M10 Retrieval baselines
+**Goal:** Vector baseline (embedding model and pgvector) added to the M10.1 table
+**Gate:** Results table with all 3 baselines - MET (evidence: `make baselines-vector` -> `embedded: {"leaves": {"new": 253, "same": 0}, "queries": {"new": 83, "same": 0}}`, then runs 2 and 3 -> `same` 253 and 83, `new` 0, no drift; sha256 of the json `c055e000…` and md `de4c4acd…` identical over 3 runs; table in `results/m10_baselines.md`: keyword 0.096 / 0.120 (top-1 / top-3, 10 digits), bm25 0.108 / 0.217, vector 0.024 / 0.108; at 6 digits 0.181 / 0.241, 0.217 / 0.446, 0.181 / 0.373; `unreachable rulings: 0`. Keyword and BM25 parts identical to M10.1: removing the vector keys gives the committed M10.1 json byte for byte. `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `1444 passed`, 0 skipped; `ruff check .` -> `All checks passed!`; `ruff format --check .` -> `71 files already formatted`. Mutation checks: 5 mutants, all caught after two test fixes (cosine order reversed, `as_of` ignored, no tie-break, drift check off, query prefix swapped for the document prefix). On the first try the tie-break and prefix mutants survived; the tie test now uses 10 leaves in scrambled order and the prefix is asserted on the texts sent)
+**Files:**
+- src/freight_exceptions/modelio.py - `EmbedRequest`/`EmbedResult`, `OllamaBackend.embed` and `embed_config`, `FakeBackend.embed`, `get_embed_backend`
+- src/freight_exceptions/retrieval.py - `leaf_texts`, `sync_embeddings` (drift check, exit 4), `rank_vector`, `vector_rankings`, `evaluate(vector=)`, `--vector`, `without_vector`
+- src/freight_exceptions/orm.py, migrations/versions/0005_embeddings.py - `Vector` type, `leaf_embeddings`, `query_embeddings`, `CREATE EXTENSION vector`
+- prompts/embed_tariff/v1.json, .env.example, Makefile (`baselines-vector`), README.md, docs/decisions/ADRs.md (ADR-025)
+- tests/test_modelio.py, tests/test_retrieval.py, tests/test_migrations.py - 37 tests, fake embedder only (no Ollama, no GPU)
+- results/m10_baselines.{json,md} - vector rows added; model, digest, dimension, prompt sha recorded
+**Concepts used:** embeddings, cosine distance, task prefixes, pgvector, drift check, fake backend, mutation checks
+**Decisions:** ADR-025 - nomic-embed-text (Apache-2.0, 137M, 768 dims); stored once per (key, digest); drift stops the run instead of rounding; `make baselines` stays model-free and keeps vector rows only if its own rows are unchanged; own small `Vector` SQLAlchemy type instead of pgvector-python (needs numpy)
+**How to run:** `ollama pull nomic-embed-text`; `uv run alembic upgrade head`; `make baselines-vector` (about 30 s on the first run); `make baselines`; `uv run pytest -v tests/test_retrieval.py`
+**Tests:** added 37, total passing 1444
+**Numbers:** see the ledger (M10.2 rows). The vector baseline is the weakest at top-1 (0.024) but beats keyword at top-3 on 6 digits (0.373 vs 0.241); BM25 is best on every measure. Heading 8443 has 5 rulings (D24)
+**Problems and fixes:** no earlier migration created the vector extension (the dev database already had it, a fresh one would not), so 0005 does; the first mutant run showed that the tie-break and prefix checks were too weak, and the tests were strengthened. `without_vector` and the model paragraph are in the markdown only when vector rows exist, so the M10.1-only output is unchanged
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M11.1 - LLM navigator
 
 ## M10.1 - Keyword and BM25 (2026-10-22)
 **Phase / milestone:** Phase 2 / M10 Retrieval baselines

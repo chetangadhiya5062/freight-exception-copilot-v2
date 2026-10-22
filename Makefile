@@ -92,7 +92,11 @@ hts-check:
 	uv run python -m freight_exceptions.hts check --tree $(HTS_TREE) --rulings $(RULINGS)
 
 # Retrieval baselines for tariff lookup (M10.1, ADR-024): keyword tree search and BM25, no model calls
-.PHONY: baselines
+.PHONY: baselines baselines-vector
 
 baselines:
 	uv run python -m freight_exceptions.retrieval baselines --tree $(HTS_TREE) --rulings $(RULINGS) --out results
+
+# Vector baseline (M10.2, ADR-025): needs Postgres (alembic upgrade head) and Ollama with the embedding model
+baselines-vector:
+	uv run --env-file .env python -m freight_exceptions.retrieval baselines --vector --tree $(HTS_TREE) --rulings $(RULINGS) --out results
