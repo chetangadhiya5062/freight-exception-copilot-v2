@@ -4,10 +4,10 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M11.2 - E2 run (Gate 2) (M11.1 Built 2026-10-22)
-- **Next step:** M12.1 - GEPA E8 (stretch), then M13.1
+- **Current step:** M12.1 - GEPA E8 (stretch) (M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps)
+- **Next step:** M13.1 - TMS and terminal MCP (M12.1 may be skipped with a written note)
 - Plan change 2026-10-20: M13.3 added (ADR-021)
-- **M11.2 must report R4** (ADR-027 addendum): navigator `nav-v2` keeps the top beam of an over-long answer; M11.1 numbers are `nav-v1`; step errors 9 -> 4 (results/m11_nav_trial.json vs results/r4_nav_trial.json)
+- M11.2 done (ADR-028): navigator dropped; later steps use BM25 for tariff lookup (top-3 at 10 digits 18/83 against 8/83); navigator code and tests stay
 
 ## Status board
 
@@ -35,7 +35,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M10.1 | Keyword and BM25 | [x] | 2026-10-22 | [ ] |  |
 | M10.2 | Vector baseline | [x] | 2026-10-22 | [ ] |  |
 | M11.1 | LLM navigator | [x] | 2026-10-22 | [ ] |  |
-| M11.2 | E2 run (Gate 2) | [ ] |  | [ ] |  |
+| M11.2 | E2 run (Gate 2) | [x] | 2026-10-22 | [ ] |  |
 | M12.1 | GEPA E8 (stretch) | [ ] |  | [ ] |  |
 | M13.1 | TMS and terminal MCP | [ ] |  | [ ] |  |
 | M13.2 | Broker MCP with risk labels | [ ] |  | [ ] |  |
@@ -59,7 +59,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 | Gate | Test | Status | Date |
 | --- | --- | --- | --- |
 | Gate 1 | Slice reproducible; settlement math fully tested; evidence on every finding; case runs end to end through the API on Postgres in CI | met locally and in a CI replay (test_end_to_end_mscu8849201_resolves on Postgres); GitHub CI run follows the push | 2026-10-16 |
-| Gate 2 | Each AI part beats its baseline or is dropped; E1 and E2 in results/ | not yet (E1 done: candidate beats baseline; E2 pending) | |
+| Gate 2 | Each AI part beats its baseline or is dropped; E1 and E2 in results/ | met: E1 candidate kept (0.987 vs 0.882); E2 navigator dropped (top-3 at 10 digits 8/83 vs BM25 18/83; held-out 7/73 vs 17/73), BM25 used instead (ADR-028, results/m11_e2.md); E8 optional | 2026-10-22 |
 | Gate 3 | 0 duplicate writes under crashes; 0 unauthorised writes from injected documents; proposal < 5 min | not yet | |
 | Gate 4 | Partner-measured savings | not yet | |
 
@@ -67,6 +67,21 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1585 | M11.2 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
+| E2 navigator (nav-v2, qwen3:4b-instruct-2507-q4_K_M), top-1 / top-3 at 10 digits, all 83 | 0.084 / 0.096 (7 / 8 of 83) | M11.2 | 2026-10-22 | results/m11_e2.json (`make e2-run`, `make e2-report`) |
+| E2 navigator, top-1 / top-3 at 6 digits, all 83 | 0.181 / 0.193 | M11.2 | 2026-10-22 | results/m11_e2.json |
+| E2 navigator, held-out 73 (outside the M11.1 trial): top-1 / top-3 at 10 digits; at 6 digits | 0.082 / 0.096; 0.178 / 0.192 | M11.2 | 2026-10-22 | results/m11_e2.json |
+| E2 baselines, held-out 73, top-1 / top-3 at 10 digits: keyword; BM25; vector | 0.082 / 0.110; 0.110 / 0.233; 0.027 / 0.110 | M11.2 | 2026-10-22 | results/m11_e2.json |
+| E2 baselines, held-out 73, top-1 / top-3 at 6 digits: keyword; BM25; vector | 0.178 / 0.233; 0.233 / 0.493; 0.205 / 0.384 | M11.2 | 2026-10-22 | results/m11_e2.json |
+| E2 Gate 2 decision: best baseline BM25 (top-3 at 10 digits 18/83, held-out 17/73); navigator 8/83, 7/73; pairs on all: both 4, only navigator 4, only BM25 14, neither 61 | navigator dropped; classifier for later steps: BM25 | M11.2 | 2026-10-22 | results/m11_e2.md (ADR-028) |
+| E2 outcomes (83 rulings): candidates / no candidate / step error without candidate | 43 / 17 / 23 | M11.2 | 2026-10-22 | results/m11_e2_nav.json |
+| E2 model steps; step errors by kind (code not offered / code named twice); children dropped by min_score 0.5; children cut by the beam; steps without legal notes | 334; 26 / 1; 414 in 294 steps; 0; 83 (all root steps) | M11.2 | 2026-10-22 | results/m11_e2.json |
+| E2 root step: true chapter among choices; no chapter chosen; children dropped by min_score; root step errors | 53 of 83; 1; 77; 0 | M11.2 | 2026-10-22 | results/m11_e2.json |
+| E2 tokens in (raw) / in (estimate) / out; seconds; per query tokens in / out, seconds; API cost | 425914 / 591143 / 44712; 1505.062; 5131.5 / 538.7, 18.133; 0 USD | M11.2 | 2026-10-22 | results/m11_e2_nav.json |
+| E2 keyword / BM25 seconds per query (same run); model tokens | 0.0009 / 0.0071; 0 / 0 | M11.2 | 2026-10-22 | results/m11_e2.json |
+| R4 on the 10 trial rulings: step errors nav-v1 / nav-v2 (R4 run) / nav-v2 (E2 run); outcomes of the E2 run candidates / no candidate / step error | 9 / 4 / 6; 4 / 0 / 6 | M11.2 | 2026-10-22 | results/m11_e2.md (E2 run equals the R4 run on 4 of 10: model output is not run-to-run identical) |
+| E2 held-out misses (navigator, top-3 at 10 digits); first divergence class: dropped by min_score / offered, not named / step error | 66; 47 / 10 / 9 | M11.2 | 2026-10-22 | results/m11_e2.json (10 shown, seed 1102) |
+| E2 report byte-identical over 2 runs (json sha256 136f084e..., md 2199b053...); baselines equal M10 | 2 of 2; yes | M11.2 | 2026-10-22 | `make e2-report` twice, `sha256sum` |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1539 | R4 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
 | Navigator trial nav-v2 (same 10 rulings): outcomes candidates / no candidate / step error | 5 / 1 / 4 (nav-v1: 1 / 0 / 9) | R4 | 2026-10-22 | results/r4_nav_trial.json (`make nav-trial NAV_OUT=results/r4_nav_trial.json`, `make nav-check NAV_OUT=...`: gate MET) |
 | Navigator trial nav-v2: model steps; step errors; children dropped by min_score; children truncated by the beam | 39; 4; 50; 0 (nav-v1: 31; 9; 22; n/a) | R4 | 2026-10-22 | results/r4_nav_trial.json |
@@ -167,6 +182,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M11.2: top-k accuracy of a tree search against flat retrieval, held-out vs seen items, discordant pairs (paired comparison without a p-value), pre-registered keep-or-drop rule, "dropped" meaning and the fallback classifier, first-divergence error analysis (error, pruned by a score threshold, beam, never named), uncalibrated self-reported scores and a hard threshold, run-to-run variation at temperature 0 (batching, prefix cache), one-run evidence log without truth, report built from logs with no model call, mutation checks
 - M11.1: local LLM served by Ollama (quantisation q4_K_M, VRAM budget, num_ctx, KV cache), instruct vs thinking models, structured output with a JSON schema, prompt versioning and ordering for a prefix cache, token estimates from characters vs model counts (truncation before counting, cached prefix under-counting), pre-call and post-call guards, legal notes as data (rule 7) and a character budget, seeded sampling written down before a run, no accuracy in a feasibility step, freeze rule (no tuning after seeing outputs), step errors vs guessing, mutation checks
 - M10.2: embeddings and cosine similarity, task prefixes (document vs query), pgvector (vector type, `<=>`, exact scan vs ANN index), storing a vector once per model digest, determinism of model outputs (drift check instead of rounding), float32 comparison, why a weak top-1 can come with a better top-3 at 6 digits, fake embedder for tests, one model interface for chat and embeddings, mutation checks
 - M10.1: tokenisation and normalisation (stop words, crude stemming), term frequency and document frequency, BM25 (idf, k1, b, length normalisation), flat retrieval vs tree search, top-k accuracy at 10 and 6 digits, reachable vs unreachable test items, per-class counts with small n, fixed parameters before the first run (no tuning on the test set), byte-stable result files, mutation checks
@@ -190,6 +206,26 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M11.2 - E2 run (Gate 2) (2026-10-22)
+**Phase / milestone:** Phase 2 / M11 LLM tree search, experiment E2
+**Goal:** run the frozen navigator once on all 83 rulings, score it next to keyword, BM25 and vector, decide Gate 2 for E2
+**Gate:** E2 table in `results/`. Gate 2 check (with E1) - MET (evidence: `make e2-run` exit 0, `make e2-check` -> `gate: MET`; `make e2-report` twice -> identical sha256 (json 136f084ea5eb..., md 2199b0539135...); `make nav-check` on the M11.1 and R4 logs -> `gate: MET`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs` -> `1585 passed`; `ruff check .` -> `All checks passed!`; `ruff format .` -> `80 files left unchanged`; results/m10_baselines.json unchanged). Result: navigator top-3 at 10 digits 8/83 (held-out 7/73) against BM25 18/83 (17/73): dropped, BM25 is the classifier for later steps. E1 candidate kept (0.987 vs 0.882).
+**Files:**
+- docs/decisions/ADRs.md - ADR-028: Gate 2 text quoted, keep-or-drop rule, what dropped means, written before the run
+- src/freight_exceptions/e2.py - `run`, `check`, `report`; pins, held-out set, gate decision, limits, first-divergence analysis
+- src/freight_exceptions/navrun.py - `navigate_rulings` shared by the trial and the E2 run (trial logs unchanged)
+- tests/test_e2.py (45 new) ; Makefile - `e2-run`, `e2-check`, `e2-report`
+- results/m11_e2_nav.json (run log, no truth), results/m11_e2.json, results/m11_e2.md
+**Concepts used:** held-out set, top-k at 10 and 6 digits, paired comparison, pre-registered decision rule, error analysis, mutation checks
+**Decisions:** drop the navigator, use BM25 - the rule in ADR-028 needed strictly higher top-3 on both sets - keep navigator on a tie rejected
+**How to run:** `make e2-check`, `make e2-report` (Postgres up, no model call); `make e2-run` only once (needs Ollama; refuses an existing log)
+**Tests:** added 45, total passing 1585
+**Numbers:** see the ledger (M11.2 rows) and results/m11_e2.md
+**Problems and fixes:** the E2 run equals the R4 trial on only 4 of the 10 trial rulings, so output at seed 42 and temperature 0 is not run-to-run identical; reported, not fixed. 83 of 83 root steps went without legal notes and 77 root children were dropped by min_score; 47 of 66 held-out misses start with a child dropped by min_score. Nothing was changed after the run. 10 mutants on e2.py, 10 caught after one extra test (nested truth key)
+**Time:** about 3 hours (run 25 minutes)
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M13.1 - TMS and terminal MCP (M12.1 GEPA is a stretch step)
 
 ## R4 - beam truncation in the LLM navigator (2026-10-22)
 **Goal:** review item from the M11.1 trial: an answer naming more children than the beam is no longer a step error; the top beam is kept and the rest logged (no status-board row)

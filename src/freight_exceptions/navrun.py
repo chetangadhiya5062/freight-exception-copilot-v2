@@ -141,12 +141,16 @@ def totals(steps: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def run_trial(
-    backend: NavBackend, root: Node, legal_notes: dict[str, str], records: list[Ruling]
+def navigate_rulings(
+    backend: NavBackend,
+    root: Node,
+    legal_notes: dict[str, str],
+    picks: list[Ruling],
+    consts: dict[str, Any],
 ) -> dict[str, Any]:
-    """One search per sampled ruling. BackendUnavailable propagates and aborts (ADR-022)."""
+    """One search per ruling, description and date only. BackendUnavailable propagates and
+    aborts (ADR-022). Shared by the M11.1 trial and the M11.2 run."""
     nav = LLMNavigator(backend, legal_notes=legal_notes)
-    picks = trial_sample(records)
     out = []
     for r in picks:
         res = search(
@@ -177,7 +181,7 @@ def run_trial(
         )
     all_steps = [s for r in out for s in r["steps"]]
     return {
-        "constants": constants(),
+        "constants": consts,
         "nav_config": backend.nav_config(),
         "prompt_sha256": nav.prompt_sha256,
         "sample": [r["ruling"] for r in out],
@@ -188,6 +192,12 @@ def run_trial(
         "totals": totals(all_steps),
         "rulings": out,
     }
+
+
+def run_trial(
+    backend: NavBackend, root: Node, legal_notes: dict[str, str], records: list[Ruling]
+) -> dict[str, Any]:
+    return navigate_rulings(backend, root, legal_notes, trial_sample(records), constants())
 
 
 def dumps(run: dict[str, Any]) -> str:

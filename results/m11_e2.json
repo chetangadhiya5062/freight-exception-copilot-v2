@@ -1,0 +1,1370 @@
+{
+ "cost_latency": {
+  "bm25": {
+   "api_cost_usd": "0",
+   "model_tokens": "0",
+   "seconds_per_query": "0.0071",
+   "seconds_total": "0.593"
+  },
+  "keyword": {
+   "api_cost_usd": "0",
+   "model_tokens": "0",
+   "seconds_per_query": "0.0009",
+   "seconds_total": "0.076"
+  },
+  "navigator": {
+   "api_cost_usd": "0",
+   "model_steps_per_query": "4.0",
+   "model_tokens": "5131.5 in / 538.7 out",
+   "seconds_per_query": "18.133",
+   "seconds_total": "1505.062",
+   "tokens_in_est_per_query": "7122.2"
+  },
+  "queries": 83,
+  "vector": {
+   "api_cost_usd": "0",
+   "model_tokens": "170.6",
+   "seconds_per_query": null,
+   "seconds_total": null
+  }
+ },
+ "failures": {
+  "classes": {
+   "dropped by min_score": 47,
+   "offered, not named": 10,
+   "step error": 9
+  },
+  "held_out_misses": 66,
+  "seed": 1102,
+  "shown": [
+   {
+    "divergence": {
+     "chosen": [
+      [
+       "85",
+       0.98,
+       "inkjet printer and its components such as ink cartridges and service stations are electrical machinery and equipment, as described in the product's function ..."
+      ]
+     ],
+     "class": "dropped by min_score",
+     "detail": "score 0.01",
+     "notes_omitted": true,
+     "parent": "HTS",
+     "true_child": "84"
+    },
+    "navigator_top3": [],
+    "outcome": "no_candidate",
+    "ruling": "N340288",
+    "true_code": "8443.99.2550"
+   },
+   {
+    "divergence": {
+     "chosen": [
+      [
+       "85",
+       0.99,
+       "interactive displays for computer systems, touchscreen displays, multiple connectivity interfaces, VGA, DisplayPort, HDMI, USB-A, USB-C, open pluggable speci..."
+      ]
+     ],
+     "class": "dropped by min_score",
+     "detail": "score 0.01",
+     "notes_omitted": true,
+     "parent": "HTS",
+     "true_child": "84"
+    },
+    "navigator_top3": [
+     "8528.42.0000",
+     "8528.52.0000"
+    ],
+    "outcome": "candidates",
+    "ruling": "N345694",
+    "true_code": "8471.60.1050"
+   },
+   {
+    "divergence": {
+     "chosen": [],
+     "class": "step error",
+     "detail": "code not offered",
+     "notes_omitted": false,
+     "parent": "8528",
+     "true_child": "8528/2"
+    },
+    "navigator_top3": [],
+    "outcome": "step_error",
+    "ruling": "N347999",
+    "true_code": "8528.59.3350"
+   },
+   {
+    "divergence": {
+     "chosen": [
+      [
+       "8443.12.0000",
+       0.98,
+       "sheet-fed, office type (using sheets with one side not exceeding 22 cm and the other side not exceeding 36 cm in the unfolded state)"
+      ]
+     ],
+     "class": "dropped by min_score",
+     "detail": "score 0.02",
+     "notes_omitted": false,
+     "parent": "8443/1",
+     "true_child": "8443.13.0000"
+    },
+    "navigator_top3": [
+     "8443.12.0000"
+    ],
+    "outcome": "candidates",
+    "ruling": "N349022",
+    "true_code": "8443.13.0000"
+   },
+   {
+    "divergence": {
+     "chosen": [
+      [
+       "8517",
+       0.92,
+       "The product description mentions 'AC conversion hardware', 'battery management electronics', and functions as a 'power conversion element' that converts DC t..."
+      ]
+     ],
+     "class": "offered, not named",
+     "detail": "",
+     "notes_omitted": false,
+     "parent": "85",
+     "true_child": "8504"
+    },
+    "navigator_top3": [],
+    "outcome": "step_error",
+    "ruling": "N352145",
+    "true_code": "8504.40.9570"
+   },
+   {
+    "divergence": {
+     "chosen": [
+      [
+       "8528/4",
+       0.99,
+       "reception apparatus for television, whether or not incorporating radio-broadcast receivers or sound or video recording or reproducing apparatus"
+      ]
+     ],
+     "class": "dropped by min_score",
+     "detail": "score 0.0",
+     "notes_omitted": false,
+     "parent": "8528",
+     "true_child": "8528/2"
+    },
+    "navigator_top3": [
+     "8528.71.1000"
+    ],
+    "outcome": "candidates",
+    "ruling": "N359455",
+    "true_code": "8528.59.2500"
+   },
+   {
+    "divergence": {
+     "chosen": [
+      [
+       "8517.62.0010",
+       0.95,
+       "data transmission/reception function within a network, while remaining independent of the access control system server"
+      ]
+     ],
+     "class": "dropped by min_score",
+     "detail": "score 0.01",
+     "notes_omitted": false,
+     "parent": "8517.62.00",
+     "true_child": "8517.62.0090"
+    },
+    "navigator_top3": [
+     "8517.62.0010"
+    ],
+    "outcome": "candidates",
+    "ruling": "N359977",
+    "true_code": "8517.62.0090"
+   },
+   {
+    "divergence": {
+     "chosen": [
+      [
+       "85",
+       0.98,
+       "tablet consoles operating on the Android Operating System, capacitive touchscreen LCD display, used to control and operate exercise equipment, designed as fu..."
+      ]
+     ],
+     "class": "dropped by min_score",
+     "detail": "score 0.01",
+     "notes_omitted": true,
+     "parent": "HTS",
+     "true_child": "84"
+    },
+    "navigator_top3": [
+     "8517.13.0000"
+    ],
+    "outcome": "candidates",
+    "ruling": "N360082",
+    "true_code": "8471.41.0150"
+   },
+   {
+    "divergence": {
+     "chosen": [
+      [
+       "8544",
+       0.98,
+       "insulated wire, printed circuit board assembly, electrical connectors"
+      ]
+     ],
+     "class": "dropped by min_score",
+     "detail": "score 0.15",
+     "notes_omitted": false,
+     "parent": "85",
+     "true_child": "8517"
+    },
+    "navigator_top3": [
+     "8544.30.0000"
+    ],
+    "outcome": "candidates",
+    "ruling": "N361016",
+    "true_code": "8517.62.0090"
+   },
+   {
+    "divergence": {
+     "chosen": [
+      [
+       "8544.42.1000",
+       0.98,
+       "fitted with modular telephone connectors"
+      ]
+     ],
+     "class": "dropped by min_score",
+     "detail": "score 0.02",
+     "notes_omitted": false,
+     "parent": "8544.42",
+     "true_child": "8544.42/1"
+    },
+    "navigator_top3": [
+     "8544.42.1000",
+     "8544.20.0000"
+    ],
+    "outcome": "candidates",
+    "ruling": "N363912",
+    "true_code": "8544.42.9090"
+   }
+  ]
+ },
+ "gate": {
+  "best_baseline": "bm25",
+  "classifier_for_later_steps": "bm25",
+  "e1": {
+   "baseline": "tesseract",
+   "baseline_f1": "0.915",
+   "baseline_norm_accuracy": "0.882",
+   "candidate": "ollama qwen3-vl:4b",
+   "candidate_f1": "0.987",
+   "candidate_norm_accuracy": "0.987",
+   "decision": "candidate kept"
+  },
+  "navigator": "dropped",
+  "sets": {
+   "all": {
+    "best_baseline_top3_10": 18,
+    "both": 4,
+    "navigator_top3_10": 8,
+    "neither": 61,
+    "only_baseline": 14,
+    "only_navigator": 4
+   },
+   "held-out": {
+    "best_baseline_top3_10": 17,
+    "both": 3,
+    "navigator_top3_10": 7,
+    "neither": 52,
+    "only_baseline": 14,
+    "only_navigator": 4
+   }
+  }
+ },
+ "held_out": 73,
+ "limits": {
+  "beam_truncation": {
+   "children_truncated": 0,
+   "steps_with_truncation": 0
+  },
+  "min_score": {
+   "children_dropped": 414,
+   "steps_with_drops": 294,
+   "value": 0.5
+  },
+  "model_steps": 334,
+  "outcomes": {
+   "candidates": 43,
+   "no_candidate": 17,
+   "step_error": 23
+  },
+  "r4": {
+   "nav_v1_m11_trial": {
+    "dropped_children": 22,
+    "outcomes": {
+     "candidates": 1,
+     "no_candidate": 0,
+     "step_error": 9
+    },
+    "rulings": 10,
+    "step_errors": 9,
+    "step_errors_by_kind": {
+     "code not offered": 2,
+     "more children than the beam (nav-v1)": 7
+    },
+    "steps": 31,
+    "truncated_children": 0
+   },
+   "nav_v2_r4_trial": {
+    "dropped_children": 50,
+    "outcomes": {
+     "candidates": 5,
+     "no_candidate": 1,
+     "step_error": 4
+    },
+    "rulings": 10,
+    "step_errors": 4,
+    "step_errors_by_kind": {
+     "code not offered": 4
+    },
+    "steps": 39,
+    "truncated_children": 0
+   },
+   "nav_v2_this_run_same_10": {
+    "dropped_children": 48,
+    "outcomes": {
+     "candidates": 4,
+     "no_candidate": 0,
+     "step_error": 6
+    },
+    "rulings": 10,
+    "step_errors": 6,
+    "step_errors_by_kind": {
+     "code named twice": 1,
+     "code not offered": 5
+    },
+    "steps": 40,
+    "truncated_children": 0
+   },
+   "same_10_identical_to_r4_trial": "4/10"
+  },
+  "root_step": {
+   "dropped_children": 77,
+   "errors": 0,
+   "errors_by_kind": {},
+   "rulings_with_both_chapters_chosen": 0,
+   "rulings_with_no_chapter_chosen": 1,
+   "rulings_with_true_chapter_chosen": 53,
+   "steps": 83,
+   "truncated_children": 0,
+   "without_legal_notes": 83
+  },
+  "seconds": "1505.062",
+  "step_errors": {
+   "by_kind": {
+    "code named twice": 1,
+    "code not offered": 26
+   },
+   "total": 27
+  },
+  "steps_over_note_budget": 83,
+  "tokens": {
+   "in_estimate": 591143,
+   "in_missing": 0,
+   "in_raw": 425914,
+   "out": 44712,
+   "partial_count_steps": 0
+  }
+ },
+ "methods": {
+  "bm25": {
+   "all": {
+    "n": 83,
+    "top1_10": {
+     "hits": 9,
+     "n": 83,
+     "ratio": "0.108"
+    },
+    "top1_6": {
+     "hits": 18,
+     "n": 83,
+     "ratio": "0.217"
+    },
+    "top3_10": {
+     "hits": 18,
+     "n": 83,
+     "ratio": "0.217"
+    },
+    "top3_6": {
+     "hits": 37,
+     "n": 83,
+     "ratio": "0.446"
+    }
+   },
+   "held-out": {
+    "n": 73,
+    "top1_10": {
+     "hits": 8,
+     "n": 73,
+     "ratio": "0.110"
+    },
+    "top1_6": {
+     "hits": 17,
+     "n": 73,
+     "ratio": "0.233"
+    },
+    "top3_10": {
+     "hits": 17,
+     "n": 73,
+     "ratio": "0.233"
+    },
+    "top3_6": {
+     "hits": 36,
+     "n": 73,
+     "ratio": "0.493"
+    }
+   },
+   "reachable": {
+    "n": 83,
+    "top1_10": {
+     "hits": 9,
+     "n": 83,
+     "ratio": "0.108"
+    },
+    "top1_6": {
+     "hits": 18,
+     "n": 83,
+     "ratio": "0.217"
+    },
+    "top3_10": {
+     "hits": 18,
+     "n": 83,
+     "ratio": "0.217"
+    },
+    "top3_6": {
+     "hits": 37,
+     "n": 83,
+     "ratio": "0.446"
+    }
+   }
+  },
+  "keyword": {
+   "all": {
+    "n": 83,
+    "top1_10": {
+     "hits": 8,
+     "n": 83,
+     "ratio": "0.096"
+    },
+    "top1_6": {
+     "hits": 15,
+     "n": 83,
+     "ratio": "0.181"
+    },
+    "top3_10": {
+     "hits": 10,
+     "n": 83,
+     "ratio": "0.120"
+    },
+    "top3_6": {
+     "hits": 20,
+     "n": 83,
+     "ratio": "0.241"
+    }
+   },
+   "held-out": {
+    "n": 73,
+    "top1_10": {
+     "hits": 6,
+     "n": 73,
+     "ratio": "0.082"
+    },
+    "top1_6": {
+     "hits": 13,
+     "n": 73,
+     "ratio": "0.178"
+    },
+    "top3_10": {
+     "hits": 8,
+     "n": 73,
+     "ratio": "0.110"
+    },
+    "top3_6": {
+     "hits": 17,
+     "n": 73,
+     "ratio": "0.233"
+    }
+   },
+   "reachable": {
+    "n": 83,
+    "top1_10": {
+     "hits": 8,
+     "n": 83,
+     "ratio": "0.096"
+    },
+    "top1_6": {
+     "hits": 15,
+     "n": 83,
+     "ratio": "0.181"
+    },
+    "top3_10": {
+     "hits": 10,
+     "n": 83,
+     "ratio": "0.120"
+    },
+    "top3_6": {
+     "hits": 20,
+     "n": 83,
+     "ratio": "0.241"
+    }
+   }
+  },
+  "navigator": {
+   "all": {
+    "n": 83,
+    "top1_10": {
+     "hits": 7,
+     "n": 83,
+     "ratio": "0.084"
+    },
+    "top1_6": {
+     "hits": 15,
+     "n": 83,
+     "ratio": "0.181"
+    },
+    "top3_10": {
+     "hits": 8,
+     "n": 83,
+     "ratio": "0.096"
+    },
+    "top3_6": {
+     "hits": 16,
+     "n": 83,
+     "ratio": "0.193"
+    }
+   },
+   "held-out": {
+    "n": 73,
+    "top1_10": {
+     "hits": 6,
+     "n": 73,
+     "ratio": "0.082"
+    },
+    "top1_6": {
+     "hits": 13,
+     "n": 73,
+     "ratio": "0.178"
+    },
+    "top3_10": {
+     "hits": 7,
+     "n": 73,
+     "ratio": "0.096"
+    },
+    "top3_6": {
+     "hits": 14,
+     "n": 73,
+     "ratio": "0.192"
+    }
+   },
+   "reachable": {
+    "n": 83,
+    "top1_10": {
+     "hits": 7,
+     "n": 83,
+     "ratio": "0.084"
+    },
+    "top1_6": {
+     "hits": 15,
+     "n": 83,
+     "ratio": "0.181"
+    },
+    "top3_10": {
+     "hits": 8,
+     "n": 83,
+     "ratio": "0.096"
+    },
+    "top3_6": {
+     "hits": 16,
+     "n": 83,
+     "ratio": "0.193"
+    }
+   }
+  },
+  "vector": {
+   "all": {
+    "n": 83,
+    "top1_10": {
+     "hits": 2,
+     "n": 83,
+     "ratio": "0.024"
+    },
+    "top1_6": {
+     "hits": 15,
+     "n": 83,
+     "ratio": "0.181"
+    },
+    "top3_10": {
+     "hits": 9,
+     "n": 83,
+     "ratio": "0.108"
+    },
+    "top3_6": {
+     "hits": 31,
+     "n": 83,
+     "ratio": "0.373"
+    }
+   },
+   "held-out": {
+    "n": 73,
+    "top1_10": {
+     "hits": 2,
+     "n": 73,
+     "ratio": "0.027"
+    },
+    "top1_6": {
+     "hits": 15,
+     "n": 73,
+     "ratio": "0.205"
+    },
+    "top3_10": {
+     "hits": 8,
+     "n": 73,
+     "ratio": "0.110"
+    },
+    "top3_6": {
+     "hits": 28,
+     "n": 73,
+     "ratio": "0.384"
+    }
+   },
+   "reachable": {
+    "n": 83,
+    "top1_10": {
+     "hits": 2,
+     "n": 83,
+     "ratio": "0.024"
+    },
+    "top1_6": {
+     "hits": 15,
+     "n": 83,
+     "ratio": "0.181"
+    },
+    "top3_10": {
+     "hits": 9,
+     "n": 83,
+     "ratio": "0.108"
+    },
+    "top3_6": {
+     "hits": 31,
+     "n": 83,
+     "ratio": "0.373"
+    }
+   }
+  }
+ },
+ "navigator": {
+  "constants": {
+   "beam": 2,
+   "cautious_chars_per_token": 3.0,
+   "max_candidates": 3,
+   "min_score": 0.5,
+   "nav_version": "nav-v2",
+   "note_char_budget": 16000,
+   "optimistic_chars_per_token": 6.0,
+   "output_reserve_tokens": 1024,
+   "prompt_version": "tree_nav/v2",
+   "rule": "e2-run-v1"
+  },
+  "nav_config": {
+   "backend_version": "0.40.5",
+   "model": "qwen3:4b-instruct-2507-q4_K_M",
+   "num_ctx": 12288,
+   "prefill_empty_think": false,
+   "seed": 42,
+   "timeout_s": 120
+  },
+  "nav_version": "nav-v2",
+  "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0"
+ },
+ "per_heading": {
+  "8443": {
+   "bm25": {
+    "n": 5,
+    "top1_10": {
+     "hits": 2,
+     "n": 5,
+     "ratio": "0.400"
+    },
+    "top1_6": {
+     "hits": 2,
+     "n": 5,
+     "ratio": "0.400"
+    },
+    "top3_10": {
+     "hits": 2,
+     "n": 5,
+     "ratio": "0.400"
+    },
+    "top3_6": {
+     "hits": 5,
+     "n": 5,
+     "ratio": "1.000"
+    }
+   },
+   "keyword": {
+    "n": 5,
+    "top1_10": {
+     "hits": 1,
+     "n": 5,
+     "ratio": "0.200"
+    },
+    "top1_6": {
+     "hits": 1,
+     "n": 5,
+     "ratio": "0.200"
+    },
+    "top3_10": {
+     "hits": 1,
+     "n": 5,
+     "ratio": "0.200"
+    },
+    "top3_6": {
+     "hits": 1,
+     "n": 5,
+     "ratio": "0.200"
+    }
+   },
+   "n": 5,
+   "navigator": {
+    "n": 5,
+    "top1_10": {
+     "hits": 0,
+     "n": 5,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 0,
+     "n": 5,
+     "ratio": "0.000"
+    },
+    "top3_10": {
+     "hits": 0,
+     "n": 5,
+     "ratio": "0.000"
+    },
+    "top3_6": {
+     "hits": 0,
+     "n": 5,
+     "ratio": "0.000"
+    }
+   },
+   "vector": {
+    "n": 5,
+    "top1_10": {
+     "hits": 0,
+     "n": 5,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 4,
+     "n": 5,
+     "ratio": "0.800"
+    },
+    "top3_10": {
+     "hits": 1,
+     "n": 5,
+     "ratio": "0.200"
+    },
+    "top3_6": {
+     "hits": 5,
+     "n": 5,
+     "ratio": "1.000"
+    }
+   }
+  },
+  "8471": {
+   "bm25": {
+    "n": 14,
+    "top1_10": {
+     "hits": 1,
+     "n": 14,
+     "ratio": "0.071"
+    },
+    "top1_6": {
+     "hits": 5,
+     "n": 14,
+     "ratio": "0.357"
+    },
+    "top3_10": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    },
+    "top3_6": {
+     "hits": 9,
+     "n": 14,
+     "ratio": "0.643"
+    }
+   },
+   "keyword": {
+    "n": 14,
+    "top1_10": {
+     "hits": 3,
+     "n": 14,
+     "ratio": "0.214"
+    },
+    "top1_6": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    },
+    "top3_10": {
+     "hits": 3,
+     "n": 14,
+     "ratio": "0.214"
+    },
+    "top3_6": {
+     "hits": 5,
+     "n": 14,
+     "ratio": "0.357"
+    }
+   },
+   "n": 14,
+   "navigator": {
+    "n": 14,
+    "top1_10": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    },
+    "top3_10": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    },
+    "top3_6": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    }
+   },
+   "vector": {
+    "n": 14,
+    "top1_10": {
+     "hits": 1,
+     "n": 14,
+     "ratio": "0.071"
+    },
+    "top1_6": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top3_10": {
+     "hits": 1,
+     "n": 14,
+     "ratio": "0.071"
+    },
+    "top3_6": {
+     "hits": 3,
+     "n": 14,
+     "ratio": "0.214"
+    }
+   }
+  },
+  "8473": {
+   "bm25": {
+    "n": 12,
+    "top1_10": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 1,
+     "n": 12,
+     "ratio": "0.083"
+    },
+    "top3_10": {
+     "hits": 1,
+     "n": 12,
+     "ratio": "0.083"
+    },
+    "top3_6": {
+     "hits": 2,
+     "n": 12,
+     "ratio": "0.167"
+    }
+   },
+   "keyword": {
+    "n": 12,
+    "top1_10": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 1,
+     "n": 12,
+     "ratio": "0.083"
+    },
+    "top3_10": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    },
+    "top3_6": {
+     "hits": 2,
+     "n": 12,
+     "ratio": "0.167"
+    }
+   },
+   "n": 12,
+   "navigator": {
+    "n": 12,
+    "top1_10": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    },
+    "top3_10": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    },
+    "top3_6": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    }
+   },
+   "vector": {
+    "n": 12,
+    "top1_10": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    },
+    "top3_10": {
+     "hits": 0,
+     "n": 12,
+     "ratio": "0.000"
+    },
+    "top3_6": {
+     "hits": 2,
+     "n": 12,
+     "ratio": "0.167"
+    }
+   }
+  },
+  "8504": {
+   "bm25": {
+    "n": 14,
+    "top1_10": {
+     "hits": 1,
+     "n": 14,
+     "ratio": "0.071"
+    },
+    "top1_6": {
+     "hits": 3,
+     "n": 14,
+     "ratio": "0.214"
+    },
+    "top3_10": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top3_6": {
+     "hits": 7,
+     "n": 14,
+     "ratio": "0.500"
+    }
+   },
+   "keyword": {
+    "n": 14,
+    "top1_10": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    },
+    "top3_10": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    },
+    "top3_6": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    }
+   },
+   "n": 14,
+   "navigator": {
+    "n": 14,
+    "top1_10": {
+     "hits": 1,
+     "n": 14,
+     "ratio": "0.071"
+    },
+    "top1_6": {
+     "hits": 5,
+     "n": 14,
+     "ratio": "0.357"
+    },
+    "top3_10": {
+     "hits": 1,
+     "n": 14,
+     "ratio": "0.071"
+    },
+    "top3_6": {
+     "hits": 5,
+     "n": 14,
+     "ratio": "0.357"
+    }
+   },
+   "vector": {
+    "n": 14,
+    "top1_10": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    },
+    "top3_10": {
+     "hits": 1,
+     "n": 14,
+     "ratio": "0.071"
+    },
+    "top3_6": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    }
+   }
+  },
+  "8517": {
+   "bm25": {
+    "n": 14,
+    "top1_10": {
+     "hits": 3,
+     "n": 14,
+     "ratio": "0.214"
+    },
+    "top1_6": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    },
+    "top3_10": {
+     "hits": 5,
+     "n": 14,
+     "ratio": "0.357"
+    },
+    "top3_6": {
+     "hits": 5,
+     "n": 14,
+     "ratio": "0.357"
+    }
+   },
+   "keyword": {
+    "n": 14,
+    "top1_10": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top1_6": {
+     "hits": 7,
+     "n": 14,
+     "ratio": "0.500"
+    },
+    "top3_10": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top3_6": {
+     "hits": 8,
+     "n": 14,
+     "ratio": "0.571"
+    }
+   },
+   "n": 14,
+   "navigator": {
+    "n": 14,
+    "top1_10": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top1_6": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    },
+    "top3_10": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top3_6": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    }
+   },
+   "vector": {
+    "n": 14,
+    "top1_10": {
+     "hits": 1,
+     "n": 14,
+     "ratio": "0.071"
+    },
+    "top1_6": {
+     "hits": 3,
+     "n": 14,
+     "ratio": "0.214"
+    },
+    "top3_10": {
+     "hits": 6,
+     "n": 14,
+     "ratio": "0.429"
+    },
+    "top3_6": {
+     "hits": 7,
+     "n": 14,
+     "ratio": "0.500"
+    }
+   }
+  },
+  "8528": {
+   "bm25": {
+    "n": 10,
+    "top1_10": {
+     "hits": 0,
+     "n": 10,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 0,
+     "n": 10,
+     "ratio": "0.000"
+    },
+    "top3_10": {
+     "hits": 1,
+     "n": 10,
+     "ratio": "0.100"
+    },
+    "top3_6": {
+     "hits": 2,
+     "n": 10,
+     "ratio": "0.200"
+    }
+   },
+   "keyword": {
+    "n": 10,
+    "top1_10": {
+     "hits": 0,
+     "n": 10,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 0,
+     "n": 10,
+     "ratio": "0.000"
+    },
+    "top3_10": {
+     "hits": 0,
+     "n": 10,
+     "ratio": "0.000"
+    },
+    "top3_6": {
+     "hits": 0,
+     "n": 10,
+     "ratio": "0.000"
+    }
+   },
+   "n": 10,
+   "navigator": {
+    "n": 10,
+    "top1_10": {
+     "hits": 1,
+     "n": 10,
+     "ratio": "0.100"
+    },
+    "top1_6": {
+     "hits": 1,
+     "n": 10,
+     "ratio": "0.100"
+    },
+    "top3_10": {
+     "hits": 1,
+     "n": 10,
+     "ratio": "0.100"
+    },
+    "top3_6": {
+     "hits": 1,
+     "n": 10,
+     "ratio": "0.100"
+    }
+   },
+   "vector": {
+    "n": 10,
+    "top1_10": {
+     "hits": 0,
+     "n": 10,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 0,
+     "n": 10,
+     "ratio": "0.000"
+    },
+    "top3_10": {
+     "hits": 0,
+     "n": 10,
+     "ratio": "0.000"
+    },
+    "top3_6": {
+     "hits": 3,
+     "n": 10,
+     "ratio": "0.300"
+    }
+   }
+  },
+  "8544": {
+   "bm25": {
+    "n": 14,
+    "top1_10": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top1_6": {
+     "hits": 3,
+     "n": 14,
+     "ratio": "0.214"
+    },
+    "top3_10": {
+     "hits": 3,
+     "n": 14,
+     "ratio": "0.214"
+    },
+    "top3_6": {
+     "hits": 7,
+     "n": 14,
+     "ratio": "0.500"
+    }
+   },
+   "keyword": {
+    "n": 14,
+    "top1_10": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top1_6": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top3_10": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    },
+    "top3_6": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    }
+   },
+   "n": 14,
+   "navigator": {
+    "n": 14,
+    "top1_10": {
+     "hits": 3,
+     "n": 14,
+     "ratio": "0.214"
+    },
+    "top1_6": {
+     "hits": 5,
+     "n": 14,
+     "ratio": "0.357"
+    },
+    "top3_10": {
+     "hits": 4,
+     "n": 14,
+     "ratio": "0.286"
+    },
+    "top3_6": {
+     "hits": 6,
+     "n": 14,
+     "ratio": "0.429"
+    }
+   },
+   "vector": {
+    "n": 14,
+    "top1_10": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    },
+    "top1_6": {
+     "hits": 2,
+     "n": 14,
+     "ratio": "0.143"
+    },
+    "top3_10": {
+     "hits": 0,
+     "n": 14,
+     "ratio": "0.000"
+    },
+    "top3_6": {
+     "hits": 7,
+     "n": 14,
+     "ratio": "0.500"
+    }
+   }
+  }
+ },
+ "rule": "e2-run-v1",
+ "rulings": 83,
+ "trial_rulings": [
+  "N346879",
+  "N347058",
+  "N347241",
+  "N348752",
+  "N349916",
+  "N355859",
+  "N356789",
+  "N357655",
+  "N358086",
+  "N361030"
+ ]
+}

@@ -111,3 +111,17 @@ nav-trial:
 
 nav-check:
 	uv run python -m freight_exceptions.navrun check --run $(NAV_OUT) --rulings $(RULINGS)
+
+# E2 (M11.2, ADR-028): the frozen navigator on all 83 rulings, once; the report needs Postgres, no model call
+E2_NAV ?= results/m11_e2_nav.json
+
+.PHONY: e2-run e2-check e2-report
+
+e2-run:
+	uv run --env-file .env python -m freight_exceptions.e2 run --tree $(HTS_TREE) --rulings $(RULINGS) --out $(E2_NAV)
+
+e2-check:
+	uv run python -m freight_exceptions.e2 check --nav $(E2_NAV) --rulings $(RULINGS)
+
+e2-report:
+	uv run --env-file .env python -m freight_exceptions.e2 report --nav $(E2_NAV) --tree $(HTS_TREE) --rulings $(RULINGS) --out results
