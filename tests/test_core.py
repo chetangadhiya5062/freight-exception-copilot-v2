@@ -23,7 +23,13 @@ from freight_exceptions.settlement import (
     last_free_day,
     mpf,
 )
-from freight_exceptions.tariff_tree import LLMNavigator, ProductFacts, load_tree, search
+from freight_exceptions.tariff_tree import (
+    LLMNavigator,
+    ProductFacts,
+    load_legal_notes,
+    load_tree,
+    search,
+)
 from freight_exceptions.workflow import load_scenario
 
 
@@ -227,6 +233,10 @@ class TestTariffTreeSearch:
         return load_tree(data_dir / "tariff_tree_subset.json")
 
     @pytest.fixture
+    def notes(self, data_dir):
+        return load_legal_notes(data_dir / "tariff_tree_subset.json")
+
+    @pytest.fixture
     def facts(self, scenario_dir):
         p = json.loads((scenario_dir / "product_facts.json").read_text())
         return ProductFacts(p["description"], p["attributes"])
@@ -249,7 +259,7 @@ class TestTariffTreeSearch:
         )
         assert search(tree, f).candidates[0].code == "8471.30.0100"
 
-    def test_llm_navigator_plugs_in_through_the_model_interface(self, tree, facts):
+    def test_llm_navigator_plugs_in_through_the_model_interface(self, tree, facts, notes):
         def answer(code: str, reason: str) -> str:
             return json.dumps({"choices": [{"code": code, "score": 0.9, "reason": reason}]})
 
@@ -263,11 +273,13 @@ class TestTariffTreeSearch:
                 return answer("8471.50.01", "processing units")
             return answer("8471.50.0150", "other")
 
-        res = search(tree, facts, navigator=LLMNavigator(FakeBackend(nav_fn=fake_llm)))
+        res = search(
+            tree, facts, navigator=LLMNavigator(FakeBackend(nav_fn=fake_llm), legal_notes=notes)
+        )
         assert res.candidates[0].code == "8471.50.0150"
         assert all(s.error is None and s.call is not None for s in res.steps)
 
-    def test_constraints_override_the_llm(self, tree, facts):
+    def test_constraints_override_the_llm(self, tree, facts, notes):
         def stubborn_llm(request) -> str:  # keeps insisting on the laptop code
             prompt = request.prompt_text
             if "Current node: HTS" in prompt:
@@ -276,7 +288,9 @@ class TestTariffTreeSearch:
                 return json.dumps({"choices": [{"code": "8471", "score": 0.9, "reason": ""}]})
             return json.dumps({"choices": [{"code": "8471.30.0100", "score": 0.9, "reason": ""}]})
 
-        res = search(tree, facts, navigator=LLMNavigator(FakeBackend(nav_fn=stubborn_llm)))
+        res = search(
+            tree, facts, navigator=LLMNavigator(FakeBackend(nav_fn=stubborn_llm), legal_notes=notes)
+        )
         assert "8471.30.0100" not in [c.code for c in res.candidates]
 
 

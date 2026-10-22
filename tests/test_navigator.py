@@ -9,6 +9,7 @@ from freight_exceptions.modelio import BackendUnavailable, FakeBackend
 from freight_exceptions.tariff_tree import (
     DEFAULT_MIN_SCORE,
     NAV_PROMPT,
+    NOTE_CHAR_BUDGET,
     PROMPTS,
     KeywordNavigator,
     LLMNavigator,
@@ -68,8 +69,8 @@ def run(backend: FakeBackend, **kw):
 
 def test_prompt_is_loaded_from_the_versioned_file_and_hashed():
     template, sha = load_nav_prompt()
-    data = (PROMPTS / "tree_nav" / "v1.md").read_bytes()
-    assert NAV_PROMPT == "tree_nav/v1"
+    data = (PROMPTS / "tree_nav" / "v2.md").read_bytes()
+    assert NAV_PROMPT == "tree_nav/v2"
     assert template == data.decode("utf-8")
     assert sha == hashlib.sha256(data).hexdigest()
     assert LLMNavigator(FakeBackend()).prompt_sha256 == sha
@@ -79,8 +80,8 @@ def test_every_call_records_the_prompt_version_and_sha():
     backend = scripted(reply(("8471", 0.9)), reply(("8471.50.0150", 0.8)))
     res = run(backend)
     sha = load_nav_prompt()[1]
-    assert {r.prompt_version for r in backend.nav_requests} == {"tree_nav/v1"}
-    assert [s.call["prompt_version"] for s in res.steps] == ["tree_nav/v1"] * 2
+    assert {r.prompt_version for r in backend.nav_requests} == {"tree_nav/v2"}
+    assert [s.call["prompt_version"] for s in res.steps] == ["tree_nav/v2"] * 2
     assert [s.call["prompt_sha256"] for s in res.steps] == [sha] * 2
 
 
@@ -233,12 +234,16 @@ def test_every_step_records_backend_model_digest_prompt_tokens_and_seconds():
             "backend": "fake",
             "model": "fake-model",
             "model_digest": "fake-digest",
-            "prompt_version": "tree_nav/v1",
+            "prompt_version": "tree_nav/v2",
             "prompt_sha256": load_nav_prompt()[1],
             "tokens_in": step.call["tokens_in"],
             "tokens_out": step.call["tokens_out"],
             "seconds": "0.000",
+            "prompt_chars": step.call["prompt_chars"],
+            "tokens_in_est": step.call["tokens_in_est"],
+            "tokens_in_partial": False,
         }
+        assert step.call["tokens_in_est"] > 0 and step.call["prompt_chars"] > 0
         assert step.call["tokens_in"] > 0 and step.call["tokens_out"] > 0
     assert [s.parent for s in res.steps] == ["HTS", "8471"]
     assert res.steps[0].offered == ["8471", "8517"]
@@ -271,3 +276,91 @@ def test_keyword_navigator_is_unchanged_and_has_no_minimum():
     res = search(root, ProductFacts("zzz unrelated"), navigator=nav)
     assert res.candidates  # a zero-score keyword branch is still followed, as in M10.1
     assert all(s.dropped == [] for s in res.steps)
+
+
+# ---------------------------------------------------------------- legal notes (M11.1, ADR-027)
+
+NOTES = {"A-1": "Note one: parts are classified with their machine.", "B-2": "Note two: sets."}
+
+
+def noted_tree() -> Node:
+    root = tree()
+    root.children[0].legal_notes = ["B-2", "A-1"]
+    root.children[1].legal_notes = ["A-1"]
+    return root
+
+
+def run_noted(backend, notes=NOTES, root=None):
+    nav = LLMNavigator(backend, legal_notes=notes)
+    return search(root or noted_tree(), FACTS, navigator=nav)
+
+
+def test_notes_of_the_offered_children_go_into_the_prompt_once_in_id_order():
+    backend = scripted(reply(("8471", 0.9)), reply(("8471.50.0150", 0.8)))
+    res = run_noted(backend)
+    prompt = backend.nav_requests[0].prompt_text
+    assert prompt.count("[A-1] Note one") == 1 and "[B-2] Note two" in prompt
+    assert prompt.index("[A-1]") < prompt.index("[B-2]")
+    assert res.steps[0].notes_sent == ["A-1", "B-2"] and res.steps[0].notes_omitted is False
+    assert res.steps[1].notes_sent == []  # the leaves carry no notes
+    assert "(none)" in backend.nav_requests[1].prompt_text
+
+
+def test_notes_sent_holds_ids_not_text():
+    res = run_noted(scripted(reply(("8471", 0.9)), reply()))
+    assert all(isinstance(i, str) and i in NOTES for i in res.steps[0].notes_sent)
+    assert "Note one" not in json.dumps(res.steps[0].notes_sent)
+
+
+def test_notes_over_the_budget_are_all_omitted_and_flagged():
+    big = {"A-1": "x" * NOTE_CHAR_BUDGET, "B-2": "y"}
+    backend = scripted(reply(("8471", 0.9)), reply())
+    res = run_noted(backend, notes=big)
+    prompt = backend.nav_requests[0].prompt_text
+    assert "xxxx" not in prompt and "[B-2]" not in prompt  # none, not a cut-down subset
+    assert res.steps[0].notes_sent == [] and res.steps[0].notes_omitted is True
+
+
+def test_notes_exactly_at_the_budget_are_sent():
+    at = {"A-1": "x" * (NOTE_CHAR_BUDGET - 1), "B-2": "y"}
+    res = run_noted(scripted(reply(("8471", 0.9)), reply()), notes=at)
+    assert res.steps[0].notes_omitted is False and res.steps[0].notes_sent == ["A-1", "B-2"]
+
+
+def test_the_real_tree_root_step_is_over_the_budget_and_sends_no_notes(data_dir):
+    from freight_exceptions.tariff_tree import load_legal_notes, load_tree
+
+    path = data_dir / "tariff_tree_subset.json"
+    backend = scripted(reply())
+    nav = LLMNavigator(backend, legal_notes=load_legal_notes(path))
+    res = search(load_tree(path), FACTS, navigator=nav)
+    root_step = res.steps[0]
+    assert root_step.offered == ["84", "85"]
+    assert root_step.notes_omitted is True and root_step.notes_sent == []
+
+
+def test_a_note_id_missing_from_the_tree_is_an_error_not_a_skip():
+    with pytest.raises(KeyError, match="A-1"):
+        run_noted(scripted(reply()), notes={"B-2": "only this"})
+
+
+def test_a_note_cannot_expand_placeholders_in_the_prompt():
+    notes = {"A-1": "see {product} and {k}", "B-2": "x"}
+    backend = scripted(reply())
+    run_noted(backend, notes=notes)
+    assert "[A-1] see {product} and {k}" in backend.nav_requests[0].prompt_text
+
+
+def test_v1_still_renders_without_a_notes_section():
+    template, _ = load_nav_prompt("tree_nav/v1")
+    root = tree()
+    prompt = render_nav_prompt(template, root, root.children, FACTS, 2, notes="ignored")
+    assert "ignored" not in prompt and "A rack-mount server" in prompt
+
+
+def test_the_v2_prompt_puts_the_fixed_text_first_and_the_product_last():
+    template, _ = load_nav_prompt()
+    root = tree()
+    prompt = render_nav_prompt(template, root, root.children, FACTS, 2)
+    assert prompt.index("Rules:") < prompt.index("Current node:") < prompt.index("<product>")
+    assert prompt.rstrip().endswith("</product>")

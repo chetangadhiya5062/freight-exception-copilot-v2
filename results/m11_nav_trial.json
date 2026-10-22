@@ -1,0 +1,1408 @@
+{
+  "constants": {
+    "beam": 2,
+    "cautious_chars_per_token": 3.0,
+    "max_candidates": 3,
+    "min_score": 0.5,
+    "note_char_budget": 16000,
+    "optimistic_chars_per_token": 6.0,
+    "output_reserve_tokens": 1024,
+    "prompt_version": "tree_nav/v2",
+    "rule": "nav-trial-v1",
+    "sample_seed": 1101,
+    "sample_size": 10
+  },
+  "nav_config": {
+    "backend_version": "0.40.5",
+    "model": "qwen3:4b-instruct-2507-q4_K_M",
+    "num_ctx": 12288,
+    "prefill_empty_think": false,
+    "seed": 42,
+    "timeout_s": 120
+  },
+  "outcomes": {
+    "candidates": 1,
+    "no_candidate": 0,
+    "step_error": 9
+  },
+  "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+  "rulings": [
+    {
+      "candidates": [],
+      "date": "2025-03-31",
+      "outcome": "step_error",
+      "ruling": "N346879",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 1910,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "22.918",
+            "tokens_in": 467,
+            "tokens_in_est": 637,
+            "tokens_in_partial": false,
+            "tokens_out": 52
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "accessory to data storage machines",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.01
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 13648,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "16.240",
+            "tokens_in": 3262,
+            "tokens_in_est": 4550,
+            "tokens_in_partial": false,
+            "tokens_out": 141
+          },
+          "choices": [
+            {
+              "code": "8517",
+              "reason": "accessory to data storage machines, installed on a 2U server, which is a data storage machine; the product is intended for use with a machine in a wired or wireless network, as servers are part of networked systems.",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "8544",
+              0.02
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2309,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "3.861",
+            "tokens_in": 569,
+            "tokens_in_est": 770,
+            "tokens_in_partial": false,
+            "tokens_out": 143
+          },
+          "choices": [],
+          "dropped": [],
+          "error": "3 children named, at most 2 allowed",
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8517/1",
+            "8517/2",
+            "8517/3"
+          ],
+          "parent": "8517"
+        }
+      ],
+      "totals": {
+        "dropped_children": 2,
+        "notes_omitted_steps": 1,
+        "seconds": "43.019",
+        "step_errors": 1,
+        "steps": 3,
+        "tokens_in": 4298,
+        "tokens_in_est": 5957,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 336
+      }
+    },
+    {
+      "candidates": [],
+      "date": "2025-04-08",
+      "outcome": "step_error",
+      "ruling": "N347058",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2324,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "2.404",
+            "tokens_in": 542,
+            "tokens_in_est": 775,
+            "tokens_in_partial": false,
+            "tokens_out": 88
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "inductive-type charger, magnetic charging module, printed circuit board assembly (PCBA), USB electrical cable with USB Type C connector, wirelessly charging",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.01
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 14062,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "5.324",
+            "tokens_in": 3337,
+            "tokens_in_est": 4688,
+            "tokens_in_partial": false,
+            "tokens_out": 159
+          },
+          "choices": [
+            {
+              "code": "8517",
+              "reason": "smartphones and other telephones for cellular networks or for other wireless networks; other apparatus for the transmission or reception of voice, images or other data, including apparatus for communication in a wired or wireless network (such as a local or wide area network)",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "8544",
+              0.02
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2723,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "3.207",
+            "tokens_in": 644,
+            "tokens_in_est": 908,
+            "tokens_in_partial": false,
+            "tokens_out": 123
+          },
+          "choices": [],
+          "dropped": [],
+          "error": "3 children named, at most 2 allowed",
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8517/1",
+            "8517/2",
+            "8517/3"
+          ],
+          "parent": "8517"
+        }
+      ],
+      "totals": {
+        "dropped_children": 2,
+        "notes_omitted_steps": 1,
+        "seconds": "10.935",
+        "step_errors": 1,
+        "steps": 3,
+        "tokens_in": 4523,
+        "tokens_in_est": 6371,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 370
+      }
+    },
+    {
+      "candidates": [],
+      "date": "2025-04-16",
+      "outcome": "step_error",
+      "ruling": "N347241",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2905,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "3.320",
+            "tokens_in": 691,
+            "tokens_in_est": 969,
+            "tokens_in_partial": false,
+            "tokens_out": 114
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "routing apparatus, Ethernet routing, switching, carrier-class Ethernet routing, ports configured for 10-Gigabit Ethernet, QSFP28 and QSFP+ transceivers, SFP+ transceivers",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.01
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 14643,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "6.800",
+            "tokens_in": 3486,
+            "tokens_in_est": 4881,
+            "tokens_in_partial": false,
+            "tokens_out": 204
+          },
+          "choices": [
+            {
+              "code": "8517",
+              "reason": "The product description refers to a router used in business IT networks, with high-density Ethernet interfaces and a routing function, which aligns with the description of 'apparatus for the transmission or reception of voice, images or other data, including apparatus for communication in a wired or wireless network' under heading 8517. The Juniper MX204-HW-BASE is a routing apparatus operating in a network environment, and its function as a network communication device fits the scope of 8517.",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "8528",
+              0.02
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 3304,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "3.881",
+            "tokens_in": 793,
+            "tokens_in_est": 1102,
+            "tokens_in_partial": false,
+            "tokens_out": 119
+          },
+          "choices": [],
+          "dropped": [],
+          "error": "3 children named, at most 2 allowed",
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8517/1",
+            "8517/2",
+            "8517/3"
+          ],
+          "parent": "8517"
+        }
+      ],
+      "totals": {
+        "dropped_children": 2,
+        "notes_omitted_steps": 1,
+        "seconds": "14.001",
+        "step_errors": 1,
+        "steps": 3,
+        "tokens_in": 4970,
+        "tokens_in_est": 6952,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 437
+      }
+    },
+    {
+      "candidates": [],
+      "date": "2025-05-23",
+      "outcome": "step_error",
+      "ruling": "N348752",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 1796,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "1.737",
+            "tokens_in": 456,
+            "tokens_in_est": 599,
+            "tokens_in_partial": false,
+            "tokens_out": 75
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "LCD monitor, compatible with devices via VGA, DVI, HDMI, or Display Port",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.01
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 13534,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "1.988",
+            "tokens_in": 3251,
+            "tokens_in_est": 4512,
+            "tokens_in_partial": false,
+            "tokens_out": 58
+          },
+          "choices": [
+            {
+              "code": "8528",
+              "reason": "monitor and projectors, not incorporating television reception apparatus",
+              "score": 1.0
+            }
+          ],
+          "dropped": [
+            [
+              "8544",
+              0.0
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 1913,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "3.191",
+            "tokens_in": 495,
+            "tokens_in_est": 638,
+            "tokens_in_partial": false,
+            "tokens_out": 113
+          },
+          "choices": [],
+          "dropped": [],
+          "error": "code not offered: '85-28/3'",
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8528/1",
+            "8528/2",
+            "8528/3",
+            "8528/4"
+          ],
+          "parent": "8528"
+        }
+      ],
+      "totals": {
+        "dropped_children": 2,
+        "notes_omitted_steps": 1,
+        "seconds": "6.916",
+        "step_errors": 1,
+        "steps": 3,
+        "tokens_in": 4202,
+        "tokens_in_est": 5749,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 246
+      }
+    },
+    {
+      "candidates": [],
+      "date": "2025-06-18",
+      "outcome": "step_error",
+      "ruling": "N349916",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 3295,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "4.286",
+            "tokens_in": 765,
+            "tokens_in_est": 1099,
+            "tokens_in_partial": false,
+            "tokens_out": 142
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "remote radio head transceiver module, used in a radio access network, performs functions of receiving, converting, and transmitting radio frequency signals, which aligns with electrical machinery and equipment and parts thereof; sound recorders and reproducers, television image and sound recorders and reproducers, and parts and accessories of such articles",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.02
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 15033,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "4.266",
+            "tokens_in": 3560,
+            "tokens_in_est": 5011,
+            "tokens_in_partial": false,
+            "tokens_out": 81
+          },
+          "choices": [
+            {
+              "code": "8517",
+              "reason": "transceiver module, radio transmitting and receiving equipment in a common housing, employed in a wireless network system",
+              "score": 0.99
+            }
+          ],
+          "dropped": [
+            [
+              "8528",
+              0.01
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 3694,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "4.591",
+            "tokens_in": 867,
+            "tokens_in_est": 1232,
+            "tokens_in_partial": false,
+            "tokens_out": 134
+          },
+          "choices": [],
+          "dropped": [],
+          "error": "3 children named, at most 2 allowed",
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8517/1",
+            "8517/2",
+            "8517/3"
+          ],
+          "parent": "8517"
+        }
+      ],
+      "totals": {
+        "dropped_children": 2,
+        "notes_omitted_steps": 1,
+        "seconds": "13.143",
+        "step_errors": 1,
+        "steps": 3,
+        "tokens_in": 5192,
+        "tokens_in_est": 7342,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 357
+      }
+    },
+    {
+      "candidates": [],
+      "date": "2025-12-02",
+      "outcome": "step_error",
+      "ruling": "N355859",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2147,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "2.178",
+            "tokens_in": 528,
+            "tokens_in_est": 716,
+            "tokens_in_partial": false,
+            "tokens_out": 73
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "electronic components, self-service kiosk, electrical cables, mounting",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.15
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 13885,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "8.966",
+            "tokens_in": 3323,
+            "tokens_in_est": 4629,
+            "tokens_in_partial": false,
+            "tokens_out": 309
+          },
+          "choices": [
+            {
+              "code": "8517",
+              "reason": "The product description mentions electronic components within a metal enclosure that is specifically molded to accommodate a self-service kiosk, which implies it is part of a communication or data transmission device. The legal note [85-5] defines 'smartphones' as telephones for cellular networks equipped with a mobile operating system capable of running multiple applications, and note [85-US11] includes 'articles of heading 8517' in a list of goods that may be classified under that heading. Although the product is not explicitly a smartphone, it is part of a self-service kiosk with electronic components, suggesting it functions as a communication or data-processing apparatus. The presence of electronic components in a device designed for a networked environment aligns with the scope of heading 8517, which covers apparatus for transmission or reception of voice, images, or data, including wireless network apparatus.",
+              "score": 0.92
+            }
+          ],
+          "dropped": [
+            [
+              "8544",
+              0.05
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2546,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "4.874",
+            "tokens_in": 630,
+            "tokens_in_est": 849,
+            "tokens_in_partial": false,
+            "tokens_out": 198
+          },
+          "choices": [],
+          "dropped": [],
+          "error": "3 children named, at most 2 allowed",
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8517/1",
+            "8517/2",
+            "8517/3"
+          ],
+          "parent": "8517"
+        }
+      ],
+      "totals": {
+        "dropped_children": 2,
+        "notes_omitted_steps": 1,
+        "seconds": "16.018",
+        "step_errors": 1,
+        "steps": 3,
+        "tokens_in": 4481,
+        "tokens_in_est": 6194,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 580
+      }
+    },
+    {
+      "candidates": [
+        {
+          "code": "8504.40.4000",
+          "path": [
+            [
+              "85",
+              "electrical conversion components such as a transformer, rectifier, voltage regulator, capacitors, and filters"
+            ],
+            [
+              "8504",
+              "The product includes electrical conversion components such as a transformer, rectifier, voltage regulator, capacitors, and filters, which are described in the legal note for heading 8504 as including static converters (e.g., rectifiers) and inductors. The presence of these components, especially a rectifier and transformer, aligns with the description of 8504."
+            ],
+            [
+              "8504.40",
+              "static converters"
+            ],
+            [
+              "8504.40.4000",
+              "electrical conversion components such as a transformer, rectifier, voltage regulator, capacitors, and filters"
+            ]
+          ],
+          "score": 3.93
+        }
+      ],
+      "date": "2025-12-29",
+      "outcome": "candidates",
+      "ruling": "N356789",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2155,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "2.149",
+            "tokens_in": 505,
+            "tokens_in_est": 719,
+            "tokens_in_partial": false,
+            "tokens_out": 83
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "electrical conversion components such as a transformer, rectifier, voltage regulator, capacitors, and filters",
+              "score": 0.99
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.01
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 13893,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "6.132",
+            "tokens_in": 3300,
+            "tokens_in_est": 4631,
+            "tokens_in_partial": false,
+            "tokens_out": 198
+          },
+          "choices": [
+            {
+              "code": "8504",
+              "reason": "The product includes electrical conversion components such as a transformer, rectifier, voltage regulator, capacitors, and filters, which are described in the legal note for heading 8504 as including static converters (e.g., rectifiers) and inductors. The presence of these components, especially a rectifier and transformer, aligns with the description of 8504.",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "8517",
+              0.02
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2112,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "2.800",
+            "tokens_in": 547,
+            "tokens_in_est": 704,
+            "tokens_in_partial": false,
+            "tokens_out": 71
+          },
+          "choices": [
+            {
+              "code": "8504.40",
+              "reason": "static converters",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "8504.10.0000",
+              0.01
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8504.10.0000",
+            "8504/1",
+            "8504/2",
+            "8504.40",
+            "8504.50",
+            "8504.90"
+          ],
+          "parent": "8504"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2223,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "3.067",
+            "tokens_in": 595,
+            "tokens_in_est": 741,
+            "tokens_in_partial": false,
+            "tokens_out": 86
+          },
+          "choices": [
+            {
+              "code": "8504.40.4000",
+              "reason": "electrical conversion components such as a transformer, rectifier, voltage regulator, capacitors, and filters",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "8504.40.95",
+              0.02
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8504.40.4000",
+            "8504.40/1",
+            "8504.40.8500",
+            "8504.40.95"
+          ],
+          "parent": "8504.40"
+        }
+      ],
+      "totals": {
+        "dropped_children": 4,
+        "notes_omitted_steps": 1,
+        "seconds": "14.148",
+        "step_errors": 0,
+        "steps": 4,
+        "tokens_in": 4947,
+        "tokens_in_est": 6795,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 438
+      }
+    },
+    {
+      "candidates": [],
+      "date": "2026-01-23",
+      "outcome": "step_error",
+      "ruling": "N357655",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 3526,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "5.917",
+            "tokens_in": 784,
+            "tokens_in_est": 1176,
+            "tokens_in_partial": false,
+            "tokens_out": 195
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "optical fiber, which are layered with a protective buffer coating and jacketed with various levels of protection, including aramid yarn. The cable is further encased with an inner sheath and a water-blocking element of swellable yarn. The fiber is further combined with a strength member and copper conductor, which functions as a strength member as well as a conductive element allowing it to be detected via tracing equipment. Lastly, the inner layers are encased in a protective sheath of high-density polyethylene (HDPE). The cables are used to transmit optical data signals in various communication networks, telecommunications facilities, data centers, and building network wiring.",
+              "score": 0.99
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.01
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 15264,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "6.157",
+            "tokens_in": 3579,
+            "tokens_in_est": 5088,
+            "tokens_in_partial": false,
+            "tokens_out": 128
+          },
+          "choices": [
+            {
+              "code": "8544",
+              "reason": "insulated (including enameled or anodized) wire, cable (including coaxial cable) and other insulated electric conductors, whether or not fitted with connectors; optical fiber cables, made up of individually sheathed fibers, whether or not assembled with electric conductors or fitted with connectors",
+              "score": 1.0
+            }
+          ],
+          "dropped": [
+            [
+              "8504",
+              0.0
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 4106,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "7.494",
+            "tokens_in": 980,
+            "tokens_in_est": 1369,
+            "tokens_in_partial": false,
+            "tokens_out": 202
+          },
+          "choices": [],
+          "dropped": [],
+          "error": "5 children named, at most 2 allowed",
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-ST4"
+          ],
+          "offered": [
+            "8544/1",
+            "8544.20.0000",
+            "8544.30.0000",
+            "8544/2",
+            "8544.60",
+            "8544.70.0000"
+          ],
+          "parent": "8544"
+        }
+      ],
+      "totals": {
+        "dropped_children": 2,
+        "notes_omitted_steps": 1,
+        "seconds": "19.568",
+        "step_errors": 1,
+        "steps": 3,
+        "tokens_in": 5343,
+        "tokens_in_est": 7633,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 525
+      }
+    },
+    {
+      "candidates": [],
+      "date": "2026-02-11",
+      "outcome": "step_error",
+      "ruling": "N358086",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2700,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "3.083",
+            "tokens_in": 625,
+            "tokens_in_est": 900,
+            "tokens_in_partial": false,
+            "tokens_out": 90
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "wearable display device, electronic components, process and convert data processing and video signals, connect to central processing unit, display images and data",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.01
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 14438,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "4.883",
+            "tokens_in": 3420,
+            "tokens_in_est": 4813,
+            "tokens_in_partial": false,
+            "tokens_out": 110
+          },
+          "choices": [
+            {
+              "code": "8528",
+              "reason": "wearable display device, monitor function, receives and processes video signals, designed to display images and data, principal function is performed by the monitor function",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "8544",
+              0.15
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2817,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "3.801",
+            "tokens_in": 664,
+            "tokens_in_est": 939,
+            "tokens_in_partial": false,
+            "tokens_out": 118
+          },
+          "choices": [],
+          "dropped": [],
+          "error": "code not offered: '85-28/3'",
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8528/1",
+            "8528/2",
+            "8528/3",
+            "8528/4"
+          ],
+          "parent": "8528"
+        }
+      ],
+      "totals": {
+        "dropped_children": 2,
+        "notes_omitted_steps": 1,
+        "seconds": "11.767",
+        "step_errors": 1,
+        "steps": 3,
+        "tokens_in": 4709,
+        "tokens_in_est": 6652,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 318
+      }
+    },
+    {
+      "candidates": [],
+      "date": "2026-05-07",
+      "outcome": "step_error",
+      "ruling": "N361030",
+      "steps": [
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2866,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "3.991",
+            "tokens_in": 679,
+            "tokens_in_est": 956,
+            "tokens_in_partial": false,
+            "tokens_out": 127
+          },
+          "choices": [
+            {
+              "code": "85",
+              "reason": "receiver units, connectivity provided by HDMI port, LAN (RJ-45) port and four USB ports, audio line out, dedicated for use in a larger system of devices including laptops, tablets, personal computers, and flat panel televisions and projectors",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "84",
+              0.02
+            ]
+          ],
+          "error": null,
+          "notes_omitted": true,
+          "notes_sent": [],
+          "offered": [
+            "84",
+            "85"
+          ],
+          "parent": "HTS"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 14604,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "7.041",
+            "tokens_in": 3474,
+            "tokens_in_est": 4868,
+            "tokens_in_partial": false,
+            "tokens_out": 180
+          },
+          "choices": [
+            {
+              "code": "8528",
+              "reason": "receiver units which connect computers and other mobile devices allowing for information to be shared within a system; dedicated for use in a larger system of devices including laptops, tablets, personal computers, and flat panel televisions and projectors; possess an audio line out; housed in an anodized metal enclosure; monitors and projectors, not incorporating television reception apparatus; reception apparatus for television, whether or not incorporating radio-broadcast receivers or sound or video recording or reproducing apparatus",
+              "score": 0.98
+            }
+          ],
+          "dropped": [
+            [
+              "8517",
+              0.02
+            ]
+          ],
+          "error": null,
+          "notes_omitted": false,
+          "notes_sent": [
+            "85-12",
+            "85-2",
+            "85-5",
+            "85-US11",
+            "85-US3",
+            "XVI-2"
+          ],
+          "offered": [
+            "8504",
+            "8517",
+            "8528",
+            "8544"
+          ],
+          "parent": "85"
+        },
+        {
+          "call": {
+            "backend": "ollama",
+            "model": "qwen3:4b-instruct-2507-q4_K_M",
+            "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+            "prompt_chars": 2983,
+            "prompt_sha256": "188be7003246556d9c2ca172cd0b96cfd0d89ee548b368a36480f0b2489637e0",
+            "prompt_version": "tree_nav/v2",
+            "seconds": "4.240",
+            "tokens_in": 718,
+            "tokens_in_est": 995,
+            "tokens_in_partial": false,
+            "tokens_out": 121
+          },
+          "choices": [],
+          "dropped": [],
+          "error": "4 children named, at most 2 allowed",
+          "notes_omitted": false,
+          "notes_sent": [],
+          "offered": [
+            "8528/1",
+            "8528/2",
+            "8528/3",
+            "8528/4"
+          ],
+          "parent": "8528"
+        }
+      ],
+      "totals": {
+        "dropped_children": 2,
+        "notes_omitted_steps": 1,
+        "seconds": "15.272",
+        "step_errors": 1,
+        "steps": 3,
+        "tokens_in": 4871,
+        "tokens_in_est": 6819,
+        "tokens_in_missing": 0,
+        "tokens_in_partial_steps": 0,
+        "tokens_out": 428
+      }
+    }
+  ],
+  "sample": [
+    "N346879",
+    "N347058",
+    "N347241",
+    "N348752",
+    "N349916",
+    "N355859",
+    "N356789",
+    "N357655",
+    "N358086",
+    "N361030"
+  ],
+  "totals": {
+    "dropped_children": 22,
+    "notes_omitted_steps": 10,
+    "seconds": "164.787",
+    "step_errors": 9,
+    "steps": 31,
+    "tokens_in": 47536,
+    "tokens_in_est": 66464,
+    "tokens_in_missing": 0,
+    "tokens_in_partial_steps": 0,
+    "tokens_out": 4035
+  }
+}

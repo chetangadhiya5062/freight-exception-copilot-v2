@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M11.1 - LLM navigator (M10.2 Built 2026-10-22). R2 done; M11.1 next
-- **Next step:** M11.2 - E2 run (Gate 2)
+- **Current step:** M11.2 - E2 run (Gate 2) (M11.1 Built 2026-10-22)
+- **Next step:** M12.1 - GEPA E8 (stretch), then M13.1
 - Plan change 2026-10-20: M13.3 added (ADR-021)
 
 ## Status board
@@ -33,7 +33,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M09.2 | HTS subtree expansion | [x] | 2026-10-17 | [ ] |  |
 | M10.1 | Keyword and BM25 | [x] | 2026-10-22 | [ ] |  |
 | M10.2 | Vector baseline | [x] | 2026-10-22 | [ ] |  |
-| M11.1 | LLM navigator | [ ] |  | [ ] |  |
+| M11.1 | LLM navigator | [x] | 2026-10-22 | [ ] |  |
 | M11.2 | E2 run (Gate 2) | [ ] |  | [ ] |  |
 | M12.1 | GEPA E8 (stretch) | [ ] |  | [ ] |  |
 | M13.1 | TMS and terminal MCP | [ ] |  | [ ] |  |
@@ -66,6 +66,11 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1524 | M11.1 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
+| Navigator trial: rulings navigated (seed 1101, ids N346879 ... N361030); outcomes candidates / no candidate / step error | 10; 1 / 0 / 9 | M11.1 | 2026-10-22 | results/m11_nav_trial.json (`make nav-trial`, `make nav-check`: gate MET) |
+| Navigator trial: model steps; step errors; children dropped by min_score 0.5; steps without legal notes (over budget, all 10 root steps) | 31; 9; 22; 10 | M11.1 | 2026-10-22 | results/m11_nav_trial.json |
+| Navigator trial: tokens in (raw) / tokens in (estimate) / tokens out; partial-count steps; seconds (all steps) | 47536 / 66464 / 4035; 0; 164.787 | M11.1 | 2026-10-22 | results/m11_nav_trial.json |
+| Navigator model; digest; num_ctx; API cost | qwen3:4b-instruct-2507-q4_K_M; 0edcdef34593; 12288; 0 USD | M11.1 | 2026-10-22 | results/m11_nav_trial.json (`nav_config`), `ollama list` |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1484 | R2 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1444 | M10.2 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Vector search (nomic-embed-text, cosine, pgvector), top-1 / top-3 at 10 digits (83 rulings, all reachable) | 0.024 / 0.108 | M10.2 | 2026-10-22 | results/m10_baselines.json (`make baselines-vector`) |
@@ -156,6 +161,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M11.1: local LLM served by Ollama (quantisation q4_K_M, VRAM budget, num_ctx, KV cache), instruct vs thinking models, structured output with a JSON schema, prompt versioning and ordering for a prefix cache, token estimates from characters vs model counts (truncation before counting, cached prefix under-counting), pre-call and post-call guards, legal notes as data (rule 7) and a character budget, seeded sampling written down before a run, no accuracy in a feasibility step, freeze rule (no tuning after seeing outputs), step errors vs guessing, mutation checks
 - M10.2: embeddings and cosine similarity, task prefixes (document vs query), pgvector (vector type, `<=>`, exact scan vs ANN index), storing a vector once per model digest, determinism of model outputs (drift check instead of rounding), float32 comparison, why a weak top-1 can come with a better top-3 at 6 digits, fake embedder for tests, one model interface for chat and embeddings, mutation checks
 - M10.1: tokenisation and normalisation (stop words, crude stemming), term frequency and document frequency, BM25 (idf, k1, b, length normalisation), flat retrieval vs tree search, top-k accuracy at 10 and 6 digits, reachable vs unreachable test items, per-class counts with small n, fixed parameters before the first run (no tuning on the test set), byte-stable result files, mutation checks
 - M09.2: HTS hierarchy from row indents (unnumbered group rows, statistical suffix), official text vs our own curation (snapshot + curation file -> generated tree), effective-dated tree nodes (valid_from/valid_to, inclusive bounds, as-of search), HTS editions and revisions, why a code can vanish from the current edition, content negotiation (the Accept header changed the encoding: UTF-8 vs ISO-8859-1), HTMLParser, legal notes (section, chapter, subheading, additional U.S., statistical) and linking a note to the topmost node it names, answer leakage through keywords, polite read-only API clients, byte-stable generated files, mutation checks
@@ -178,6 +184,27 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M11.1 - LLM navigator (2026-10-22)
+**Phase / milestone:** Phase 2 / M11 LLM tree search, experiment E2
+**Goal:** LLM navigator on a local model through modelio.navigate (D16; Anthropic stays off, D17), run on 10 seeded rulings with tokens and path logged
+**Gate:** Navigates 10 rulings, and each run logs tokens and its path - MET (evidence: `make nav-trial` -> `rulings 10  outcomes {"candidates": 1, "no_candidate": 0, "step_error": 9}`, `steps 31  step errors 9  dropped children 22  steps without notes (over budget) 10`, `tokens in 47536 (missing 0, estimate 66464, partial steps 0)  tokens out 4035  seconds 164.787`; `make nav-check` -> `gate: MET`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs` -> `1524 passed`; `ruff check .` -> `All checks passed!`; `ruff format` clean. Mutation checks: 10 mutants, all caught (budget ignored, notes dropped, notes not deduplicated, pre-call guard off, pre-call boundary, post-call guard off, post-call boundary, partial flag off, seed changed, outcome label). No accuracy was computed)
+**Files:**
+- prompts/tree_nav/v2.md - prompt with a legal-notes section; fixed text first, product last (v1 unchanged)
+- src/freight_exceptions/tariff_tree.py - `NOTE_CHAR_BUDGET`, notes in the prompt, `Step.notes_sent` (ids) and `notes_omitted`, `LLMNavigator(legal_notes=)`
+- src/freight_exceptions/modelio.py - pre-call context guard, post-call guard, `prompt_chars` / `tokens_in_est` / `tokens_in_partial`, own `OLLAMA_NAV_PREFILL_EMPTY_THINK`
+- src/freight_exceptions/navrun.py (new) - seeded sample, `trial` and `check` commands, the log
+- tests/test_navrun.py (new, 26), tests/test_modelio.py (+5), tests/test_navigator.py (+9), tests/test_core.py (notes passed)
+- Makefile (`nav-trial`, `nav-check`), .env.example, README.md, docs/decisions/ADRs.md (ADR-027), results/m11_nav_trial.json
+**Concepts used:** local LLM serving, structured output, prompt versioning, token estimates and context guards, legal notes as data, seeded sampling, freeze rule, mutation checks
+**Decisions:** ADR-027 - qwen3:4b-instruct-2507-q4_K_M (chosen by Chetan from three options), num_ctx 12288; sample seed 1101 written down before the run; notes only under 16000 characters, never cut; guard constants 1024 / 3.0 / 6.0 fixed; nothing changed after the run
+**How to run:** `ollama pull qwen3:4b-instruct-2507-q4_K_M`; `make nav-trial` (once; an existing file is refused); `make nav-check`; `uv run pytest -v tests/test_navrun.py tests/test_navigator.py tests/test_modelio.py`
+**Tests:** added 40 (26 + 5 + 9), total passing 1524
+**Numbers:** see the ledger (M11.1 rows). Prompt not changed after the run: prompt version tree_nav/v2, min_score 0.5, beam 2, model and note budget as fixed in ADR-027. **For M11.2 to report:** (1) 9 of 10 rulings ended in a step error, not a wrong answer: 7 times the model named more children than the beam of 2 (8517 five times, 8544 once, 8528 once), 2 times it named a code that was not offered (`85-28/3` at 8528); (2) every root step (84 vs 85) was sent without legal notes (over budget, ADR-027); (3) 22 children were dropped by min_score; (4) raw tokens in (47536) are well below the estimate (66464), but no step was flagged partial; (5) these are feasibility numbers on 10 rulings, not accuracy
+**Problems and fixes:** the first pull of the model failed on a DNS timeout and worked on retry. The strict missing-note check made two tests with the real tree fail; they now pass the tree's legal notes. The step-error rate is high (9 of 10) and is left as it is, as the freeze rule requires; a prompt change would be v3, logged here, and reported by M11.2
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M11.2 - E2 run (Gate 2)
 
 ## R2 - navigator through modelio (2026-10-22)
 **Goal:** review item 9 / B17: LLMNavigator calls a model only through modelio, with a versioned prompt, a schema-checked answer, per-step provenance and a minimum score (no status-board row)

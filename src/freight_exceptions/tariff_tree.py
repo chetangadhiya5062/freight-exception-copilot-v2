@@ -29,7 +29,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .modelio import NavBackend, NavRequest
 
 PROMPTS = Path(__file__).resolve().parent.parent.parent / "prompts"
-NAV_PROMPT = "tree_nav/v1"
+NAV_PROMPT = "tree_nav/v2"
+# Most legal-note characters sent in one step; over it, none are sent and the step says so (ADR-027)
+NOTE_CHAR_BUDGET = 16000
 # Fixed before any run on the CBP rulings; the score is self-reported (ADR-026). Never tune it there.
 DEFAULT_MIN_SCORE = 0.5
 
@@ -173,6 +175,8 @@ class Step:
     dropped: list[tuple[str, float]] = field(default_factory=list)  # (code, score) below min_score
     error: Optional[str] = None  # a failed step chooses nothing; it is never guessed
     call: Optional[dict] = None  # provenance of the model call; None for rule navigators
+    notes_sent: list[str] = field(default_factory=list)  # legal-note ids in the prompt, not text
+    notes_omitted: bool = False  # the offered children's notes were over NOTE_CHAR_BUDGET
 
 
 class Navigator(Protocol):
@@ -225,7 +229,12 @@ def load_nav_prompt(name: str = NAV_PROMPT) -> tuple[str, str]:
 
 
 def render_nav_prompt(
-    template: str, parent: Node, children: list[Node], facts: ProductFacts, k: int
+    template: str,
+    parent: Node,
+    children: list[Node],
+    facts: ProductFacts,
+    k: int,
+    notes: str = "",
 ) -> str:
     """One pass over the placeholders, so product text containing `{k}` is never expanded.
     The product description is the only product input (D26)."""
@@ -237,9 +246,12 @@ def render_nav_prompt(
             for c in children
         ),
         "k": str(k),
+        "notes": notes or "(none)",
         "schema": json.dumps(NavAnswer.model_json_schema(), sort_keys=True),
     }
-    return re.sub(r"\{(parent|product|children|k|schema)\}", lambda m: values[m.group(1)], template)
+    return re.sub(
+        r"\{(parent|product|children|k|schema|notes)\}", lambda m: values[m.group(1)], template
+    )
 
 
 class LLMNavigator:
@@ -247,15 +259,28 @@ class LLMNavigator:
     offered codes; otherwise the step records an error and chooses nothing. Constraint checks
     are still applied by code before the model is asked."""
 
-    def __init__(self, backend: NavBackend, min_score: float = DEFAULT_MIN_SCORE):
+    def __init__(
+        self,
+        backend: NavBackend,
+        min_score: float = DEFAULT_MIN_SCORE,
+        legal_notes: Optional[dict[str, str]] = None,
+    ):
         self.backend = backend
         self.min_score = min_score
+        self.legal_notes = legal_notes or {}
         self.template, self.prompt_sha256 = load_nav_prompt()
 
     def choose(self, parent: Node, children: list[Node], facts: ProductFacts, k: int) -> Step:
         offered = [c.code for c in children]
+        note_ids = sorted({i for c in children for i in c.legal_notes})
+        missing = [i for i in note_ids if i not in self.legal_notes]
+        if missing:
+            raise KeyError(f"legal note ids not in the tree's legal_notes: {missing}")
+        omitted = sum(len(self.legal_notes[i]) for i in note_ids) > NOTE_CHAR_BUDGET
+        sent = [] if omitted else note_ids
+        notes = "\n".join(f"[{i}] {self.legal_notes[i]}" for i in sent)
         request = NavRequest(
-            prompt_text=render_nav_prompt(self.template, parent, children, facts, k),
+            prompt_text=render_nav_prompt(self.template, parent, children, facts, k, notes),
             prompt_version=NAV_PROMPT,
             json_schema=NavAnswer.model_json_schema(),
         )
@@ -269,8 +294,11 @@ class LLMNavigator:
             "tokens_in": res.tokens_in,
             "tokens_out": res.tokens_out,
             "seconds": res.seconds,
+            "prompt_chars": res.prompt_chars,
+            "tokens_in_est": res.tokens_in_est,
+            "tokens_in_partial": res.tokens_in_partial,
         }
-        step = Step(parent.code, offered, [], call=call)
+        step = Step(parent.code, offered, [], call=call, notes_sent=sent, notes_omitted=omitted)
         if res.error:
             step.error = f"backend error: {res.error}"
             return step

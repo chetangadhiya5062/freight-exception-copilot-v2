@@ -100,3 +100,14 @@ baselines:
 # Vector baseline (M10.2, ADR-025): needs Postgres (alembic upgrade head) and Ollama with the embedding model
 baselines-vector:
 	uv run --env-file .env python -m freight_exceptions.retrieval baselines --vector --tree $(HTS_TREE) --rulings $(RULINGS) --out results
+
+# LLM navigator trial (M11.1, ADR-027): 10 seeded rulings, one run, no accuracy; needs Ollama and the nav model
+NAV_OUT ?= results/m11_nav_trial.json
+
+.PHONY: nav-trial nav-check
+
+nav-trial:
+	uv run --env-file .env python -m freight_exceptions.navrun trial --tree $(HTS_TREE) --rulings $(RULINGS) --out $(NAV_OUT)
+
+nav-check:
+	uv run python -m freight_exceptions.navrun check --run $(NAV_OUT) --rulings $(RULINGS)

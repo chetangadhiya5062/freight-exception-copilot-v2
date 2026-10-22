@@ -21,7 +21,7 @@ Tariff navigation (R2, ADR-026) goes through `get_nav_backend(env).navigate(requ
     NAV_BACKEND        ollama | anthropic   (anthropic needs ANTHROPIC_ENABLED=1)
     NAV_TIMEOUT_S      per-step timeout in seconds (no retries)
     NAV_SEED           fixed sampling seed
-    OLLAMA_URL, OLLAMA_NAV_MODEL, OLLAMA_NAV_NUM_CTX, OLLAMA_PREFILL_EMPTY_THINK
+    OLLAMA_URL, OLLAMA_NAV_MODEL, OLLAMA_NAV_NUM_CTX, OLLAMA_NAV_PREFILL_EMPTY_THINK
     ANTHROPIC_MODEL, ANTHROPIC_API_KEY   (off by default)
 
 A request carries only the page image and the prompt. A backend returns raw text; schema
@@ -55,6 +55,12 @@ MAX_OUTPUT_TOKENS = 2048
 # An empty think block as the start of the answer: some thinking models (seen with a Qwen3-VL
 # tag in Ollama) ignore `think: false`, think until the context is full and return no content.
 EMPTY_THINK = "<think>\n\n</think>\n\n"
+# Navigation context guard (ADR-027). Ollama truncates a too-long prompt before it counts it,
+# and with its prefix cache `prompt_eval_count` may count only the uncached tokens, so the
+# counts after a call cannot prove there was no truncation. The prompt is checked before the call.
+NAV_OUTPUT_RESERVE = 1024  # tokens kept free for the answer; also the nav `num_predict`
+CAUTIOUS_CHARS_PER_TOKEN = 3.0  # overestimates tokens (English is about 4 chars per token)
+OPTIMISTIC_CHARS_PER_TOKEN = 6.0  # most chars one counted token could cover; for the partial flag
 
 
 class BackendTimeout(Exception):
@@ -127,6 +133,10 @@ class NavResult:
     error: Optional[str] = None
     tokens_in: Optional[int] = None
     tokens_out: Optional[int] = None
+    prompt_chars: Optional[int] = None
+    tokens_in_est: Optional[int] = None  # cautious estimate from the length, not a count
+    # True when the counted tokens_in is too small for the prompt length, as with a cached prefix
+    tokens_in_partial: bool = False
 
 
 class NavBackend(Protocol):
@@ -287,9 +297,26 @@ class OllamaBackend:
         }
 
     def navigate(self, request: NavRequest) -> NavResult:
-        """One text-only step; a timeout, an HTTP 4xx or a cut answer is returned as `error`,
-        never retried. An outage raises BackendUnavailable (ADR-022)."""
+        """One text-only step; a prompt that may not fit, a timeout, an HTTP 4xx or a cut answer
+        is returned as `error`, never retried. An outage raises BackendUnavailable (ADR-022)."""
         digest = self.digest()
+        chars = len(request.prompt_text)
+        est = math.ceil(chars / CAUTIOUS_CHARS_PER_TOKEN)
+        base = dict(
+            backend=self.name,
+            model=self.model,
+            model_digest=digest,
+            prompt_chars=chars,
+            tokens_in_est=est,
+        )
+        limit = self.num_ctx - NAV_OUTPUT_RESERVE
+        if est > limit:  # no model call: Ollama would cut the prompt without saying so
+            return NavResult(
+                text="",
+                seconds="0.000",
+                error=f"prompt too long: est {est} tokens > limit {limit}",
+                **base,
+            )
         messages = [{"role": "user", "content": request.prompt_text}]
         if self.prefill_empty_think:
             messages.append({"role": "assistant", "content": EMPTY_THINK})
@@ -304,12 +331,11 @@ class OllamaBackend:
                     "temperature": 0,
                     "seed": self.seed,
                     "num_ctx": self.num_ctx,
-                    "num_predict": MAX_OUTPUT_TOKENS,
+                    "num_predict": NAV_OUTPUT_RESERVE,
                 },
             }
         ).encode()
         start = time.perf_counter()
-        base = dict(backend=self.name, model=self.model, model_digest=digest)
         try:
             raw = self.transport(
                 "POST",
@@ -325,15 +351,21 @@ class OllamaBackend:
         seconds = _seconds(start)
         resp = json.loads(raw)
         message = resp.get("message", {})
+        tokens_in = resp.get("prompt_eval_count")
+        tokens_out = resp.get("eval_count")
         error = None
         if resp.get("done_reason") == "length":
-            error = f"output cut at {MAX_OUTPUT_TOKENS} tokens or the context limit"
+            error = f"output cut at {NAV_OUTPUT_RESERVE} tokens or the context limit"
+        elif (tokens_in or 0) + (tokens_out or 0) >= self.num_ctx:
+            error = f"context full: {tokens_in} + {tokens_out} tokens >= num_ctx {self.num_ctx}"
         return NavResult(
             text=message.get("content", ""),
             seconds=seconds,
             error=error,
-            tokens_in=resp.get("prompt_eval_count"),
-            tokens_out=resp.get("eval_count"),
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            tokens_in_partial=tokens_in is not None
+            and tokens_in * OPTIMISTIC_CHARS_PER_TOKEN < chars,
             **base,
         )
 
@@ -749,6 +781,8 @@ class FakeBackend:
             error=self.nav_error,
             tokens_in=len(request.prompt_text.split()),
             tokens_out=len(text.split()),
+            prompt_chars=len(request.prompt_text),
+            tokens_in_est=math.ceil(len(request.prompt_text) / CAUTIOUS_CHARS_PER_TOKEN),
         )
 
     def embed_config(self) -> dict:
@@ -841,7 +875,7 @@ def get_nav_backend(env: Mapping[str, str], transport: Transport = http_transpor
         timeout_s=timeout_s,
         seed=_positive_int(env, "NAV_SEED"),
         num_ctx=_positive_int(env, "OLLAMA_NAV_NUM_CTX"),
-        prefill_empty_think=_flag(env, "OLLAMA_PREFILL_EMPTY_THINK"),
+        prefill_empty_think=_flag(env, "OLLAMA_NAV_PREFILL_EMPTY_THINK"),
         transport=transport,
     )
 

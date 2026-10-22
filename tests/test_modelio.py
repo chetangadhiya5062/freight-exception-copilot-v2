@@ -9,6 +9,8 @@ import urllib.request
 import pytest
 
 from freight_exceptions.modelio import (
+    CAUTIOUS_CHARS_PER_TOKEN,
+    NAV_OUTPUT_RESERVE,
     AnthropicBackend,
     BackendError,
     BackendTimeout,
@@ -502,7 +504,7 @@ NAV_ENV = {
     "OLLAMA_URL": "http://127.0.0.1:11434/",
     "OLLAMA_NAV_MODEL": "some-vlm:4b",
     "OLLAMA_NAV_NUM_CTX": "4096",
-    "OLLAMA_PREFILL_EMPTY_THINK": "0",
+    "OLLAMA_NAV_PREFILL_EMPTY_THINK": "0",
 }
 NAV_REQ = NavRequest(prompt_text="pick one", prompt_version="tree_nav/v1", json_schema={"a": 1})
 
@@ -527,6 +529,7 @@ def test_nav_posts_text_only_with_schema_and_pinned_sampling():
     )
     assert payload["options"]["temperature"] == 0 and payload["options"]["seed"] == 42
     assert payload["options"]["num_ctx"] == 4096
+    assert payload["options"]["num_predict"] == NAV_OUTPUT_RESERVE
     assert (result.backend, result.model, result.model_digest) == (
         "ollama",
         "some-vlm:4b",
@@ -538,8 +541,79 @@ def test_nav_posts_text_only_with_schema_and_pinned_sampling():
 
 def test_nav_can_prefill_an_empty_think_block():
     t = FakeTransport(chat={"message": {"content": "{}"}})
-    get_nav_backend({**NAV_ENV, "OLLAMA_PREFILL_EMPTY_THINK": "1"}, transport=t).navigate(NAV_REQ)
+    get_nav_backend({**NAV_ENV, "OLLAMA_NAV_PREFILL_EMPTY_THINK": "1"}, transport=t).navigate(
+        NAV_REQ
+    )
     assert json.loads(t.calls[-1][2])["messages"][-1]["role"] == "assistant"
+
+
+def test_nav_prefill_flag_is_independent_of_the_extraction_flag():
+    t = FakeTransport(chat={"message": {"content": "{}"}})
+    env = {**NAV_ENV, "OLLAMA_PREFILL_EMPTY_THINK": "1"}  # the extraction flag
+    get_nav_backend(env, transport=t).navigate(NAV_REQ)
+    assert json.loads(t.calls[-1][2])["messages"][-1]["role"] == "user"
+    missing = {k: v for k, v in NAV_ENV.items() if k != "OLLAMA_NAV_PREFILL_EMPTY_THINK"}
+    with pytest.raises(SettingsError, match="OLLAMA_NAV_PREFILL_EMPTY_THINK"):
+        get_nav_backend(missing)
+
+
+def _chat_calls(t):
+    return [c for c in t.calls if c[1].endswith("/api/chat")]
+
+
+LIMIT = 4096 - NAV_OUTPUT_RESERVE
+
+
+def _req(chars: int) -> NavRequest:
+    return NavRequest(prompt_text="x" * chars, prompt_version="tree_nav/v2", json_schema={})
+
+
+def test_nav_pre_call_guard_blocks_a_prompt_over_the_limit_without_a_model_call():
+    t = FakeTransport(chat={"message": {"content": "{}"}})
+    backend = get_nav_backend(NAV_ENV, transport=t)
+    over = backend.navigate(_req(int(CAUTIOUS_CHARS_PER_TOKEN * LIMIT) + 1))
+    assert over.error == f"prompt too long: est {LIMIT + 1} tokens > limit {LIMIT}"
+    assert _chat_calls(t) == []
+    assert (over.text, over.tokens_in, over.tokens_out) == ("", None, None)
+    assert over.tokens_in_est == LIMIT + 1 and over.prompt_chars == 3 * LIMIT + 1
+
+
+def test_nav_pre_call_guard_allows_exactly_the_limit():
+    t = FakeTransport(chat={"message": {"content": "{}"}})
+    ok = get_nav_backend(NAV_ENV, transport=t).navigate(_req(int(CAUTIOUS_CHARS_PER_TOKEN * LIMIT)))
+    assert ok.error is None and ok.tokens_in_est == LIMIT
+    assert len(_chat_calls(t)) == 1
+
+
+def test_nav_post_call_guard_flags_a_full_context():
+    def run(tokens_in, tokens_out):
+        chat = {
+            "message": {"content": "{}"},
+            "done_reason": "stop",
+            "prompt_eval_count": tokens_in,
+            "eval_count": tokens_out,
+        }
+        return get_nav_backend(NAV_ENV, transport=FakeTransport(chat=chat)).navigate(NAV_REQ)
+
+    assert run(4000, 95).error is None
+    assert run(4000, 96).error == "context full: 4000 + 96 tokens >= num_ctx 4096"
+    assert run(4096, 0).error.startswith("context full")
+
+
+def test_nav_flags_a_token_count_that_is_too_small_for_the_prompt():
+    def run(chars, tokens_in):
+        chat = {"message": {"content": "{}"}, "prompt_eval_count": tokens_in, "eval_count": 5}
+        t = FakeTransport(chat=chat)
+        return get_nav_backend(NAV_ENV, transport=t).navigate(_req(chars))
+
+    cached = run(6000, 40)  # a cached prefix: only the new tokens were counted
+    assert cached.tokens_in_partial is True
+    assert (cached.tokens_in, cached.tokens_in_est, cached.prompt_chars) == (40, 2000, 6000)
+    assert run(6000, 1000).tokens_in_partial is False  # 1000 * 6 chars covers the prompt
+    assert run(6000, 999).tokens_in_partial is True
+    chat = {"message": {"content": "{}"}}  # no count at all: the None stays visible
+    none = get_nav_backend(NAV_ENV, transport=FakeTransport(chat=chat)).navigate(NAV_REQ)
+    assert none.tokens_in is None and none.tokens_in_partial is False
 
 
 def test_nav_cut_output_and_timeout_are_errors_and_not_retried():

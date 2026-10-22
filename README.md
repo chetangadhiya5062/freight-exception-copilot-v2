@@ -63,18 +63,27 @@ backend is chosen by `NAV_BACKEND` (`ollama` local first; `anthropic` stays off 
 ```python
 import os
 from freight_exceptions.modelio import get_nav_backend
-from freight_exceptions.tariff_tree import LLMNavigator, load_tree, search, ProductFacts
+from freight_exceptions.tariff_tree import (
+    LLMNavigator,
+    ProductFacts,
+    load_legal_notes,
+    load_tree,
+    search,
+)
 
+TREE = "data/tariff_tree_subset.json"
 res = search(
-    load_tree("data/tariff_tree_subset.json"),
+    load_tree(TREE),
     ProductFacts("rack-mount server ..."),
-    navigator=LLMNavigator(get_nav_backend(os.environ)),
+    navigator=LLMNavigator(get_nav_backend(os.environ), legal_notes=load_legal_notes(TREE)),
 )
 for step in res.steps:  # backend, model, digest, prompt version and sha, tokens, seconds
     print(step.parent, step.error, step.call)
 ```
 
-The prompt is `prompts/tree_nav/v1.md` and the model sees the product description only. The answer must match a schema; a code that was not offered, or an answer that fails the schema, is a recorded step error and that branch is not explored. Children scoring below `min_score` (0.5) are dropped, and the search can return no candidate. Code still enforces the constraint checks before the model is asked (ADR-026).
+The prompt is `prompts/tree_nav/v2.md` (the legal notes of the offered children are included when they total at most 16000 characters; the root step sends none) and the model sees the product description only. The answer must match a schema; a code that was not offered, or an answer that fails the schema, is a recorded step error and that branch is not explored. Children scoring below `min_score` (0.5) are dropped, and the search can return no candidate. Code still enforces the constraint checks before the model is asked (ADR-026, ADR-027).
+
+The M11.1 trial runs the navigator on 10 rulings picked by a fixed seed and logs each step's tokens and path (no accuracy; that is M11.2). It needs Ollama and `ollama pull qwen3:4b-instruct-2507-q4_K_M`: `make nav-trial`, then `make nav-check`.
 
 ## Layout
 
