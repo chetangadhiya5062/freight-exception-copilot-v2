@@ -198,3 +198,14 @@
   - LLM attribution of cause (not reproducible, and document text could steer it);
   - changing the 200-bundle generator to carry events (the scenarios need hand-built fixtures with known answers; the generator's hash and the M06 results must stay fixed).
 - **Consequences:** M13.1 terminal tools must return holds, availability, appointment history and gate transactions with event time, time zone, source system and source id. M13.3 depends on fix B22. Tests use 6 to 8 hand-built scenario fixtures. Liability stays with a human. Real event sources (M23) map only actual events to confirmed.
+
+## ADR-024 - Retrieval baselines: keyword tree search and flat BM25, fixed before the first run
+- **Status:** accepted (2026-10-22)
+- **Context:** M10.1 needs top-1 and top-3 accuracy for a keyword and a BM25 baseline on the 83 CBP rulings, as the baselines for E2 (M11.2). The tree has 253 leaves, and many are called "Other", so the text of a leaf alone says little. The curated keywords were written before the rulings were read (ADR-020), so they may be used in the documents without leaking answers.
+- **Decision:** `freight_exceptions/retrieval.py`, rule `retrieval-baselines-v1`. The query is the ruling's `description` only. Both methods rank only leaves in force on the ruling date and return at most 10.
+  - **keyword:** the existing `tariff_tree.search` with `KeywordNavigator`, beam 2, `as_of` = ruling date; the ranked leaves are its candidates.
+  - **bm25:** one flat document per leaf: the descriptions and curated keywords of every node on its path below the root. No codes, no legal notes. Okapi BM25 with k1 = 1.2, b = 0.75 and idf = ln(1 + (N - df + 0.5) / (df + 0.5)); each distinct query term counts once; ties broken by code; leaves with score 0 are not returned. Same term normalisation as the keyword method (`tariff_tree.terms`). Standard library only.
+  - **Scoring:** top-1 and top-3 at 10 digits (exact code) and at 6 digits (first k distinct `dddd.dd` groups of the ranked list). Reported over all rulings and over the reachable ones (code is a leaf in force on the ruling date), with the unreachable ids listed. Per heading, with a note for headings with fewer than 10 rulings (8443 has 5; D24). Model tokens per query: 0.
+  - Nothing is tuned, so there is no dev/test split; the parameters above are the defaults and stay fixed.
+- **Rejected:** tuning k1, b or the keywords on the rulings (answer leakage into E2); adding the ruling subject to the query (it often names the class); path text without ancestors (a leaf "Other" would be unfindable); including legal notes (they are for the navigator, M11); a new library for BM25.
+- **Consequences:** Both baselines are weak on this set (see `results/m10_baselines.md`), mostly because the descriptions are long product texts and the leaf descriptions are short. M10.2 adds the vector baseline to the same table and the same scoring; M11.2 compares all four.

@@ -33,6 +33,7 @@ make e1-report                                           # E1 table -> results/m
 make rulings                                             # CBP rulings test set from the public CROSS API -> data/rulings/cbp_v1.jsonl (~3 min, 1 request/s)
 make rulings-sample                                      # the 10 seeded rulings for the hand check -> data/rulings/cbp_v1_hand_check.csv
 make rulings-check                                       # offline check of the set and of the filled-in hand check
+make baselines                                          # keyword and BM25 tariff baselines: top-1/top-3 on the 83 rulings -> results/m10_baselines.{json,md}
 make hts-fetch                                           # official HTS text of 7 headings + legal notes from the public USITC API -> data/hts/usitc_snapshot.json (13 requests)
 make hts                                                 # snapshot + data/hts/curation.json -> data/tariff_tree_subset.json (byte-stable)
 make hts-check                                           # every ruling code is a leaf of the tree and in force on the ruling date

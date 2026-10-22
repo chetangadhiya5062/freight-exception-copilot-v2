@@ -90,3 +90,9 @@ hts:
 
 hts-check:
 	uv run python -m freight_exceptions.hts check --tree $(HTS_TREE) --rulings $(RULINGS)
+
+# Retrieval baselines for tariff lookup (M10.1, ADR-024): keyword tree search and BM25, no model calls
+.PHONY: baselines
+
+baselines:
+	uv run python -m freight_exceptions.retrieval baselines --tree $(HTS_TREE) --rulings $(RULINGS) --out results

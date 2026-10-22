@@ -59,14 +59,18 @@ _STOP = {
 }
 
 
-def tokens(text: str) -> set[str]:
-    words = re.findall(r"[a-z0-9]+", text.lower())
-    out = set()
-    for w in words:
+def terms(text: str) -> list[str]:
+    """Normalised terms in order, repeats kept (BM25 needs the counts)."""
+    out = []
+    for w in re.findall(r"[a-z0-9]+", text.lower()):
         if w in _STOP or len(w) < 3:
             continue
-        out.add(w[:-1] if w.endswith("s") and len(w) > 4 else w)  # crude singular
+        out.append(w[:-1] if w.endswith("s") and len(w) > 4 else w)  # crude singular
     return out
+
+
+def tokens(text: str) -> set[str]:
+    return set(terms(text))
 
 
 @dataclass

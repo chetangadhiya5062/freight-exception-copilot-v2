@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M10.1 - Keyword and BM25. R1 done (R1a, R1b)
-- **Next step:** M10.2 - Vector baseline
+- **Current step:** M10.2 - Vector baseline (M10.1 Built 2026-10-22)
+- **Next step:** M11.1 - LLM navigator
 - Plan change 2026-10-20: M13.3 added (ADR-021)
 
 ## Status board
@@ -31,7 +31,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M08.2 | E1 evaluation | [x] | 2026-10-17 | [ ] |  |
 | M09.1 | CBP rulings test set | [x] | 2026-10-17 | [ ] |  |
 | M09.2 | HTS subtree expansion | [x] | 2026-10-17 | [ ] |  |
-| M10.1 | Keyword and BM25 | [ ] |  | [ ] |  |
+| M10.1 | Keyword and BM25 | [x] | 2026-10-22 | [ ] |  |
 | M10.2 | Vector baseline | [ ] |  | [ ] |  |
 | M11.1 | LLM navigator | [ ] |  | [ ] |  |
 | M11.2 | E2 run (Gate 2) | [ ] |  | [ ] |  |
@@ -66,6 +66,13 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1407 | M10.1 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
+| Keyword tree search, top-1 / top-3 at 10 digits (83 rulings, all reachable) | 0.096 / 0.120 | M10.1 | 2026-10-22 | results/m10_baselines.json (`make baselines`) |
+| Keyword tree search, top-1 / top-3 at 6 digits | 0.181 / 0.241 | M10.1 | 2026-10-22 | results/m10_baselines.json |
+| BM25 over leaf path text, top-1 / top-3 at 10 digits | 0.108 / 0.217 | M10.1 | 2026-10-22 | results/m10_baselines.json |
+| BM25 over leaf path text, top-1 / top-3 at 6 digits | 0.217 / 0.446 | M10.1 | 2026-10-22 | results/m10_baselines.json |
+| Rulings whose code is not a leaf in force on the ruling date; model tokens per query (both baselines) | 0; 0 | M10.1 | 2026-10-22 | results/m10_baselines.json |
+| Baseline reports byte-identical over 2 runs (json sha256 aed135c8…, md 6d7fc01a…) | 2 of 2 | M10.1 | 2026-10-22 | `make baselines` twice, `sha256sum` |
 | E1 normalised accuracy, candidate qwen3-vl:4b vs baseline tesseract 5.3.4 (bundles 101-200, 2570 fields) | 0.987 vs 0.882 | M08.2 | 2026-10-17 | results/m08_e1.json |
 | E1 normalised F1, candidate vs baseline | 0.987 vs 0.915 | M08.2 | 2026-10-17 | results/m08_e1.json |
 | E1 box hit rate (IoU >= 0.5), candidate vs baseline | 0.958 vs 0.908 | M08.2 | 2026-10-17 | results/m08_e1.json |
@@ -141,6 +148,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M10.1: tokenisation and normalisation (stop words, crude stemming), term frequency and document frequency, BM25 (idf, k1, b, length normalisation), flat retrieval vs tree search, top-k accuracy at 10 and 6 digits, reachable vs unreachable test items, per-class counts with small n, fixed parameters before the first run (no tuning on the test set), byte-stable result files, mutation checks
 - M09.2: HTS hierarchy from row indents (unnumbered group rows, statistical suffix), official text vs our own curation (snapshot + curation file -> generated tree), effective-dated tree nodes (valid_from/valid_to, inclusive bounds, as-of search), HTS editions and revisions, why a code can vanish from the current edition, content negotiation (the Accept header changed the encoding: UTF-8 vs ISO-8859-1), HTMLParser, legal notes (section, chapter, subheading, additional U.S., statistical) and linking a note to the topmost node it names, answer leakage through keywords, polite read-only API clients, byte-stable generated files, mutation checks
 - M09.1: HTS structure (chapter, heading, subheading, statistical suffix; Chapters 98 and 99), CBP rulings (NY vs HQ, revocation, modification, correction), public JSON APIs and polite clients (pause, request cap, User-Agent, no retries), full-text search tokens vs wildcards, pre-registered selection rules, answer leakage into test inputs, verbatim excerpt vs paraphrase, data minimisation (no names, addresses, e-mails), seeded audit samples, JSONL, byte-stable data sets and hashes, mutation checks
 - M08.2: uncalibrated confidence, held-out test split vs dev tuning, exact-match accuracy, deterministic normalisation, precision/recall/F1 with null predictions, IoU hit rate vs median IoU, pre-registered selection rules, image downscaling and vision-token cost, paired comparison of two systems, confidence thresholds and review routing, resumable batch jobs, atomic writes (os.replace), SIGINT/KeyboardInterrupt and exit codes (2, 130)
@@ -160,6 +168,26 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## M10.1 - Keyword and BM25 (2026-10-22)
+**Phase / milestone:** Phase 2 / M10 Retrieval baselines
+**Goal:** Keyword and BM25 baselines for tariff lookup on the 83 CBP rulings, with top-1 and top-3 accuracy
+**Gate:** Top-1 and top-3 accuracy for both - MET (evidence: `make baselines` -> keyword all/reachable n=83 top1 0.096 top3 0.120 (10 digits), top1 0.181 top3 0.241 (6 digits); bm25 n=83 top1 0.108 top3 0.217 (10 digits), top1 0.217 top3 0.446 (6 digits); `unreachable rulings: 0`; second run gives identical sha256 (json `aed135c8…`, md `6d7fc01a…`); `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `1407 passed`, 0 skipped; `ruff check .` -> `All checks passed!`; `ruff format .` clean. Mutation checks: 6 mutants, all caught (path text dropped, `as_of` ignored, b = 0, idf sign flipped, no 6-digit de-dup, repeated query terms counted))
+**Files:**
+- src/freight_exceptions/retrieval.py - leaf documents, BM25, keyword and BM25 ranking, top-k at 6 and 10 digits, report, CLI
+- src/freight_exceptions/tariff_tree.py - `terms()` (repeats kept); `tokens()` is its set
+- tests/test_retrieval.py - 25 tests (hand-computed BM25, dates, de-dup, unreachable, per-heading note, byte-stable, committed results)
+- results/m10_baselines.{json,md} - accuracy (all and reachable), per heading, top-3 per ruling
+- Makefile (`baselines`), README.md, docs/decisions/ADRs.md (ADR-024)
+**Concepts used:** BM25, term and document frequency, top-k accuracy, 6 vs 10 digits, reachable items, fixed parameters, mutation checks
+**Decisions:** query = ruling description only; BM25 documents = path descriptions + curated keywords (written before the rulings, ADR-020); k1 1.2, b 0.75 fixed, no tuning - tuning on the rulings would leak into E2 (ADR-024)
+**How to run:** `make baselines`; `uv run pytest -v tests/test_retrieval.py`
+**Tests:** added 25, total passing 1407
+**Numbers:** see the ledger (M10.1 rows). Heading 8443 has 5 rulings, so its per-heading numbers are not meaningful alone (D24)
+**Problems and fixes:** the keyword navigator found nothing for "A smartphone" in a small test tree (no shared term with "Telephone sets"); the test input was changed, the navigator was not. Both baselines are weak (top-1 about 0.10), as expected for long product texts against short leaf descriptions
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M10.2 - Vector baseline
 
 ## R1b - review fixes (approvals, money, hygiene) (2026-10-22)
 **Goal:** B4/B5 approvals, B16 no float money, B25 hand-check sample, golden scenario names, rule 9, M09.1 log trim (no status-board row)
