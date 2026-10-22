@@ -34,6 +34,7 @@ from .settings import SettingsError
 from .tariff_tree import (
     DEFAULT_MIN_SCORE,
     NAV_PROMPT,
+    NAV_VERSION,
     NOTE_CHAR_BUDGET,
     LLMNavigator,
     Node,
@@ -61,6 +62,7 @@ def trial_sample(records: list[Ruling]) -> list[Ruling]:
 
 def constants() -> dict[str, Any]:
     return {
+        "nav_version": NAV_VERSION,
         "rule": RULE,
         "sample_seed": NAV_TRIAL_SEED,
         "sample_size": NAV_TRIAL_SIZE,
@@ -75,6 +77,31 @@ def constants() -> dict[str, Any]:
     }
 
 
+# The constants each navigator version was run with. A log declares its version in
+# `constants.nav_version`; a log without one is nav-v1 (the M11.1 file).
+NAV_V1_CONSTANTS: dict[str, Any] = {
+    "rule": RULE,
+    "sample_seed": 1101,
+    "sample_size": 10,
+    "beam": 2,
+    "max_candidates": 3,
+    "min_score": 0.5,
+    "note_char_budget": 16000,
+    "output_reserve_tokens": 1024,
+    "cautious_chars_per_token": 3.0,
+    "optimistic_chars_per_token": 6.0,
+    "prompt_version": "tree_nav/v2",
+}
+
+
+def constants_for(version: str) -> Optional[dict[str, Any]]:
+    if version == "nav-v1":
+        return dict(NAV_V1_CONSTANTS)
+    if version == NAV_VERSION:
+        return constants()
+    return None
+
+
 def step_record(step: Step) -> dict[str, Any]:
     return {
         "parent": step.parent,
@@ -83,6 +110,7 @@ def step_record(step: Step) -> dict[str, Any]:
             {"code": c.node.code, "score": c.score, "reason": c.reason} for c in step.choices
         ],
         "dropped": [[code, score] for code, score in step.dropped],
+        "truncated": [[code, score] for code, score in step.truncated],
         "error": step.error,
         "notes_sent": step.notes_sent,
         "notes_omitted": step.notes_omitted,
@@ -102,6 +130,7 @@ def totals(steps: list[dict[str, Any]]) -> dict[str, Any]:
         "steps": len(steps),
         "step_errors": sum(1 for s in steps if s["error"]),
         "dropped_children": sum(len(s["dropped"]) for s in steps),
+        "truncated_children": sum(len(s["truncated"]) for s in steps),
         "notes_omitted_steps": sum(1 for s in steps if s["notes_omitted"]),
         "tokens_in": sum(c["tokens_in"] or 0 for c in calls),
         "tokens_in_missing": sum(1 for c in calls if c["tokens_in"] is None),
@@ -183,8 +212,12 @@ def check_run(run: dict[str, Any], records: list[Ruling]) -> list[str]:
     rulings = run.get("rulings", [])
     if [r.get("ruling") for r in rulings] != want:
         errors.append("rulings in the log differ from the sample")
-    if run.get("constants") != constants():
-        errors.append("constants differ from the ones fixed in the code")
+    declared = (run.get("constants") or {}).get("nav_version", "nav-v1")
+    want_constants = constants_for(declared)
+    if want_constants is None:
+        errors.append(f"unknown navigator version {declared!r}")
+    elif run.get("constants") != want_constants:
+        errors.append(f"constants differ from the ones fixed for {declared}")
     for bad in sorted(set(FORBIDDEN_KEYS) & _keys(run)):
         errors.append(f"the log must not hold {bad!r} (no accuracy in M11.1)")
     for r in rulings:
@@ -196,6 +229,8 @@ def check_run(run: dict[str, Any], records: list[Ruling]) -> list[str]:
             call = s.get("call")
             if call is None:
                 errors.append(f"{rid} step {i}: no call record")
+            elif call.get("nav_version", "nav-v1") != declared:
+                errors.append(f"{rid} step {i}: call nav_version is not {declared}")
             elif call["tokens_in"] is None and not (s["error"] or "").startswith("prompt too long"):
                 errors.append(f"{rid} step {i}: no tokens_in and no guard error")
             elif call["tokens_out"] is None and not (s["error"] or "").startswith(
@@ -215,7 +250,7 @@ def summary(run: dict[str, Any]) -> str:
     return (
         f"rulings {len(run['rulings'])}  outcomes {json.dumps(run['outcomes'], sort_keys=True)}\n"
         f"steps {t['steps']}  step errors {t['step_errors']}  dropped children "
-        f"{t['dropped_children']}  steps without notes (over budget) {t['notes_omitted_steps']}\n"
+        f"{t['dropped_children']}  truncated children {t.get('truncated_children', 0)}  steps without notes (over budget) {t['notes_omitted_steps']}\n"
         f"tokens in {t['tokens_in']} (missing {t['tokens_in_missing']}, estimate "
         f"{t['tokens_in_est']}, partial steps {t['tokens_in_partial_steps']})  "
         f"tokens out {t['tokens_out']}  seconds {t['seconds']}"

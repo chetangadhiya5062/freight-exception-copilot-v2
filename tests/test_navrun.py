@@ -286,6 +286,61 @@ def test_check_fails_on_accuracy_keys_and_changed_constants(records):
     assert any("constants differ" in e for e in check_run(run, records))
 
 
+M11_LOG = Path(__file__).resolve().parent.parent / "results" / "m11_nav_trial.json"
+
+
+def test_the_m11_log_declares_no_version_and_still_passes_the_check(records):
+    run = json.loads(M11_LOG.read_text(encoding="utf-8"))
+    assert "nav_version" not in run["constants"]
+    assert check_run(run, records) == []
+
+
+def test_the_m11_log_fails_if_one_of_its_nav_v1_constants_is_changed(records):
+    run = json.loads(M11_LOG.read_text(encoding="utf-8"))
+    run["constants"]["beam"] = 3
+    assert any("constants differ" in e and "nav-v1" in e for e in check_run(run, records))
+
+
+def test_a_new_log_declares_nav_v2_in_constants_and_in_every_call(records):
+    run = good_run()
+    assert run["constants"]["nav_version"] == "nav-v2"
+    assert all(s["call"]["nav_version"] == "nav-v2" for r in run["rulings"] for s in r["steps"])
+    run["rulings"][0]["steps"][0]["call"]["nav_version"] = "nav-v1"
+    assert any("nav_version is not nav-v2" in e for e in check_run(run, records))
+
+
+def test_a_nav_v2_log_is_checked_against_the_current_constants(records):
+    run = good_run()
+    run["constants"]["min_score"] = 0.3
+    assert any("constants differ" in e and "nav-v2" in e for e in check_run(run, records))
+
+
+def test_a_log_cannot_pass_as_nav_v2_with_the_old_constants(records):
+    run = good_run()
+    del run["constants"]["nav_version"]  # now read as nav-v1, but its calls say nav-v2
+    assert any("nav_version is not nav-v1" in e for e in check_run(run, records))
+
+
+def test_an_unknown_navigator_version_fails(records):
+    run = good_run()
+    run["constants"]["nav_version"] = "nav-v9"
+    assert any("unknown navigator version 'nav-v9'" in e for e in check_run(run, records))
+
+
+def test_truncated_children_are_in_the_step_records_and_totals(records):
+    def three(request) -> str:
+        lines = request.prompt_text.split("Children you may choose from")[1].splitlines()
+        codes = [ln.split(":")[0][2:] for ln in lines if ln.startswith("- ")][:3]
+        return json.dumps({"choices": [{"code": c, "score": 0.9, "reason": "x"} for c in codes]})
+
+    run = json.loads(dumps(trial(FakeBackend(nav_fn=three))))
+    steps = [s for r in run["rulings"] for s in r["steps"]]
+    n = sum(len(s["truncated"]) for s in steps)
+    assert n > 0 and run["totals"]["truncated_children"] == n
+    assert all(len(s["choices"]) <= 2 for s in steps)
+    assert check_run(run, records) == []
+
+
 def test_check_fails_when_the_outcome_does_not_match_the_data(records):
     run = good_run()
     run["rulings"][0]["outcome"] = "no_candidate"

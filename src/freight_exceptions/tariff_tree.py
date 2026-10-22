@@ -34,6 +34,9 @@ NAV_PROMPT = "tree_nav/v2"
 NOTE_CHAR_BUDGET = 16000
 # Fixed before any run on the CBP rulings; the score is self-reported (ADR-026). Never tune it there.
 DEFAULT_MIN_SCORE = 0.5
+# Navigator behaviour version, logged on every call. nav-v1 (M11.1): an answer naming more
+# children than the beam was a step error. nav-v2 (R4, ADR-027 addendum): keep the top beam.
+NAV_VERSION = "nav-v2"
 
 _STOP = {
     "of",
@@ -173,6 +176,7 @@ class Step:
     offered: list[str]
     choices: list[Choice]
     dropped: list[tuple[str, float]] = field(default_factory=list)  # (code, score) below min_score
+    truncated: list[tuple[str, float]] = field(default_factory=list)  # (code, score) over the beam
     error: Optional[str] = None  # a failed step chooses nothing; it is never guessed
     call: Optional[dict] = None  # provenance of the model call; None for rule navigators
     notes_sent: list[str] = field(default_factory=list)  # legal-note ids in the prompt, not text
@@ -289,6 +293,7 @@ class LLMNavigator:
             "backend": res.backend,
             "model": res.model,
             "model_digest": res.model_digest,
+            "nav_version": NAV_VERSION,
             "prompt_version": NAV_PROMPT,
             "prompt_sha256": self.prompt_sha256,
             "tokens_in": res.tokens_in,
@@ -317,11 +322,13 @@ class LLMNavigator:
                 step.error = f"code named twice: {ch.code!r}"
                 return step
             seen.add(ch.code)
-        if len(answer.choices) > k:
-            step.error = f"{len(answer.choices)} children named, at most {k} allowed"
-            return step
-        ranked = sorted(answer.choices, key=lambda ch: (-ch.score, ch.code))
-        step.choices = [Choice(by_code[ch.code], ch.score, ch.reason) for ch in ranked]
+        # Weak answers are dropped first; the beam then keeps the model's best, ties by offered order
+        order = {c.code: i for i, c in enumerate(children)}
+        ranked = sorted(answer.choices, key=lambda ch: (-ch.score, order[ch.code]))
+        step.dropped = [(ch.code, ch.score) for ch in ranked if ch.score < self.min_score]
+        kept = [ch for ch in ranked if ch.score >= self.min_score]
+        step.choices = [Choice(by_code[ch.code], ch.score, ch.reason) for ch in kept[:k]]
+        step.truncated = [(ch.code, ch.score) for ch in kept[k:]]
         return step
 
 
@@ -382,7 +389,7 @@ def search(
         step = nav.choose(node, [c for c, _ in viable], facts, beam)
         picks = step.choices
         if min_score is not None:
-            step.dropped = [(p.node.code, p.score) for p in picks if p.score < min_score]
+            step.dropped += [(p.node.code, p.score) for p in picks if p.score < min_score]
             picks = [p for p in picks if p.score >= min_score]
             step.choices = picks
         steps.append(step)

@@ -7,6 +7,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 - **Current step:** M11.2 - E2 run (Gate 2) (M11.1 Built 2026-10-22)
 - **Next step:** M12.1 - GEPA E8 (stretch), then M13.1
 - Plan change 2026-10-20: M13.3 added (ADR-021)
+- **M11.2 must report R4** (ADR-027 addendum): navigator `nav-v2` keeps the top beam of an over-long answer; M11.1 numbers are `nav-v1`; step errors 9 -> 4 (results/m11_nav_trial.json vs results/r4_nav_trial.json)
 
 ## Status board
 
@@ -66,6 +67,11 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1539 | R4 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
+| Navigator trial nav-v2 (same 10 rulings): outcomes candidates / no candidate / step error | 5 / 1 / 4 (nav-v1: 1 / 0 / 9) | R4 | 2026-10-22 | results/r4_nav_trial.json (`make nav-trial NAV_OUT=results/r4_nav_trial.json`, `make nav-check NAV_OUT=...`: gate MET) |
+| Navigator trial nav-v2: model steps; step errors; children dropped by min_score; children truncated by the beam | 39; 4; 50; 0 (nav-v1: 31; 9; 22; n/a) | R4 | 2026-10-22 | results/r4_nav_trial.json |
+| Step errors by kind, nav-v1 -> nav-v2: more than beam / code not offered | 7 -> 0 / 2 -> 4 | R4 | 2026-10-22 | results/m11_nav_trial.json, results/r4_nav_trial.json |
+| Navigator trial nav-v2: tokens in (raw) / tokens in (estimate) / tokens out; seconds | 52944 / 73634 / 5269; 217.853 | R4 | 2026-10-22 | results/r4_nav_trial.json |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1524 | M11.1 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
 | Navigator trial: rulings navigated (seed 1101, ids N346879 ... N361030); outcomes candidates / no candidate / step error | 10; 1 / 0 / 9 | M11.1 | 2026-10-22 | results/m11_nav_trial.json (`make nav-trial`, `make nav-check`: gate MET) |
 | Navigator trial: model steps; step errors; children dropped by min_score 0.5; steps without legal notes (over budget, all 10 root steps) | 31; 9; 22; 10 | M11.1 | 2026-10-22 | results/m11_nav_trial.json |
@@ -184,6 +190,25 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## R4 - beam truncation in the LLM navigator (2026-10-22)
+**Goal:** review item from the M11.1 trial: an answer naming more children than the beam is no longer a step error; the top beam is kept and the rest logged (no status-board row)
+**Gate:** MET - `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs` -> `1539 passed`; `ruff check .` -> `All checks passed!`; `ruff format --check .` -> `77 files already formatted`; `make nav-check` (old file) -> `gate: MET`, `git status --short results` shows only the new r4 file; `make nav-trial NAV_OUT=results/r4_nav_trial.json` -> `outcomes {"candidates": 5, "no_candidate": 1, "step_error": 4}`, `steps 39  step errors 4  dropped children 50  truncated children 0`; `make nav-check NAV_OUT=results/r4_nav_trial.json` -> `gate: MET`. Mutation checks: 10 mutants, all caught (tie-break by code, truncate before min_score, keep bottom, truncated not recorded, search overwrites dropped, ascending score, min_score exclusive, missing version not nav-v1, check against current constants only, call version unchecked). No accuracy was computed or looked at
+**Files:**
+- src/freight_exceptions/tariff_tree.py - `NAV_VERSION = "nav-v2"`, `Step.truncated`, `LLMNavigator.choose` (min_score first, top beam by score, ties by offered order), `nav_version` in each call, `search` appends to `dropped`
+- src/freight_exceptions/navrun.py - `nav_version` in constants, `NAV_V1_CONSTANTS`, check by declared version (none = nav-v1), `truncated` in step records and totals
+- tests/test_navigator.py (9 new, 1 replaced), tests/test_navrun.py (+8); results/r4_nav_trial.json (new); results/m11_nav_trial.json unchanged
+- docs/decisions/ADRs.md - ADR-027 addendum
+**Concepts used:** beam truncation, tie-breaking, behaviour versioning of logs, backward-compatible checks, mutation checks
+**Decisions:** ADR-027 addendum - `nav-v2`; `rule` stays `nav-trial-v1`; unoffered and duplicate codes stay step errors; prompt, model, min_score, beam and note budget unchanged
+**How to run:** `make nav-check`; `make nav-trial NAV_OUT=results/r4_nav_trial.json` (once); `make nav-check NAV_OUT=results/r4_nav_trial.json`; `uv run pytest -v tests/test_navigator.py tests/test_navrun.py`
+**Tests:** added 15 (net), total passing 1539
+**Numbers:** step errors 9 -> 4 on the same 10 rulings; the 7 over-beam errors are gone, `code not offered` rose 2 -> 4; truncated children 0 (the extra children the model named all scored below 0.5, so min_score dropped them: 22 -> 50 dropped); 39 steps vs 31 because more branches got deeper. These are feasibility counts, not accuracy
+**For M11.2 to report:** (1) R4 and `nav-v2` (M11.1 log is `nav-v1`); (2) step errors before and after, by kind; (3) truncated count (0 here) and dropped count (50); (4) the 4 remaining errors are all `code not offered`, left as errors
+**Problems and fixes:** the old provenance test needed the new `nav_version` key. A log without a version and with `nav-v2` calls is rejected, so a version cannot be deleted to pass
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M11.2 - E2 run (Gate 2)
 
 ## M11.1 - LLM navigator (2026-10-22)
 **Phase / milestone:** Phase 2 / M11 LLM tree search, experiment E2

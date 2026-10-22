@@ -259,3 +259,12 @@
   - **Freeze rule:** after the run, nothing changes: prompt, `min_score`, model, beam, note budget, guard constants. If a change is truly needed, bump the prompt version, log why in PROGRESS.md, and M11.2 must report it.
 - **Rejected:** the Claude API (D16/D17); trusting `prompt_eval_count` alone; cutting a note or a prompt to fit (hides what the model saw); memoising answers; hand-picking rulings; computing accuracy in M11.1; tuning the prompt, `min_score` or the budget after seeing outputs.
 - **Consequences:** A 4B model may break the schema or score poorly, and the log shows that as step errors and no candidates, without hiding it. The root step's missing notes probably cost accuracy; M11.2 reports it. Changing `num_ctx` or any guard constant changes the results and needs a new ADR.
+
+### ADR-027 addendum (R4, 2026-10-22) - an answer longer than the beam keeps its top choices
+- **Why:** in the M11.1 trial 7 of 10 rulings ended in a step error because the model named more children than the beam of 2 (`N children named, at most 2 allowed`). The error threw away a ranking the model had already given with scores.
+- **Rule (navigator version `nav-v2`, `tariff_tree.NAV_VERSION`):** in `LLMNavigator.choose`, first drop children below `min_score` (into `Step.dropped`, as before), then keep the top `beam` by the model's own score, ties broken by the order the children were offered. The rest go into the new `Step.truncated` as (code, score). Weak children never count toward the beam and never appear in `truncated`.
+- **Still a step error:** a code that was not offered, a code named twice, a schema failure, a backend error and the context guards. Model errors are not hidden.
+- **Unchanged:** prompt `tree_nav/v2`, model, `min_score` 0.5, beam 2, note budget, guard constants, sample seed. `rule` stays `nav-trial-v1` (the sampling rule did not change).
+- **Versioning:** `nav_version` is in the logged constants and in every step's `call`. `navrun check` checks a log against the constants of the version it declares; a log with no version is `nav-v1` (the M11.1 values are kept in `NAV_V1_CONSTANTS`). `results/m11_nav_trial.json` is unchanged and still passes. The R4 run is `results/r4_nav_trial.json`.
+- **No accuracy** was computed or looked at for this change. M11.2 must report R4: the M11.1 numbers are `nav-v1`, the M11.2 numbers are `nav-v2`, and the step errors before and after.
+

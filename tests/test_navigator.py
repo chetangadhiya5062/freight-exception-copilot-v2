@@ -9,6 +9,7 @@ from freight_exceptions.modelio import BackendUnavailable, FakeBackend
 from freight_exceptions.tariff_tree import (
     DEFAULT_MIN_SCORE,
     NAV_PROMPT,
+    NAV_VERSION,
     NOTE_CHAR_BUDGET,
     PROMPTS,
     KeywordNavigator,
@@ -154,10 +155,81 @@ def test_a_code_named_twice_is_an_error():
     assert res.steps[0].error == "code named twice: '8471'"
 
 
-def test_more_children_than_the_beam_is_an_error():
-    backend = scripted(reply(("8471", 0.9), ("8517", 0.8)))
-    res = search(tree(), FACTS, navigator=LLMNavigator(backend), beam=1)
-    assert res.steps[0].error == "2 children named, at most 1 allowed"
+def wide_tree() -> Node:
+    """Four children offered in the order D, B, A, C (neither code order nor score order)."""
+    return Node(
+        "HTS",
+        "Harmonized Tariff Schedule",
+        children=[Node(c, f"Child {c}") for c in ("D", "B", "A", "C")],
+    )
+
+
+def run_wide(answer: str, beam: int, **kw):
+    backend = FakeBackend(nav_fn=lambda request: answer)
+    return search(wide_tree(), FACTS, navigator=LLMNavigator(backend, **kw), beam=beam)
+
+
+def test_more_children_than_the_beam_keeps_the_top_scores_and_logs_the_rest():
+    res = run_wide(reply(("A", 0.6), ("B", 0.9), ("C", 0.8), ("D", 0.7)), beam=2)
+    (step,) = res.steps
+    assert step.error is None
+    assert [c.node.code for c in step.choices] == ["B", "C"]
+    assert step.truncated == [("D", 0.7), ("A", 0.6)]
+    assert step.dropped == []
+
+
+def test_ties_at_the_beam_edge_keep_the_child_offered_first():
+    # offered D, B, A, C; all tie at 0.8; the answer lists them in yet another order
+    res = run_wide(reply(("A", 0.8), ("C", 0.8), ("B", 0.8), ("D", 0.8)), beam=2)
+    (step,) = res.steps
+    assert [c.node.code for c in step.choices] == ["D", "B"]
+    assert step.truncated == [("A", 0.8), ("C", 0.8)]
+
+
+def test_the_minimum_applies_before_the_beam():
+    res = run_wide(reply(("A", 0.9), ("B", 0.2), ("C", 0.8), ("D", 0.1)), beam=2)
+    (step,) = res.steps
+    assert [c.node.code for c in step.choices] == ["A", "C"]
+    assert step.dropped == [("B", 0.2), ("D", 0.1)]
+    assert step.truncated == []  # weak children are dropped, not truncated
+
+
+def test_weak_children_do_not_use_up_the_beam():
+    res = run_wide(reply(("A", 0.9), ("B", 0.8), ("C", 0.7), ("D", 0.1)), beam=2)
+    (step,) = res.steps
+    assert [c.node.code for c in step.choices] == ["A", "B"]
+    assert step.dropped == [("D", 0.1)]
+    assert step.truncated == [("C", 0.7)]
+
+
+def test_an_answer_within_the_beam_truncates_nothing():
+    res = run_wide(reply(("A", 0.9), ("B", 0.8)), beam=2)
+    assert res.steps[0].truncated == []
+
+
+def test_a_code_not_offered_is_still_an_error_when_the_answer_is_too_long():
+    res = run_wide(reply(("A", 0.9), ("B", 0.8), ("ZZ", 0.7)), beam=2)
+    (step,) = res.steps
+    assert step.error == "code not offered: 'ZZ'"
+    assert step.choices == [] and step.truncated == []
+
+
+def test_a_code_named_twice_is_still_an_error_when_the_answer_is_too_long():
+    res = run_wide(reply(("A", 0.9), ("B", 0.8), ("A", 0.7)), beam=2)
+    assert res.steps[0].error == "code named twice: 'A'"
+    assert res.steps[0].choices == []
+
+
+def test_the_search_keeps_what_the_navigator_dropped_and_truncated():
+    res = run_wide(reply(("A", 0.9), ("B", 0.8), ("C", 0.7), ("D", 0.1)), beam=2)
+    step = res.steps[0]
+    assert step.dropped == [("D", 0.1)] and step.truncated == [("C", 0.7)]
+
+
+def test_the_navigator_version_is_recorded_on_every_call():
+    assert NAV_VERSION == "nav-v2"
+    res = run_wide(reply(("A", 0.9)), beam=2)
+    assert res.steps[0].call["nav_version"] == NAV_VERSION
 
 
 def test_a_backend_error_is_recorded_on_the_step():
@@ -234,6 +306,7 @@ def test_every_step_records_backend_model_digest_prompt_tokens_and_seconds():
             "backend": "fake",
             "model": "fake-model",
             "model_digest": "fake-digest",
+            "nav_version": "nav-v2",
             "prompt_version": "tree_nav/v2",
             "prompt_sha256": load_nav_prompt()[1],
             "tokens_in": step.call["tokens_in"],
