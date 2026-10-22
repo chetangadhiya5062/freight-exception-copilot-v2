@@ -1,6 +1,7 @@
 """Unit tests for the deterministic core. Run:  uv run pytest -v"""
 
 import json
+import shutil
 from datetime import date
 from decimal import Decimal
 
@@ -22,6 +23,7 @@ from freight_exceptions.settlement import (
     mpf,
 )
 from freight_exceptions.tariff_tree import LLMNavigator, ProductFacts, load_tree, search
+from freight_exceptions.workflow import load_scenario
 
 
 def rule(**kw):
@@ -32,12 +34,12 @@ def rule(**kw):
 
 class TestContainers:
     def test_valid_check_digit(self):
-        assert containers.is_valid("MSCU8849201")
-        assert containers.is_valid("MSCU 884920-1")
+        assert containers.is_valid("ZXOU8849202")
+        assert containers.is_valid("ZXOU 884920-2")
 
     def test_invalid_check_digit(self):
-        assert not containers.is_valid("MSCU8849202")
-        assert not containers.is_valid("MSC8849201")
+        assert not containers.is_valid("ZXOU8849203")
+        assert not containers.is_valid("ZXO8849202")
 
 
 class TestRatesAndFees:
@@ -80,6 +82,92 @@ class TestRatesAndFees:
         assert inside.total_duty == Decimal("100.00")
         assert outside.total_duty == Decimal("0.00")
         assert other.total_duty == Decimal("0.00")
+
+
+def _addl(key, rate, origins=None, start=date(2026, 1, 1), end=None):
+    return RateEntry(key, Decimal(rate), start, end, applies_to_origins=origins)
+
+
+class TestAdditionalDuties:
+    on = date(2026, 3, 2)
+
+    def test_float_amount_is_read_as_exact_decimal(self, tmp_path):
+        p = tmp_path / "rates.json"
+        p.write_text(
+            '{"rates": [{"key": "fee:X", "rate": 0.123456789012345678901,'
+            ' "minimum": 33.58, "valid_from": "2026-01-01"}]}',
+            encoding="utf-8",
+        )
+        e = RateTable.load(p).lookup("fee:X", self.on)
+        assert e.rate == Decimal("0.123456789012345678901") and e.minimum == Decimal("33.58")
+
+    def test_scenario_float_amount_is_read_as_exact_decimal(self, scenario_dir, tmp_path):
+        folder = tmp_path / "s"
+        shutil.copytree(scenario_dir, folder)
+        ship = folder / "shipment.json"
+        ship.write_text(
+            ship.read_text(encoding="utf-8").replace(
+                '"entered_value_usd": "150000.00"', '"entered_value_usd": 150000.10'
+            ),
+            encoding="utf-8",
+        )
+        v = load_scenario(folder)["shipment"]["entered_value_usd"]
+        assert v == Decimal("150000.10") and isinstance(v, Decimal)
+
+    @pytest.mark.parametrize(
+        "key", ["addl:8471", "addl::8471", "addl:X:84a1", "addl:X:", "addl:X Y:84"]
+    )
+    def test_bad_key_raises(self, key):
+        with pytest.raises(RateNotFound, match="Bad additional-duty key"):
+            RateTable([_addl(key, "0.1")]).additional_duties("8471500150", self.on, "VN")
+
+    def test_origin_row_beats_all_origins_row(self):
+        t = RateTable([_addl("addl:P:8471", "0.01"), _addl("addl:P:8471", "0.25", ("CN",))])
+        assert [e.rate for e in t.additional_duties("8471500150", self.on, "CN")] == [
+            Decimal("0.25")
+        ]
+        assert [e.rate for e in t.additional_duties("8471500150", self.on, "VN")] == [
+            Decimal("0.01")
+        ]
+        r = duty(
+            RateTable([_addl("duty:8471.50.0150", "0")] + t.entries),
+            "8471.50.0150",
+            Decimal("1000"),
+            self.on,
+            "CN",
+        )
+        assert r.total_duty == Decimal("250.00")
+
+    def test_two_origin_rows_of_one_programme_overlapping_raise(self):
+        t = RateTable(
+            [_addl("addl:P:8471", "0.1", ("CN",)), _addl("addl:P:84", "0.2", ("CN", "VN"))]
+        )
+        with pytest.raises(RateNotFound, match="Ambiguous"):
+            t.additional_duties("8471500150", self.on, "CN")
+
+    def test_two_all_origin_rows_of_one_programme_overlapping_raise(self):
+        t = RateTable(
+            [_addl("addl:P:8471", "0.1"), _addl("addl:P:8471", "0.2", None, date(2026, 3, 2))]
+        )
+        with pytest.raises(RateNotFound, match="Ambiguous"):
+            t.additional_duties("8471500150", self.on, "VN")
+
+    def test_adjacent_windows_do_not_overlap(self):
+        t = RateTable(
+            [
+                _addl("addl:P:8471", "0.1", None, date(2026, 1, 1), date(2026, 3, 1)),
+                _addl("addl:P:8471", "0.2", None, date(2026, 3, 2)),
+            ]
+        )
+        assert [e.rate for e in t.additional_duties("8471500150", self.on, "VN")] == [
+            Decimal("0.2")
+        ]
+
+    def test_different_programmes_stack(self):
+        t = RateTable([_addl("addl:A:8471", "0.1"), _addl("addl:B:84", "0.05", ("VN",))])
+        assert sum(e.rate for e in t.additional_duties("8471500150", self.on, "VN")) == Decimal(
+            "0.15"
+        )
 
 
 class TestDemurrage:

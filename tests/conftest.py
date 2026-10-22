@@ -35,7 +35,7 @@ def fixtures_dir() -> Path:
 
 @pytest.fixture(scope="session")
 def scenario_dir(data_dir: Path) -> Path:
-    return data_dir / "scenario_mscu8849201"
+    return data_dir / "scenario_zxou8849202"
 
 
 @pytest.fixture(scope="session")

@@ -10,7 +10,7 @@ from freight_exceptions.orm import AuditEventRow, CaseRow, ExecutionRow
 from freight_exceptions.repositories import AuditRepository, RateRepository
 from freight_exceptions.workflow import MockToolServer, idempotency_key
 
-BODY = {"case_ref": "CASE-0001", "scenario": "scenario_mscu8849201"}
+BODY = {"case_ref": "CASE-0001", "scenario": "scenario_zxou8849202"}
 LICENCE = "BRK-TEST-0001"  # synthetic licence id
 ACTIONS = [
     "request_bl_correction",
@@ -350,7 +350,7 @@ def test_pending_execution_is_not_retried(client, session, tools):
 # ------------------------------------------------------------------ end to end
 
 
-def test_end_to_end_mscu8849201_resolves(client, session, tools):
+def test_end_to_end_zxou8849202_resolves(client, session, tools):
     for i in range(4):
         assert _approve(client, i).status_code == 201
     for i in range(4):

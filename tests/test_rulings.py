@@ -493,8 +493,30 @@ def test_hand_check_rejects_other_rulings(tmp_path, records):
     path.write_text(path.read_text().replace(sample(records)[0].ruling, "N399999"))
     assert hand_check(path, records) == (
         0,
-        ["rows do not match the seeded sample; run make rulings-sample"],
+        ["N399999: not in the data; run make rulings-sample"],
     )
+
+
+def test_hand_check_needs_ten_distinct_rows(tmp_path, records):
+    path = tmp_path / "hand.csv"
+    write_sample(path, records)
+    lines = path.read_text().splitlines()
+    path.write_text("\n".join(lines[:-1]) + "\n")
+    assert hand_check(path, records)[1] == ["need 10 distinct rulings, found 9 rows"]
+    path.write_text("\n".join([*lines[:-1], lines[1]]) + "\n")
+    assert hand_check(path, records)[1] == ["need 10 distinct rulings, found 10 rows"]
+
+
+def test_hand_check_sample_survives_a_new_ruling(tmp_path, records):
+    path = tmp_path / "hand.csv"
+    write_sample(path, records)
+    fill(path)
+    before = [r["ruling"] for r in csv.DictReader(path.open())]
+    extra = records[0].model_copy(update={"ruling": "N100000"})
+    grown = [*records, extra]
+    assert hand_check(path, grown) == (10, [])
+    assert [r["ruling"] for r in csv.DictReader(path.open())] == before
+    assert hand_check(path, records) == (10, [])
 
 
 def test_check_cli_exit_codes(tmp_path, data_file, records, capsys):

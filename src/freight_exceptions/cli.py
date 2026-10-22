@@ -1,7 +1,7 @@
 """Command line entry point.
 
-    python -m freight_exceptions.cli data/scenario_mscu8849201
-    python -m freight_exceptions.cli data/scenario_mscu8849201 --demo-approve --out out
+    python -m freight_exceptions.cli data/scenario_zxou8849202
+    python -m freight_exceptions.cli data/scenario_zxou8849202 --demo-approve --out out
     python -m freight_exceptions.cli --import-rates   # data/rates.json -> rates table (POSTGRES_*)
 
 Writes a Markdown case report and a hash-chained audit log (JSON lines).
@@ -114,7 +114,7 @@ def import_rates(session: Session, path: Path) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Run the freight exception vertical slice")
-    ap.add_argument("scenario", nargs="?", default=str(ROOT / "data" / "scenario_mscu8849201"))
+    ap.add_argument("scenario", nargs="?", default=str(ROOT / "data" / "scenario_zxou8849202"))
     ap.add_argument("--as-of", default=None, help="evaluation date (YYYY-MM-DD)")
     ap.add_argument(
         "--demo-approve",

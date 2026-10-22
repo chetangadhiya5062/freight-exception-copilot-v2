@@ -159,6 +159,18 @@
 - **Consequences:** 405 nodes (253 leaves, 89 groups) and 77 notes. The tree holds the 2026-10-09 edition plus the one dated change, so a ruling code that an earlier edition had and Revision 21 lacks needs a new change record; `make hts-check` fails loudly then. The snapshot is the official text on 2026-10-17 and is committed (about 130 KB). A newer edition means a new fetch and a diff of the tree. The change record is verified by PDF text from hts.usitc.gov, not by a machine-readable archive.
 
 
+## ADR-023 - Latest approval decision by time, origin-specific duty rows win, hand-check sample fixed by its file
+- **Status:** accepted (2026-10-22)
+- **Context:** The 17 Oct review found that `execute` accepted any approval row as an approval, so a later reject did not revoke an approve, that an unknown decision word was stored, and that the first write could happen before a later action's payload hash was checked (B4, B5). Floats could enter money through `json.loads` (B16, rule 1). An all-origins additional-duty row overlapping an origin-specific row of the same programme was added on top of it. The rulings hand-check sample was redrawn from the whole set, so adding a ruling would change which 10 had been checked (B25).
+- **Decision:**
+  - **Approvals:** only `approve` and `reject` are accepted. Each approval carries `decided_at` (timezone-aware) and an `id`. For each action the latest decision by `(decided_at, id)`, not by list order, decides; a reject after an approve revokes it. `execute` checks the payload hash of every approved action before the state moves to EXECUTING and before any write, so one bad hash means zero writes.
+  - **Money:** `RateTable.load` and `load_scenario` parse JSON with `parse_float=Decimal`.
+  - **Additional duties:** the key must be `addl:<programme>:<hts prefix>`, else `RateNotFound`. Within a programme a row for the origin beats an all-origins row; two rows of the same programme and specificity that overlap on the date raise `RateNotFound`. The database path builds the same `RateTable`, so file and database stay equivalent.
+  - **Hand check:** the sample is the ten ids in the hand-check CSV itself, each checked to exist in the set; `sample` is used only to draw it the first time.
+  - **Golden scenario:** now `scenario_zxou8849202` with ZX-prefixed codes and an "Example" consignee; no real carrier or company name.
+- **Rejected:** taking the list order as time (a replay or an import can reorder rows); ignoring unknown decisions silently; adding every matching additional-duty row (double charges); redrawing the sample (it would invalidate a hand check already done).
+- **Consequences:** `Approval` has two new fields with defaults. The API already allows one decision per action, so its behaviour is unchanged. The M06 generator hash and every committed result are unchanged.
+
 ## ADR-022 - A dead backend aborts the run; run config and the E1 report bind to the tuned run
 - **Status:** accepted (2026-10-21); amends ADR-017 and ADR-018
 - **Context:** The 17 Oct review found that a refused connection or an HTTP 5xx was written as an ordinary page error (an outage would fill a run with error pages), that `run_config.json` left out settings that change the output, that E1 did not check image size and box mode page by page, and that the report did not tie the candidate to the model the size was tuned on.

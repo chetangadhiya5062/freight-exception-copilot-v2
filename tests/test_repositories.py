@@ -110,10 +110,10 @@ def test_orm_metadata_matches_migrated_schema(engine):
 
 def test_case_add_and_get(session):
     repo = CaseRepository(session)
-    row = repo.add("CASE-1", "new", "MSCU8849201")
+    row = repo.add("CASE-1", "new", "ZXOU8849202")
     assert isinstance(row.id, int)
     got = repo.get("CASE-1")
-    assert (got.id, got.state, got.container_no) == (row.id, "new", "MSCU8849201")
+    assert (got.id, got.state, got.container_no) == (row.id, "new", "ZXOU8849202")
     assert got.created_at is not None
 
 

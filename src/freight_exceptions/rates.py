@@ -7,11 +7,14 @@ A missing rate raises RateNotFound: the calculation stops rather than guessing.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Optional
+
+_ADDL_KEY = re.compile(r"addl:([A-Za-z0-9_]+):([0-9.]+)")
 
 
 class RateNotFound(LookupError):
@@ -53,7 +56,7 @@ class RateTable:
 
     @staticmethod
     def load(path: str | Path) -> "RateTable":
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        raw = json.loads(Path(path).read_text(encoding="utf-8"), parse_float=Decimal)
         entries = []
         for r in raw["rates"]:
             entries.append(
@@ -82,11 +85,26 @@ class RateTable:
 
     def additional_duties(self, hts10: str, on: date, origin: str) -> list[RateEntry]:
         """Chapter-99-style additional duties keyed as 'addl:<program>:<hts prefix>'."""
-        out = []
+        by_programme: dict[str, list[RateEntry]] = {}
         for e in self.entries:
             if not e.key.startswith("addl:"):
                 continue
-            _, _program, prefix = e.key.split(":", 2)
+            m = _ADDL_KEY.fullmatch(e.key)
+            if m is None:
+                raise RateNotFound(
+                    f"Bad additional-duty key {e.key!r}: need addl:<programme>:<hts prefix>"
+                )
+            programme, prefix = m.groups()
             if hts10.replace(".", "").startswith(prefix.replace(".", "")) and e.covers(on, origin):
-                out.append(e)
+                by_programme.setdefault(programme, []).append(e)
+        out = []
+        for programme, rows in by_programme.items():
+            specific = [e for e in rows if e.applies_to_origins is not None]
+            chosen = specific or rows  # a row for the origin beats an all-origins row
+            if len(chosen) > 1:
+                raise RateNotFound(
+                    f"Ambiguous: {len(chosen)} additional-duty rows for programme {programme!r} "
+                    f"on {on.isoformat()} (origin={origin})"
+                )
+            out += chosen
         return out

@@ -2,7 +2,7 @@
 
     uv run python -m freight_exceptions.synth --seed 42 --count 200 --out data/synthetic/v1
 
-Each bundle has the folder layout of data/scenario_mscu8849201 plus an arrival notice and a
+Each bundle has the folder layout of data/scenario_zxou8849202 plus an arrival notice and a
 ground_truth.json. 60 % of bundles are clean (some with a negative control), 40 % carry one
 injected error. Same seed and count give byte-identical files; MANIFEST.sha256 lists every
 file's hash, and the hash of the manifest is the data-set hash.

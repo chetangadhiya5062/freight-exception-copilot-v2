@@ -11,7 +11,7 @@ from freight_exceptions.cli import import_rates
 from freight_exceptions.orm import AuditEventRow
 from freight_exceptions.repositories import AuditRepository, RateRepository
 
-BODY = {"case_ref": "CASE-0001", "scenario": "scenario_mscu8849201"}
+BODY = {"case_ref": "CASE-0001", "scenario": "scenario_zxou8849202"}
 
 
 def _client(session, data_dir) -> TestClient:
@@ -54,7 +54,7 @@ def test_create_case(client):
     assert r.headers["location"] == "/cases/CASE-0001"
     body = r.json()
     assert body["case_ref"] == "CASE-0001"
-    assert body["container_no"] == "MSCU8849201"
+    assert body["container_no"] == "ZXOU8849202"
     assert body["state"] == "AWAITING_APPROVAL"
     assert body["finding_count"] == 3
     assert body["created_at"]
@@ -105,7 +105,7 @@ def test_audit_chain_written_and_intact(client, session):
     ]
     assert _audit(session)[0].data == {
         "case_ref": "CASE-0001",
-        "scenario": "scenario_mscu8849201",
+        "scenario": "scenario_zxou8849202",
         "as_of": "2026-10-07",
     }
     assert AuditRepository(session).verify() == (True, None)
@@ -127,15 +127,15 @@ def test_duplicate_case_ref_409(client):
     [
         {},
         {"case_ref": "CASE-0001"},
-        {"scenario": "scenario_mscu8849201"},
-        {"case_ref": "", "scenario": "scenario_mscu8849201"},
-        {"case_ref": "CASE-0001", "scenario": "scenario_mscu8849201", "extra": 1},
-        {"case_ref": 12, "scenario": "scenario_mscu8849201"},
+        {"scenario": "scenario_zxou8849202"},
+        {"case_ref": "", "scenario": "scenario_zxou8849202"},
+        {"case_ref": "CASE-0001", "scenario": "scenario_zxou8849202", "extra": 1},
+        {"case_ref": 12, "scenario": "scenario_zxou8849202"},
         {"case_ref": "CASE-0001", "scenario": "../data"},
         {"case_ref": "CASE-0001", "scenario": "scenario_../../etc"},
         {"case_ref": "CASE-0001", "scenario": "/etc/passwd"},
         {"case_ref": "CASE-0001", "scenario": "Scenario_X"},
-        {"case_ref": "CASE-0001", "scenario": "scenario_mscu8849201", "as_of": "07/10/2026"},
+        {"case_ref": "CASE-0001", "scenario": "scenario_zxou8849202", "as_of": "07/10/2026"},
     ],
 )
 def test_invalid_body_422(client, body):
@@ -184,7 +184,7 @@ def test_empty_rate_table_escalates(session, data_dir):
 
 def test_missing_documents_waits(session, data_dir, tmp_path):
     folder = tmp_path / "scenario_nodocs"
-    shutil.copytree(data_dir / "scenario_mscu8849201", folder)
+    shutil.copytree(data_dir / "scenario_zxou8849202", folder)
     for p in (folder / "documents").glob("*.json"):
         p.unlink()
     shutil.copy(data_dir / "tariff_tree_subset.json", tmp_path)

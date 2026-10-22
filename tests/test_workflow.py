@@ -1,7 +1,7 @@
 """End-to-end workflow tests: state machine, approval rules, idempotency, verification."""
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -98,6 +98,77 @@ def test_replaying_execution_is_idempotent(case):
     assert len(tools.applied) == 1
 
 
+T0 = datetime(2026, 10, 7, 9, 0, tzinfo=timezone.utc)
+
+
+def test_reject_after_approve_revokes_it(case):
+    i = idx(case, "update_erp_status")
+    approve(case, i, "alice", "coordinator", decided_at=T0)
+    approve(case, i, "alice", "coordinator", "reject", decided_at=T0 + timedelta(minutes=1))
+    tools = MockToolServer()
+    with pytest.raises(ApprovalError, match="nothing approved"):
+        execute(case, tools)
+    assert tools.calls == [] and case.state == State.AWAITING_APPROVAL
+
+
+def test_approve_after_reject_allows_the_write(case):
+    i = idx(case, "update_erp_status")
+    approve(case, i, "alice", "coordinator", "reject", decided_at=T0)
+    approve(case, i, "alice", "coordinator", decided_at=T0 + timedelta(minutes=1))
+    tools = MockToolServer()
+    execute(case, tools)
+    assert len(tools.applied) == 1
+
+
+def test_latest_decision_is_by_time_not_list_order(case):
+    i, j = idx(case, "update_erp_status"), idx(case, "send_dd_dispute")
+    approve(case, i, "alice", "coordinator", "reject", decided_at=T0 + timedelta(minutes=5))
+    approve(case, i, "alice", "coordinator", decided_at=T0)
+    approve(case, j, "fay", "finance", decided_at=T0 + timedelta(minutes=5))
+    approve(case, j, "fay", "finance", "reject", decided_at=T0)
+    tools = MockToolServer()
+    execute(case, tools)
+    assert [t for t, _ in tools.calls] == ["send_dd_dispute"]
+
+
+def test_same_time_later_id_wins(case):
+    i = idx(case, "update_erp_status")
+    approve(case, i, "alice", "coordinator", decided_at=T0)
+    approve(case, i, "alice", "coordinator", "reject", decided_at=T0)
+    with pytest.raises(ApprovalError, match="nothing approved"):
+        execute(case, MockToolServer())
+
+
+def test_unknown_decision_is_refused(case):
+    before = len(case.audit.entries)
+    with pytest.raises(ApprovalError, match="decision"):
+        approve(case, idx(case, "update_erp_status"), "alice", "coordinator", "maybe")
+    assert case.approvals == [] and len(case.audit.entries) == before
+
+
+def test_naive_decision_time_is_refused(case):
+    with pytest.raises(ApprovalError, match="timezone"):
+        approve(
+            case,
+            idx(case, "update_erp_status"),
+            "a",
+            "coordinator",
+            decided_at=datetime(2026, 1, 1),
+        )
+
+
+def test_one_bad_hash_among_approvals_writes_nothing(case):
+    i, j = idx(case, "update_erp_status"), idx(case, "send_dd_dispute")
+    approve(case, i, "alice", "coordinator")
+    approve(case, j, "fay", "finance")
+    case.proposal.actions[j].payload["amount"] = "1.00"  # tampering with the later action
+    tools = MockToolServer()
+    with pytest.raises(ApprovalError, match="changed after approval"):
+        execute(case, tools)
+    assert tools.calls == [] and case.executions == {}
+    assert case.state == State.AWAITING_APPROVAL
+
+
 def test_illegal_transition(case):
     with pytest.raises(InvalidTransition):
         case.move(State.RESOLVED)
@@ -105,7 +176,7 @@ def test_illegal_transition(case):
 
 def test_missing_document_waits(scenario, rates, data_dir):
     scenario["documents"] = [d for d in scenario["documents"] if d.doc_type != "house_bl"]
-    c = Case("CASE-W", "MSCU8849201", "CUSTOMS_HOLD")
+    c = Case("CASE-W", "ZXOU8849202", "CUSTOMS_HOLD")
     investigate(c, scenario, rates, data_dir / "tariff_tree_subset.json", date(2026, 10, 7))
     assert c.state == State.WAITING_DOCS
     assert c.context["missing_docs"] == ["house_bl"]

@@ -1,8 +1,8 @@
 {"doc_id": "HBL-SGN-55120", "doc_type": "house_bl", "extractor": "synthetic-v1",
  "fields": {
-  "container_no": {"value": "MSCU8849201", "page": 1, "bbox": [300, 400, 420, 414], "confidence": 0.99},
+  "container_no": {"value": "ZXOU8849202", "page": 1, "bbox": [300, 400, 420, 414], "confidence": 0.99},
   "quantity": {"value": 40, "page": 1, "bbox": [430, 400, 460, 414], "confidence": 0.98},
   "gross_weight_kg": {"value": 1480, "page": 1, "bbox": [470, 400, 530, 414], "confidence": 0.95},
-  "consignee": {"value": "ACME DATA CENTERS, INC", "page": 1, "bbox": [60, 150, 280, 164], "confidence": 0.98},
+  "consignee": {"value": "EXAMPLE DATA CENTERS, INC", "page": 1, "bbox": [60, 150, 280, 164], "confidence": 0.98},
   "country_of_origin": {"value": "VN", "page": 1, "bbox": [60, 220, 120, 234], "confidence": 0.97}
  }}

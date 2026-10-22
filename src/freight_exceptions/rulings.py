@@ -479,9 +479,16 @@ def hand_check(path: Path, records: list[Ruling]) -> tuple[int, list[str]]:
     if not path.exists():
         return 0, [f"{path} missing; run make rulings-sample"]
     rows = _read_hand(path)
-    expected = sample(records)
-    if [r["ruling"] for r in rows] != [r.ruling for r in expected]:
-        return 0, ["rows do not match the seeded sample; run make rulings-sample"]
+    # The sample is the ids listed in the file itself (drawn once by `sample`); redrawing it from
+    # the whole set would change it whenever a ruling is added.
+    ids = [row["ruling"] for row in rows]
+    if len(ids) != SAMPLE_SIZE or len(set(ids)) != SAMPLE_SIZE:
+        return 0, [f"need {SAMPLE_SIZE} distinct rulings, found {len(ids)} rows"]
+    by_id = {r.ruling: r for r in records}
+    absent = [i for i in ids if i not in by_id]
+    if absent:
+        return 0, [f"{i}: not in the data; run make rulings-sample" for i in absent]
+    expected = [by_id[i] for i in ids]
     filled, errors = 0, []
     for row, r in zip(rows, expected, strict=True):
         if (row["hts_code"], row["source_url"]) != (r.hts_code, r.source_url):

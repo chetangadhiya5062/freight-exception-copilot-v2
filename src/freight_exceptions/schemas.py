@@ -18,7 +18,7 @@ class CaseCreate(BaseModel):
     scenario: str = Field(
         pattern=SCENARIO_PATTERN,
         description="Name of a synthetic scenario folder under data/",
-        examples=["scenario_mscu8849201"],
+        examples=["scenario_zxou8849202"],
     )
     as_of: Optional[date] = Field(
         default=None, description="Evaluation date; defaults to the scenario's as_of"

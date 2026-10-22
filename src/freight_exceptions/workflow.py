@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from enum import Enum
 from pathlib import Path
@@ -75,6 +75,11 @@ class Approval:
     decision: str  # approve | reject
     payload_hash: str
     licence_id: Optional[str] = None
+    decided_at: Optional[datetime] = None
+    id: int = 0
+
+
+DECISIONS = ("approve", "reject")
 
 
 # ------------------------------------------------------------------ mock tools
@@ -140,10 +145,10 @@ def load_scenario(folder: str | Path) -> dict:
     folder = Path(folder)
 
     def read(name: str) -> Any:
-        return json.loads((folder / name).read_text(encoding="utf-8"))
+        return json.loads((folder / name).read_text(encoding="utf-8"), parse_float=Decimal)
 
     docs = [
-        Document.from_json(json.loads(p.read_text(encoding="utf-8")))
+        Document.from_json(json.loads(p.read_text(encoding="utf-8"), parse_float=Decimal))
         for p in sorted((folder / "documents").glob("*.json"))
     ]
     return {
@@ -356,26 +361,52 @@ def approve(
     role: str,
     decision: str = "approve",
     licence_id: Optional[str] = None,
+    decided_at: Optional[datetime] = None,
 ) -> Approval:
     if case.state != State.AWAITING_APPROVAL:
         raise ApprovalError(f"case is {case.state.value}, not awaiting approval")
+    if decision not in DECISIONS:
+        raise ApprovalError(f"decision must be one of {DECISIONS}, got {decision!r}")
+    if decided_at is None:
+        decided_at = datetime.now(timezone.utc)
+    if decided_at.tzinfo is None:
+        raise ApprovalError("decided_at must carry a timezone")
     action = case.proposal.actions[action_index]
     check_approver(action.action_type, action.risk, action.required_role, role, licence_id)
-    a = Approval(action_index, approver, role, decision, payload_hash(action.payload), licence_id)
+    a = Approval(
+        action_index,
+        approver,
+        role,
+        decision,
+        payload_hash(action.payload),
+        licence_id,
+        decided_at,
+        len(case.approvals) + 1,
+    )
     case.approvals.append(a)
     case.audit.append(case.case_id, approver, "approval", a.__dict__)
     return a
 
 
 def execute(case: Case, tools: MockToolServer) -> Case:
-    approved = {a.action_index: a for a in case.approvals if a.decision == "approve"}
+    latest: dict[int, Approval] = {}
+    for a in case.approvals:
+        if a.decided_at is None:
+            raise ApprovalError(f"approval {a.id} of action {a.action_index} has no decided_at")
+        if a.decision not in DECISIONS:
+            raise ApprovalError(f"approval {a.id} has unknown decision {a.decision!r}")
+        cur = latest.get(a.action_index)
+        if cur is None or (a.decided_at, a.id) > (cur.decided_at, cur.id):
+            latest[a.action_index] = a
+    approved = {i: a for i, a in latest.items() if a.decision == "approve"}
     if not approved:
         raise ApprovalError("nothing approved")
-    case.move(State.EXECUTING, "workflow", f"{len(approved)} approved actions")
     for idx, appr in sorted(approved.items()):
-        action = case.proposal.actions[idx]
-        if payload_hash(action.payload) != appr.payload_hash:
+        if payload_hash(case.proposal.actions[idx].payload) != appr.payload_hash:
             raise ApprovalError(f"payload of action {idx} changed after approval")
+    case.move(State.EXECUTING, "workflow", f"{len(approved)} approved actions")
+    for idx in sorted(approved):
+        action = case.proposal.actions[idx]
         key = idempotency_key(case.case_id, action.action_type, action.payload)
         result = run_write(
             tools,

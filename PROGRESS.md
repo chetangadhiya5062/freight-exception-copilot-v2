@@ -4,7 +4,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M10.1 - Keyword and BM25. R1a done; R1b next
+- **Current step:** M10.1 - Keyword and BM25. R1 done (R1a, R1b)
 - **Next step:** M10.2 - Vector baseline
 - Plan change 2026-10-20: M13.3 added (ADR-021)
 
@@ -161,6 +161,15 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 
+## R1b - review fixes (approvals, money, hygiene) (2026-10-22)
+**Goal:** B4/B5 approvals, B16 no float money, B25 hand-check sample, golden scenario names, rule 9, M09.1 log trim (no status-board row)
+**Gate:** MET - `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs` -> 1382 passed, 0 skipped; ruff check and format clean; `git status --short results data/rulings data/synthetic` empty; golden amounts and every settlement test unchanged
+**Files:** workflow.py (latest decision by decided_at then id, hash check of all approvals before the first write, only approve/reject), rates.py (`parse_float=Decimal`, key shape, origin-specific beats all-origins, same-level overlap raises), rulings.py (`hand_check` uses the CSV's ids), data/scenario_zxou8849202 (renamed, ZX codes, Example consignee), CLAUDE.md rule 9, ADR-023, tests (+21)
+**Decisions:** ADR-023; the DB path builds the same `RateTable`, so `test_additional_duties_equivalent_to_rates_json` is unchanged and passes; old MSCU/MEDU/Acme text stays only in dated log rows, ADRs and docs/design.md
+**Tests:** added 21, total passing 1382
+**Problems and fixes:** the house B/L held an upper-case "ACME" consignee that a case-sensitive search missed; `CONSIGNEE_MISMATCH` test caught it. A second pytest run in parallel on the same database gave 958 errors; a single run is clean
+**Next step:** M10.1 - Keyword and BM25
+
 ## R1a - review fixes (extraction and E1) (2026-10-21)
 **Goal:** B1 outage aborts the run; B18 full run_config; B19 and B20 E1 guards; real api cost; commit.sh needs the DB; `.env.*` ignored (no status-board row)
 **Gate:** MET - `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> 1361 passed, 0 skipped; ruff check and format clean; `git status results data` empty; the committed E1 run passes the new checks and gives the same numbers
@@ -248,61 +257,15 @@ All of these are recorded in ADR-020.
 **Next step:** M10.1 - Keyword and BM25
 
 ## M09.1 - CBP rulings test set (2026-10-17)
-**Phase / milestone:** Phase 2 / M09 Tariff test set
-**Goal:** 50 to 100 public CBP rulings in JSONL (description, correct code, source link) as answer keys for E2
-**Gate:** Every ruling has a source link; you checked 10 by hand - MET (evidence, 2026-10-17, after Chetan filled in data/rulings/cbp_v1_hand_check.csv with all 10 rows `yes,yes,2026-10-17`: `make rulings-check` -> `rulings: 83 (need 50-100)`, `with source link: 83/83`, `per heading: 8443 5, 8471 14, 8473 12, 8504 14, 8517 14, 8528 10, 8544 14`, `data: OK`, `hand check: 10/10 filled, complete (data/rulings/cbp_v1_hand_check.csv)`, exit 0). Earlier evidence: `make rulings` -> `kept 83 rulings in 96 requests`, `dropped for code leaks: 0`, `sha256 cae9fdb85969d26cf1b21f1b70aec75fa746b176b9903dab59cf73b2b2936a98`. A second `make rulings` gave the same sha256 for the JSONL and for the collect report (`355bbb0d…`), and `cmp` -> `IDENTICAL_JSONL`, `IDENTICAL_REPORT`. `make rulings-sample` wrote 10 seeded rulings: N328363, N340288, N345404, N345694, N345860, N350043, N351474, N352935, N360409, N363912. `make rulings-check` -> `rulings: 83 (need 50-100)`, `with source link: 83/83`, `per heading: 8443 5, 8471 14, 8473 12, 8504 14, 8517 14, 8528 10, 8544 14`, `data: OK`, `hand check: 0/10 filled, pending Chetan`, exit 1 (before the hand check). 11 records were compared with raw CROSS texts: 9 are in the set, and all 9 are verbatim, with a matching SHA-256, the code in the text and the right date. The 2 others were correctly left out (superseded, garbled). Tests: `REQUIRE_DB=1 uv run --env-file .env pytest -q --cov` -> `1278 passed`; coverage rulings.py 94%, settlement+rates `TOTAL 147 0 40 0 100%` exit 0; ruff `All checks passed!`, `63 files already formatted`. Mutation checks: 8 mutants, all caught:
-
-| Mutant | Tests failing |
-| --- | --- |
-| stop cue removed | 9 |
-| undotted leak forms dropped | 9 |
-| procedural skip removed | 9 |
-| unseeded sample | 3 |
-| source_url equality dropped | 2 |
-| Ch. 98/99 filter dropped | 2 |
-| superseded not tracked | 2 |
-| no pause between requests | 1 |
-
-**Files:**
-- src/freight_exceptions/rulings.py: polite read-only CROSS client, the fixed selection rule, verbatim excerpt, leak/contact/name/garble/superseded skips, offline check, seeded sample, hand check, CLI
-- tests/test_rulings.py: 74 offline tests with synthetic CROSS answers
-- data/rulings/cbp_v1.jsonl: 83 public rulings (subject, product text, code, source link, text hash; no names)
-- data/rulings/cbp_v1_collect.json: rule, per-heading counts, skip reasons, sha256
-- data/rulings/cbp_v1_hand_check.csv: the seeded 10, for Chetan to fill in
-- Makefile: rulings, rulings-sample, rulings-check
-- README.md
-- docs/decisions/ADRs.md: ADR-019
-
-**Concepts used:** public API client, pre-registered selection rule, answer leakage, verbatim excerpt, data minimisation, seeded sample, JSONL
-**Decisions:**
-- **Collection:** collected by code from the public CROSS JSON API. Chetan chose this: it is fast and the codes are copied exactly. Hand collection was rejected.
-- **Scope:** electronics headings only (8443, 8471, 8473, 8504, 8517, 8528, 8544). Chetan chose this so that the M09.2 tree stays small. A broad set across many chapters was rejected.
-- **Search:** search by `8471*`. A bare `8471` matches only uncoded mentions.
-- **Description:** the ruling's own sentences up to the first classification cue. A model paraphrase was rejected.
-- **Skips:** leaks and names cause a skip, never an edit. The code-leak rule also covers the ruling's own heading as a whole word and its 6-, 8- and 10-digit code without dots (Chetan's request).
-- **Brand names:** company and brand names in product text are kept as product facts.
-- **Hand check:** the 10 are picked by `random.Random(42)`, so they cannot be cherry-picked.
-
-All of these are recorded in ADR-019.
-**How to run:**
-1. `make rulings` (network, about 2.5 min, 1 request/s)
-2. `make rulings-sample`
-3. Open each `source_url` in `data/rulings/cbp_v1_hand_check.csv` and set `description_ok` and `code_ok` (yes/no) and `checked_on` (YYYY-MM-DD).
-4. `make rulings-check` (exit 0 when 10/10 are filled and all say yes)
-5. Run the tests: `uv run pytest -v tests/test_rulings.py`
-
+**Goal:** (Phase 2 / M09) 50 to 100 public CBP rulings in JSONL (description, correct code, source link) as answer keys for E2
+**Gate:** Every ruling has a source link; you checked 10 by hand - MET (evidence 2026-10-17: `make rulings-check` -> `rulings: 83`, `with source link: 83/83`, `per heading: 8443 5, 8471 14, 8473 12, 8504 14, 8517 14, 8528 10, 8544 14`, `data: OK`, `hand check: 10/10 filled, complete`, exit 0; `make rulings` twice -> identical sha256 `cae9fdb8…` for the JSONL, `IDENTICAL_JSONL`, `IDENTICAL_REPORT`; 96 requests, 0 dropped for code leaks; 9 records compared with raw CROSS texts, all verbatim; 8 mutants all caught; `REQUIRE_DB=1 uv run --env-file .env pytest -q --cov` -> `1278 passed`, rulings.py 94%)
+**Files:** `src/freight_exceptions/rulings.py`, `tests/test_rulings.py` (74 tests), `data/rulings/cbp_v1.jsonl`, `cbp_v1_collect.json`, `cbp_v1_hand_check.csv`, Makefile (rulings, rulings-sample, rulings-check); full original entry with the mutant table in commit 1f1f7e6; run `make rulings`, `make rulings-sample`, fill in the CSV by hand, `make rulings-check`, `uv run pytest -v tests/test_rulings.py`
+**Decisions:** collect by code from the public CROSS API (hand collection rejected); electronics headings only; description = the ruling's own sentences up to the first classification cue; leaks and names cause a skip, never an edit; hand-check sample seeded `random.Random(42)` (see ADR-019, ADR-023)
 **Tests:** added 74, total passing 1278
-**Numbers:** 83 rulings; 83/83 with a source link; per heading 5/14/12/14/14/10/14; 176 candidates, 89 fetched, 96 requests; 0 dropped for code leaks; skips: too long 5, superseded 1, garbled 1; 2 identical collects; hand check 10/10 (checked by Chetan on CROSS, 2026-10-17)
-**Problems and fixes:**
-- The CROSS term `8443` found 1-3 qualifying rulings per heading, because it matches whole tokens only. The search now uses `8443*`.
-- In the first run, the excerpt for N328827 was its correction notice, and N363912 started at "A.Phillips Industries Inc." because initials split sentences. Correction and returned-sample sentences now count as procedural, an initial no longer ends a sentence, and the replaced N328251 is dropped as superseded.
-- N361336 is scrambled by PDF conversion. A garbled_text rule now drops it (4 or more distinct glued words).
-- In "NetherlandsDear", the salutation had no word boundary. The salutation pattern no longer requires one.
-- Some kept texts still carry CROSS conversion faults, such as "aspart numbers".
-- 8443 has only 5 qualifying rulings and 8528 has 10.
-**Time:** -
+**Numbers:** 83 rulings, 83/83 source links, 176 candidates, 89 fetched, skips: too long 5, superseded 1, garbled 1; hand check 10/10 (Chetan, 2026-10-17)
+**Problems and fixes:** CROSS term `8443` needed `8443*`; correction notices, initials and a garbled PDF text (N361336) got new skip rules; 8443 has only 5 qualifying rulings
 **Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
-**Next step:** M09.2 - HTS subtree expansion (M08.2 is finished after `make e1-test`)
+**Next step:** M09.2 - HTS subtree expansion
 
 ## M08.2 - E1 evaluation (2026-10-16)
 **Phase / milestone:** Phase 2 / M08 Extraction, experiment E1
