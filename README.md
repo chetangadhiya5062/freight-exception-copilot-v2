@@ -56,31 +56,25 @@ Outputs go to `out/CASE-0001_report.md` and `out/CASE-0001_audit.jsonl`.
 
 ## Plugging in an LLM (optional)
 
-`tariff_tree.LLMNavigator` takes any function `complete(prompt) -> str` that returns
-JSON. Example with the Anthropic SDK (`pip install anthropic`, set `ANTHROPIC_API_KEY`):
+`tariff_tree.LLMNavigator` calls a model only through `modelio.get_nav_backend(env)`; the
+backend is chosen by `NAV_BACKEND` (`ollama` local first; `anthropic` stays off unless
+`ANTHROPIC_ENABLED=1`). See `.env.example` for the `NAV_*` and `OLLAMA_NAV_*` settings.
 
 ```python
-import anthropic, json
+import os
+from freight_exceptions.modelio import get_nav_backend
 from freight_exceptions.tariff_tree import LLMNavigator, load_tree, search, ProductFacts
-
-client = anthropic.Anthropic()
-
-
-def complete(prompt):
-    msg = client.messages.create(
-        model="<your-model-id>", max_tokens=400, messages=[{"role": "user", "content": prompt}]
-    )
-    return msg.content[0].text
-
 
 res = search(
     load_tree("data/tariff_tree_subset.json"),
-    ProductFacts("rack-mount server ...", {"portable": False, "unit_weight_kg": 46}),
-    navigator=LLMNavigator(complete),
+    ProductFacts("rack-mount server ..."),
+    navigator=LLMNavigator(get_nav_backend(os.environ)),
 )
+for step in res.steps:  # backend, model, digest, prompt version and sha, tokens, seconds
+    print(step.parent, step.error, step.call)
 ```
 
-Code still enforces the constraint checks. An LLM cannot bring back a branch the legal notes exclude, and any code it makes up is ignored.
+The prompt is `prompts/tree_nav/v1.md` and the model sees the product description only. The answer must match a schema; a code that was not offered, or an answer that fails the schema, is a recorded step error and that branch is not explored. Children scoring below `min_score` (0.5) are dropped, and the search can return no candidate. Code still enforces the constraint checks before the model is asked (ADR-026).
 
 ## Layout
 

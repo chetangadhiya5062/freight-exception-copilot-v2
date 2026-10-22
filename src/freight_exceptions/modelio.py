@@ -16,6 +16,14 @@ Embeddings (M10.2, ADR-025) go through `get_embed_backend(env).embed(request)`:
     EMBED_TIMEOUT_S    per-text timeout in seconds (no retries)
     OLLAMA_URL, OLLAMA_EMBED_MODEL
 
+Tariff navigation (R2, ADR-026) goes through `get_nav_backend(env).navigate(request)`:
+
+    NAV_BACKEND        ollama | anthropic   (anthropic needs ANTHROPIC_ENABLED=1)
+    NAV_TIMEOUT_S      per-step timeout in seconds (no retries)
+    NAV_SEED           fixed sampling seed
+    OLLAMA_URL, OLLAMA_NAV_MODEL, OLLAMA_NAV_NUM_CTX, OLLAMA_PREFILL_EMPTY_THINK
+    ANTHROPIC_MODEL, ANTHROPIC_API_KEY   (off by default)
+
 A request carries only the page image and the prompt. A backend returns raw text; schema
 validation happens in `extract.py`. A timeout or transport error is returned as `error`
 and is never retried."""
@@ -100,6 +108,33 @@ class EmbedResult:
     dim: int
     seconds: str
     tokens_in: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class NavRequest:
+    prompt_text: str
+    prompt_version: str
+    json_schema: dict
+
+
+@dataclass(frozen=True)
+class NavResult:
+    text: str
+    backend: str
+    model: str
+    model_digest: str
+    seconds: str
+    error: Optional[str] = None
+    tokens_in: Optional[int] = None
+    tokens_out: Optional[int] = None
+
+
+class NavBackend(Protocol):
+    name: str
+
+    def navigate(self, request: NavRequest) -> NavResult: ...
+
+    def nav_config(self) -> dict: ...
 
 
 class Backend(Protocol):
@@ -240,6 +275,68 @@ class OllamaBackend:
             "backend_version": json.loads(raw)["version"],
         }
 
+    def nav_config(self) -> dict:
+        raw = self.transport("GET", f"{self.url}/api/version", None, {}, self.timeout_s)
+        return {
+            "model": self.model,
+            "num_ctx": self.num_ctx,
+            "prefill_empty_think": self.prefill_empty_think,
+            "seed": self.seed,
+            "timeout_s": self.timeout_s,
+            "backend_version": json.loads(raw)["version"],
+        }
+
+    def navigate(self, request: NavRequest) -> NavResult:
+        """One text-only step; a timeout, an HTTP 4xx or a cut answer is returned as `error`,
+        never retried. An outage raises BackendUnavailable (ADR-022)."""
+        digest = self.digest()
+        messages = [{"role": "user", "content": request.prompt_text}]
+        if self.prefill_empty_think:
+            messages.append({"role": "assistant", "content": EMPTY_THINK})
+        body = json.dumps(
+            {
+                "model": self.model,
+                "messages": messages,
+                "stream": False,
+                "think": False,
+                "format": request.json_schema,
+                "options": {
+                    "temperature": 0,
+                    "seed": self.seed,
+                    "num_ctx": self.num_ctx,
+                    "num_predict": MAX_OUTPUT_TOKENS,
+                },
+            }
+        ).encode()
+        start = time.perf_counter()
+        base = dict(backend=self.name, model=self.model, model_digest=digest)
+        try:
+            raw = self.transport(
+                "POST",
+                f"{self.url}/api/chat",
+                body,
+                {"Content-Type": "application/json"},
+                self.timeout_s,
+            )
+        except BackendUnavailable:
+            raise
+        except (BackendTimeout, BackendError) as e:
+            return NavResult(text="", seconds=_seconds(start), error=str(e), **base)
+        seconds = _seconds(start)
+        resp = json.loads(raw)
+        message = resp.get("message", {})
+        error = None
+        if resp.get("done_reason") == "length":
+            error = f"output cut at {MAX_OUTPUT_TOKENS} tokens or the context limit"
+        return NavResult(
+            text=message.get("content", ""),
+            seconds=seconds,
+            error=error,
+            tokens_in=resp.get("prompt_eval_count"),
+            tokens_out=resp.get("eval_count"),
+            **base,
+        )
+
     def embed(self, request: EmbedRequest) -> EmbedResult:
         """One text per call, never truncated, never retried; errors abort the run."""
         digest = self.digest()
@@ -343,6 +440,50 @@ class AnthropicBackend:
             "timeout_s": self.timeout_s,
             "backend_version": ANTHROPIC_VERSION,
         }
+
+    def nav_config(self) -> dict:
+        return self.run_config()
+
+    def navigate(self, request: NavRequest) -> NavResult:
+        body = json.dumps(
+            {
+                "model": self.model,
+                "max_tokens": MAX_OUTPUT_TOKENS,
+                "temperature": 0,
+                "messages": [{"role": "user", "content": request.prompt_text}],
+            }
+        ).encode()
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": self.api_key,
+            "anthropic-version": ANTHROPIC_VERSION,
+        }
+        start = time.perf_counter()
+        base = dict(backend=self.name, model=self.model)
+        try:
+            raw = self.transport("POST", ANTHROPIC_URL, body, headers, self.timeout_s)
+        except BackendUnavailable:
+            raise
+        except (BackendTimeout, BackendError) as e:
+            return NavResult(
+                text="", model_digest="", seconds=_seconds(start), error=str(e), **base
+            )
+        seconds = _seconds(start)
+        resp = json.loads(raw)
+        text = "".join(b.get("text", "") for b in resp.get("content", []) if b["type"] == "text")
+        usage = resp.get("usage", {})
+        error = None
+        if resp.get("stop_reason") == "max_tokens":
+            error = f"output cut at {MAX_OUTPUT_TOKENS} tokens"
+        return NavResult(
+            text=text,
+            model_digest=resp.get("model", ""),
+            seconds=seconds,
+            error=error,
+            tokens_in=usage.get("input_tokens"),
+            tokens_out=usage.get("output_tokens"),
+            **base,
+        )
 
     def payload(self, request: PageRequest) -> dict:
         image = base64.b64encode(request.image_png).decode("ascii")
@@ -586,9 +727,29 @@ class FakeBackend:
     embed_fn: Callable[[str], tuple[float, ...]] = hash_vector
     embed_digest: str = "fake-digest"
     embed_requests: list[EmbedRequest] = field(default_factory=list)
+    nav_fn: Callable[[NavRequest], str] = lambda request: '{"choices": []}'
+    nav_error: Optional[str] = None
+    nav_requests: list[NavRequest] = field(default_factory=list)
 
     def run_config(self) -> dict:
         return {"model": self.model}
+
+    def nav_config(self) -> dict:
+        return {"model": self.model, "backend_version": "fake"}
+
+    def navigate(self, request: NavRequest) -> NavResult:
+        self.nav_requests.append(request)
+        text = "" if self.nav_error else self.nav_fn(request)
+        return NavResult(
+            text=text,
+            backend=self.name,
+            model=self.model,
+            model_digest="fake-digest",
+            seconds="0.000",
+            error=self.nav_error,
+            tokens_in=len(request.prompt_text.split()),
+            tokens_out=len(text.split()),
+        )
 
     def embed_config(self) -> dict:
         return {"model": self.model, "backend_version": "fake"}
@@ -653,6 +814,36 @@ def get_backend(
             transport=transport,
         )
     raise SettingsError("the fake backend is for unit tests; construct FakeBackend directly")
+
+
+NAV_BACKENDS = ("ollama", "anthropic", "fake")
+
+
+def get_nav_backend(env: Mapping[str, str], transport: Transport = http_transport) -> NavBackend:
+    name = _required(env, "NAV_BACKEND")
+    if name not in NAV_BACKENDS:
+        raise SettingsError(f"NAV_BACKEND must be one of {NAV_BACKENDS}, got {name!r}")
+    if name == "fake":
+        raise SettingsError("the fake backend is for unit tests; construct FakeBackend directly")
+    timeout_s = _positive_int(env, "NAV_TIMEOUT_S")
+    if name == "anthropic":
+        if env.get("ANTHROPIC_ENABLED") != "1":
+            raise SettingsError("the anthropic backend is off; set ANTHROPIC_ENABLED=1 to use it")
+        return AnthropicBackend(
+            api_key=_required(env, "ANTHROPIC_API_KEY"),
+            model=_required(env, "ANTHROPIC_MODEL"),
+            timeout_s=timeout_s,
+            transport=transport,
+        )
+    return OllamaBackend(
+        url=_required(env, "OLLAMA_URL").rstrip("/"),
+        model=_required(env, "OLLAMA_NAV_MODEL"),
+        timeout_s=timeout_s,
+        seed=_positive_int(env, "NAV_SEED"),
+        num_ctx=_positive_int(env, "OLLAMA_NAV_NUM_CTX"),
+        prefill_empty_think=_flag(env, "OLLAMA_PREFILL_EMPTY_THINK"),
+        transport=transport,
+    )
 
 
 EMBED_BACKENDS = ("ollama", "fake")

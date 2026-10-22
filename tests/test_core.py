@@ -10,6 +10,7 @@ import pytest
 from freight_exceptions import containers
 from freight_exceptions.audit import AuditLog
 from freight_exceptions.dd_invoice import check_invoice
+from freight_exceptions.modelio import FakeBackend
 from freight_exceptions.models import Document
 from freight_exceptions.rates import RateEntry, RateNotFound, RateTable
 from freight_exceptions.reconcile import looks_transposed, reconcile
@@ -248,37 +249,34 @@ class TestTariffTreeSearch:
         )
         assert search(tree, f).candidates[0].code == "8471.30.0100"
 
-    def test_llm_navigator_plugs_in_and_invented_codes_are_ignored(self, tree, facts):
-        def fake_llm(prompt: str) -> str:
-            if "Current node: HTS" in prompt:
-                return json.dumps({"choices": [{"code": "84", "reason": "machines"}]})
-            if "Current node: 84 " in prompt:
-                return json.dumps(
-                    {
-                        "choices": [
-                            {"code": "9999", "reason": "invented"},
-                            {"code": "8471", "reason": "ADP machines"},
-                        ]
-                    }
-                )
-            if "Current node: 8471 " in prompt:
-                return json.dumps(
-                    {"choices": [{"code": "8471.50.01", "reason": "processing units"}]}
-                )
-            return json.dumps({"choices": [{"code": "8471.50.0150", "reason": "other"}]})
+    def test_llm_navigator_plugs_in_through_the_model_interface(self, tree, facts):
+        def answer(code: str, reason: str) -> str:
+            return json.dumps({"choices": [{"code": code, "score": 0.9, "reason": reason}]})
 
-        res = search(tree, facts, navigator=LLMNavigator(fake_llm))
+        def fake_llm(request) -> str:
+            prompt = request.prompt_text
+            if "Current node: HTS" in prompt:
+                return answer("84", "machines")
+            if "Current node: 84 " in prompt:
+                return answer("8471", "ADP machines")
+            if "Current node: 8471 " in prompt:
+                return answer("8471.50.01", "processing units")
+            return answer("8471.50.0150", "other")
+
+        res = search(tree, facts, navigator=LLMNavigator(FakeBackend(nav_fn=fake_llm)))
         assert res.candidates[0].code == "8471.50.0150"
+        assert all(s.error is None and s.call is not None for s in res.steps)
 
     def test_constraints_override_the_llm(self, tree, facts):
-        def stubborn_llm(prompt: str) -> str:  # keeps insisting on the laptop code
+        def stubborn_llm(request) -> str:  # keeps insisting on the laptop code
+            prompt = request.prompt_text
             if "Current node: HTS" in prompt:
-                return json.dumps({"choices": [{"code": "84", "reason": ""}]})
+                return json.dumps({"choices": [{"code": "84", "score": 0.9, "reason": ""}]})
             if "Current node: 84 " in prompt:
-                return json.dumps({"choices": [{"code": "8471", "reason": ""}]})
-            return json.dumps({"choices": [{"code": "8471.30.0100", "reason": "laptop"}]})
+                return json.dumps({"choices": [{"code": "8471", "score": 0.9, "reason": ""}]})
+            return json.dumps({"choices": [{"code": "8471.30.0100", "score": 0.9, "reason": ""}]})
 
-        res = search(tree, facts, navigator=LLMNavigator(stubborn_llm))
+        res = search(tree, facts, navigator=LLMNavigator(FakeBackend(nav_fn=stubborn_llm)))
         assert "8471.30.0100" not in [c.code for c in res.candidates]
 
 

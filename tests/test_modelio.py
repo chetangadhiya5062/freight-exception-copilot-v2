@@ -15,11 +15,13 @@ from freight_exceptions.modelio import (
     BackendUnavailable,
     EmbedRequest,
     FakeBackend,
+    NavRequest,
     OllamaBackend,
     PageRequest,
     TesseractBackend,
     get_backend,
     get_embed_backend,
+    get_nav_backend,
     http_transport,
     parse_tsv,
     rules_extract,
@@ -489,3 +491,127 @@ def test_fake_embedder_is_deterministic_and_records_requests():
     assert ra.vector != a.embed(EmbedRequest("search_query: y", "p/v1")).vector
     assert ra.dim == len(ra.vector) == 768 and ra.model_digest == "fake-digest"
     assert [r.text for r in a.embed_requests] == ["search_query: x", "search_query: y"]
+
+
+# ---------------------------------------------------------------- navigation (R2, ADR-026)
+
+NAV_ENV = {
+    "NAV_BACKEND": "ollama",
+    "NAV_TIMEOUT_S": "30",
+    "NAV_SEED": "42",
+    "OLLAMA_URL": "http://127.0.0.1:11434/",
+    "OLLAMA_NAV_MODEL": "some-vlm:4b",
+    "OLLAMA_NAV_NUM_CTX": "4096",
+    "OLLAMA_PREFILL_EMPTY_THINK": "0",
+}
+NAV_REQ = NavRequest(prompt_text="pick one", prompt_version="tree_nav/v1", json_schema={"a": 1})
+
+
+def test_nav_posts_text_only_with_schema_and_pinned_sampling():
+    t = FakeTransport(
+        chat={
+            "message": {"content": '{"choices": []}'},
+            "done_reason": "stop",
+            "prompt_eval_count": 90,
+            "eval_count": 7,
+        }
+    )
+    backend = get_nav_backend(NAV_ENV, transport=t)
+    result = backend.navigate(NAV_REQ)
+    method, url, body, _, timeout = t.calls[-1]
+    payload = json.loads(body)
+    assert (method, url, timeout) == ("POST", "http://127.0.0.1:11434/api/chat", 30)
+    assert payload["messages"] == [{"role": "user", "content": "pick one"}]
+    assert (
+        payload["format"] == {"a": 1} and payload["think"] is False and payload["stream"] is False
+    )
+    assert payload["options"]["temperature"] == 0 and payload["options"]["seed"] == 42
+    assert payload["options"]["num_ctx"] == 4096
+    assert (result.backend, result.model, result.model_digest) == (
+        "ollama",
+        "some-vlm:4b",
+        "abc123",
+    )
+    assert (result.text, result.tokens_in, result.tokens_out) == ('{"choices": []}', 90, 7)
+    assert result.error is None and float(result.seconds) >= 0
+
+
+def test_nav_can_prefill_an_empty_think_block():
+    t = FakeTransport(chat={"message": {"content": "{}"}})
+    get_nav_backend({**NAV_ENV, "OLLAMA_PREFILL_EMPTY_THINK": "1"}, transport=t).navigate(NAV_REQ)
+    assert json.loads(t.calls[-1][2])["messages"][-1]["role"] == "assistant"
+
+
+def test_nav_cut_output_and_timeout_are_errors_and_not_retried():
+    cut = FakeTransport(chat={"message": {"content": '{"cho'}, "done_reason": "length"})
+    assert "output cut" in get_nav_backend(NAV_ENV, transport=cut).navigate(NAV_REQ).error
+    slow = FakeTransport(exc=BackendTimeout("timed out after 30s"))
+    result = get_nav_backend(NAV_ENV, transport=slow).navigate(NAV_REQ)
+    assert result.error == "timed out after 30s" and result.text == ""
+    assert len([c for c in slow.calls if c[1].endswith("/api/chat")]) == 1
+
+
+def test_nav_outage_raises_instead_of_returning_an_error():
+    t = FakeTransport(exc=BackendUnavailable("connection failed"))
+    with pytest.raises(BackendUnavailable):
+        get_nav_backend(NAV_ENV, transport=t).navigate(NAV_REQ)
+
+
+def test_nav_config_reports_every_output_setting():
+    cfg = get_nav_backend(NAV_ENV, transport=FakeTransport()).nav_config()
+    assert cfg == {
+        "model": "some-vlm:4b",
+        "num_ctx": 4096,
+        "prefill_empty_think": False,
+        "seed": 42,
+        "timeout_s": 30,
+        "backend_version": "0.99.9",
+    }
+
+
+def test_nav_backend_selection_errors():
+    with pytest.raises(SettingsError, match="NAV_BACKEND"):
+        get_nav_backend({**NAV_ENV, "NAV_BACKEND": "gpt"})
+    with pytest.raises(SettingsError, match="unit tests"):
+        get_nav_backend({**NAV_ENV, "NAV_BACKEND": "fake"})
+    with pytest.raises(SettingsError, match="ANTHROPIC_ENABLED"):
+        get_nav_backend({**NAV_ENV, "NAV_BACKEND": "anthropic"})
+    for missing in ("NAV_BACKEND", "NAV_TIMEOUT_S", "NAV_SEED", "OLLAMA_NAV_MODEL"):
+        with pytest.raises(SettingsError, match=missing):
+            get_nav_backend({k: v for k, v in NAV_ENV.items() if k != missing})
+    with pytest.raises(SettingsError, match="OLLAMA_NAV_MODEL"):
+        get_nav_backend({**NAV_ENV, "OLLAMA_NAV_MODEL": ""})
+
+
+def test_nav_anthropic_request_and_response_with_fake_transport():
+    t = FakeTransport(
+        chat={
+            "model": "some-claude-model-2026",
+            "content": [{"type": "text", "text": '{"choices": []}'}],
+            "usage": {"input_tokens": 400, "output_tokens": 20},
+        }
+    )
+    env = {
+        "NAV_BACKEND": "anthropic",
+        "NAV_TIMEOUT_S": "30",
+        "ANTHROPIC_ENABLED": "1",
+        "ANTHROPIC_API_KEY": "test-key",
+        "ANTHROPIC_MODEL": "some-claude-model",
+    }
+    result = get_nav_backend(env, transport=t).navigate(NAV_REQ)
+    payload = json.loads(t.calls[-1][2])
+    assert payload["messages"] == [{"role": "user", "content": "pick one"}]
+    assert payload["temperature"] == 0
+    assert (result.text, result.tokens_in, result.tokens_out, result.error) == (
+        '{"choices": []}',
+        400,
+        20,
+        None,
+    )
+
+
+def test_fake_nav_backend_records_requests_and_can_fail():
+    fake = FakeBackend(nav_fn=lambda r: '{"choices": []}')
+    assert fake.navigate(NAV_REQ).text == '{"choices": []}' and fake.nav_requests == [NAV_REQ]
+    failing = FakeBackend(nav_error="boom")
+    assert failing.navigate(NAV_REQ).error == "boom"

@@ -4,7 +4,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M11.1 - LLM navigator (M10.2 Built 2026-10-22)
+- **Current step:** M11.1 - LLM navigator (M10.2 Built 2026-10-22). R2 done; M11.1 next
 - **Next step:** M11.2 - E2 run (Gate 2)
 - Plan change 2026-10-20: M13.3 added (ADR-021)
 
@@ -66,6 +66,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1484 | R2 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1444 | M10.2 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Vector search (nomic-embed-text, cosine, pgvector), top-1 / top-3 at 10 digits (83 rulings, all reachable) | 0.024 / 0.108 | M10.2 | 2026-10-22 | results/m10_baselines.json (`make baselines-vector`) |
 | Vector search, top-1 / top-3 at 6 digits | 0.181 / 0.373 | M10.2 | 2026-10-22 | results/m10_baselines.json |
@@ -176,6 +177,25 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M01.1: uv, pyproject.toml, virtual environments (.venv), lock files (uv.lock), .python-version, unittest discovery and why tests/ needs __init__.py
 
 ## Log
+
+## R2 - navigator through modelio (2026-10-22)
+**Goal:** review item 9 / B17: LLMNavigator calls a model only through modelio, with a versioned prompt, a schema-checked answer, per-step provenance and a minimum score (no status-board row)
+**Gate:** MET - `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs` -> 1484 passed, 0 skipped; `ruff check .` -> `All checks passed!`; `ruff format --check .` -> `73 files already formatted`; `make baselines` then `git status --short results data` -> empty (keyword, BM25 and vector rows unchanged). No model was run and no GPU call was made
+**Files:**
+- src/freight_exceptions/modelio.py - `NavRequest`/`NavResult`, `navigate()` and `nav_config()` on Ollama, Anthropic (off) and fake, `get_nav_backend`
+- src/freight_exceptions/tariff_tree.py - `Step`, `NavAnswer` schema, `load_nav_prompt`, `render_nav_prompt`, new `LLMNavigator(backend, min_score=0.5)`, `search` drops weak children and returns `steps`
+- prompts/tree_nav/v1.md - the navigator prompt (product description only)
+- tests/test_navigator.py (new, 32 cases), tests/test_modelio.py (+8), tests/test_core.py (2 tests moved to the fake backend)
+- .env.example, README.md, src/freight_exceptions/__init__.py, docs/decisions/ADRs.md (ADR-026)
+**Concepts used:** one model interface, prompt versioning and hashing, structured output, schema validation, provenance, minimum score, fake backend
+**Decisions:** ADR-026 - a bad answer is a step error, never guessed or retried; `min_score` 0.5 fixed before any run, inclusive, not to be tuned on the rulings; the score is self-reported and may be uncalibrated (P50); M11.2 must report how often `min_score` dropped a child or returned no candidate; attributes are no longer sent to the model (D26)
+**How to run:** `uv run pytest -v tests/test_navigator.py tests/test_modelio.py`; settings in `.env.example` (`NAV_*`, `OLLAMA_NAV_*`; `OLLAMA_NAV_MODEL` is empty until M11.1 picks a model)
+**Tests:** added 40, total passing 1484
+**Numbers:** none
+**Problems and fixes:** `Navigator.choose` now returns a `Step` instead of a list, so any custom navigator must change; the two old LLMNavigator tests were rewritten for the fake backend (the invented-code test now expects a step error, not a skip)
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M11.1 - LLM navigator
 
 ## M10.2 - Vector baseline (2026-10-22)
 **Phase / milestone:** Phase 2 / M10 Retrieval baselines
