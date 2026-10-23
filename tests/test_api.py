@@ -97,7 +97,7 @@ def test_audit_chain_written_and_intact(client, session):
         "case_created",
         "state_change",
         "reconciled",
-        "tree_search",
+        "bm25_search",
         "computed",
         "proposal",
         "state_change",

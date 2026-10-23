@@ -56,7 +56,7 @@ def render(case: Case) -> str:
         if f.hypothesis:
             L.append(f"  - hypothesis (to confirm): {f.hypothesis}")
     sr = case.context["classification"]
-    L += ["", "## Classification - vectorless tree search", ""]
+    L += ["", "## Classification - BM25 retrieval with legal-note check (ADR-028)", ""]
     for i, c in enumerate(sr.candidates, 1):
         L.append(f"{i}. **{c.code}** - {c.description[:100]} (score {c.score:.2f})")
         for code, why in c.path:

@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M14.1 - LangGraph agent (decide before it: `workflow.investigate` still classifies with the keyword tree search, not BM25, ADR-028)
+- **Current step:** R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M14.1 - LangGraph agent
+- R6 done (ADR-028 addendum): `workflow.investigate` ranks with `retrieval.rank_bm25`, then the existing `check_constraints`; no candidate escalates (`classification_error`); golden `to_hts`, money and `rejected` unchanged; the open item from R3b is closed
 - M13.3 done (ADR-034): `timeline.py`, five blocker rules each with a source; absence-based blockers are "likely", never "confirmed"; day rule is a marked design choice; not wired into `propose` (M14.1)
 - M13.2 done (ADR-033): `example-broker` with three write tools, approval token = reference to an approval row (not a secret, FI-003), `revoked_at` (migration 0007), no token lifetime exists in docs or code so none was invented
 - M13.1 done (ADR-032): `mcp` 2.3.0, two read-only servers, six tools, `record_kind` on every event
@@ -74,6 +75,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1903 | R6 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1901 | M13.3 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Timeline scenario and invariant tests; hand mutants on timeline.py caught; timeline.py branch coverage | 67; 23 of 23; 99% | M13.3 | 2026-10-23 | tests/test_timeline.py |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1834 | M13.2 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
@@ -201,6 +203,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- R6: lexical ranking first, then a rule check on the ranked list (rank vs filter), rejecting a candidate at the first failing node of its path, escalate instead of guess when no candidate is usable, circular imports and a function-level import, why the audit store refuses floats (scores as text), test that fails first
 - M13.3: event timeline from typed events, UTC ordering vs local time, terminal-local date near midnight and on a DST day (25-hour day), confirmed fact vs reported vs absence-based claim, why a time gap proves no cause, "likely" vs "confirmed", conflict checks (offset vs zone, release before place, hold open at gate-out), day rule as a design choice, citing every claim with source system and id, unknown as the default and escalation, exception groups from async clients, mutation checks
 - M13.2: approval token as a reference vs a signed secret, authorization checks on a database row, refusal reasons and audit of denied calls, single-use approval, revocation, idempotent writes (replay vs conflict), status check before retry, tool errors (ToolError vs crash), payload hash binding, caplog, down-migration test, mutation checks
 - M13.1: MCP (servers, tools, clients, in-process test client, tool annotations and risk labels, structured output schemas, tool errors vs empty results), event time vs received time, UTC offset vs IANA time zone, local date near midnight, actual vs planned vs estimated records, strict Pydantic models (AwareDatetime, extra=forbid, model validators), load-time validation, synthetic fixtures outside data/, mutation checks
@@ -228,6 +231,26 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## R6 - investigate classifies with BM25 (2026-10-23)
+**Phase / milestone:** Phase 3 / before M14.1 (ADR-028 addendum)
+**Goal:** `workflow.investigate` uses the BM25 retrieval, then the existing legal-note check, instead of the M10.1 keyword tree search
+**Gate:** A test fails now because investigate does not use BM25; golden proposal, amounts and `rejected` unchanged; results/ and data/ unchanged - MET (evidence: before the change `test_investigate_ranks_with_bm25` failed with `'8471.80.1000' != '8471.60.2000'`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs` -> `1903 passed`; `ruff check .` and `ruff format --check .` clean; `git status --short data results` empty; read-only check on the golden scenario and 200 bundles: same top candidate as the keyword search on 201 of 201)
+**Files:**
+- src/freight_exceptions/workflow.py - `bm25_classify`, `_path_to`; step 2 of `investigate`; escalation on no candidate; rationale text
+- src/freight_exceptions/cli.py - report heading
+- tests/test_workflow.py - `TestBm25Classification` (2 new); no-candidate tests now expect ESCALATED; tests/test_api.py - event name `bm25_search`
+- docs/decisions/ADRs.md - ADR-028 addendum
+**Concepts used:** BM25, rank then filter, legal-note constraints, escalation instead of a guess
+**Decisions:** top-k is `retrieval.MAX_RANKED` (ADR-024), no cut-off added; `check_constraints` reused unchanged on every node of a candidate's path; "Unverified attributes" assumption kept; no-candidate case escalates (stricter than before); BM25 score stored as text in the audit event because the audit store refuses floats; `retrieval` imported inside the function (circular import through `score`)
+**Old vs new (shown before the change):** golden `to_hts` 8471.50.0150, money (duty 0.00, MPF 519.60, HMF 187.50, demurrage 1000.00) and `rejected` (8471.30.0100, 8471.50.0110, same reasons) unchanged; candidate list now BM25 order; rationale now names the BM25 score and matched terms; audit event `tree_search` is now `bm25_search`; "frozen boneless chicken" AWAITING_APPROVAL -> ESCALATED (approved)
+**How to run:** `uv run pytest -v tests/test_workflow.py`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`
+**Tests:** added 2, total passing 1903 (1901 before)
+**Numbers:** tests 1903 (ledger)
+**Problems and fixes:** circular import retrieval -> score -> workflow (import inside function); audit store rejected float scores (found only in the database run; scores now text); one more test (`test_no_proposed_rate_when_there_is_no_candidate`) assumed settlement runs with no candidate and was changed to expect escalation
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M14.1 - LangGraph agent
 
 ## M13.3 - Container timeline and delay-cause analysis (2026-10-23)
 **Phase / milestone:** Phase 3 / M13 Mock MCP servers and the container timeline

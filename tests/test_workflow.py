@@ -486,13 +486,15 @@ class TestHtsAction:
         sc = copy.deepcopy(scenario)
         sc["product"]["description"] = "frozen boneless chicken"
         c = run_case(sc, rates, data_dir, do_propose=True)
-        assert c.state == State.AWAITING_APPROVAL, c.context  # not escalated for a rate of 8443
+        assert c.state == State.ESCALATED  # no usable candidate: escalate, never guess (ADR-029)
+        assert "No tariff candidate" in c.context["classification_error"]
         assert c.context["classification"].candidates == []
-        assert "duty_as_proposed" not in c.context["money"]
-        assert "correct_entry_classification" not in self.types(c)
-        assert any("No tariff candidate with evidence" in q for q in c.proposal.open_questions)
-        tree_search = next(e for e in c.audit.entries if e["event"] == "tree_search")
-        assert tree_search["data"]["no_evidence"]
+        assert "money" not in c.context
+        assert c.proposal is None
+        assert (
+            next(e for e in c.audit.entries if e["event"] == "bm25_search")["data"]["candidates"]
+            == []
+        )
 
 
 class TestRatesUsed:
@@ -543,5 +545,40 @@ class TestRatesUsed:
     def test_no_proposed_rate_when_there_is_no_candidate(self, scenario, rates, data_dir):
         sc = copy.deepcopy(scenario)
         sc["product"]["description"] = "frozen boneless chicken"
-        used = self.computed(run_case(sc, rates, data_dir))["rates_used"]
-        assert "duty_as_proposed" not in used
+        c = run_case(sc, rates, data_dir)
+        assert c.state == State.ESCALATED  # R6: no candidate escalates before any rate is used
+        assert "computed" not in [e["event"] for e in c.audit.entries]
+
+
+class TestBm25Classification:
+    """R6 (ADR-028): investigate ranks with BM25, then applies the legal-note check."""
+
+    GOLDEN_REJECTED = {
+        "8471.30.0100": (
+            "portable=False but 8471.30.0100 requires True; "
+            "unit_weight_kg=46 exceeds max 10 for 8471.30.0100; "
+            "has_keyboard=False but 8471.30.0100 requires True; "
+            "has_display=False but 8471.30.0100 requires True"
+        ),
+        "8471.50.0110": "has_crt=False but 8471.50.0110 requires True",
+    }
+
+    def test_investigate_ranks_with_bm25(self, scenario, rates, data_dir):
+        from freight_exceptions.retrieval import rank_bm25
+        from freight_exceptions.tariff_tree import load_tree
+
+        c = run_case(copy.deepcopy(scenario), rates, data_dir)
+        sr = c.context["classification"]
+        ranked = rank_bm25(
+            load_tree(data_dir / "tariff_tree_subset.json"),
+            scenario["product"]["description"],
+            date.fromisoformat(scenario["shipment"]["entry_date"]),
+        )
+        rejected = {code for code, _ in sr.rejected}
+        assert [x.code for x in sr.candidates] == [r for r in ranked if r not in rejected]
+        assert "bm25_search" in [e["event"] for e in c.audit.entries]
+
+    def test_golden_rejected_keeps_the_legal_note_reasons(self, scenario, rates, data_dir):
+        c = run_case(copy.deepcopy(scenario), rates, data_dir)
+        assert dict(c.context["classification"].rejected) == self.GOLDEN_REJECTED
+        assert c.context["classification"].candidates[0].code == "8471.50.0150"

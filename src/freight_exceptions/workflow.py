@@ -23,7 +23,15 @@ from .models import Document, Finding, Proposal, ProposedAction
 from .rates import RateEntry, RateNotFound, RateTable, hts10
 from .reconcile import reconcile, weight_odd_one_out
 from .settlement import FreeTimeRule, demurrage, duty, hmf, mpf
-from .tariff_tree import ProductFacts, load_tree, search
+from .tariff_tree import (
+    Candidate,
+    Node,
+    ProductFacts,
+    SearchResult,
+    check_constraints,
+    load_tree,
+    terms,
+)
 
 
 class State(str, Enum):
@@ -197,6 +205,55 @@ def picked_up_on(events: list[dict], terminal_tz: Optional[str]) -> Optional[dat
     return days.pop()
 
 
+def _path_to(root: Node, code: str) -> list[Node]:
+    for c in root.children:
+        if c.code == code:
+            return [c]
+        sub = _path_to(c, code)
+        if sub:
+            return [c] + sub
+    return []
+
+
+def _max_ranked() -> int:
+    from .retrieval import MAX_RANKED
+
+    return MAX_RANKED
+
+
+def bm25_classify(
+    tree: Node, facts: ProductFacts, as_of: date
+) -> tuple[SearchResult, dict[str, list[str]]]:
+    """BM25 ranks (retrieval.rank_bm25); the existing legal-note check then rejects candidates.
+    Returns the result and, per candidate, the query terms that matched (the evidence)."""
+    # retrieval imports score, which imports this module: import here, not at the top
+    from .retrieval import BM25, leaf_documents, rank_bm25
+
+    query = terms(facts.description)
+    docs = {d.code: d.terms for d in leaf_documents(tree, as_of)}
+    scores = dict(BM25(list(docs.items())).scores(query))
+    candidates: list[Candidate] = []
+    rejected: dict[str, str] = {}
+    matched: dict[str, list[str]] = {}
+    for code in rank_bm25(tree, facts.description, as_of):
+        nodes = _path_to(tree, code)
+        failed = next(
+            ((n, why) for n in nodes for ok, why, _ in [check_constraints(n, facts)] if not ok),
+            None,
+        )
+        if failed:
+            rejected.setdefault(failed[0].code, "; ".join(failed[1]))
+            continue
+        unknown = [u for n in nodes for u in check_constraints(n, facts)[2]]
+        hit = sorted(set(query) & set(docs[code]))
+        matched[code] = hit
+        reason = f"BM25 score {scores[code]:.2f}; matched: {', '.join(hit)}"
+        candidates.append(
+            Candidate(code, nodes[-1].description, [(code, reason)], scores[code], unknown)
+        )
+    return SearchResult(candidates, list(rejected.items()), 0), matched
+
+
 def investigate(
     case: Case, scenario: dict, rates: RateTable, tree_path: str | Path, as_of: date
 ) -> Case:
@@ -215,26 +272,31 @@ def investigate(
         case.case_id, "document_audit", "reconciled", [f.to_dict() for f in case.findings]
     )
 
-    # 2. classification by vectorless tree search
+    # 2. classification: BM25 ranking, then the legal-note check (ADR-028, R6)
     tree = load_tree(tree_path)
     p = scenario["product"]
     ship = scenario["shipment"]
     entry_date = date.fromisoformat(ship["entry_date"])
-    sr = search(tree, ProductFacts(p["description"], p.get("attributes", {})), as_of=entry_date)
-    # A candidate that matched no term has no evidence and is never offered (B17)
-    no_evidence = [c.code for c in sr.candidates if c.score <= 0]
-    sr.candidates = [c for c in sr.candidates if c.score > 0]
+    sr, matched = bm25_classify(
+        tree, ProductFacts(p["description"], p.get("attributes", {})), entry_date
+    )
     case.context["classification"] = sr
     case.audit.append(
         case.case_id,
         "customs_compliance",
-        "tree_search",
+        "bm25_search",
         {
-            "candidates": [(c.code, c.path) for c in sr.candidates],
+            # the audit store refuses floats, so the score is recorded as text
+            "candidates": [(c.code, f"{c.score:.2f}", matched[c.code]) for c in sr.candidates],
             "rejected": sr.rejected,
-            "no_evidence": no_evidence,
+            "max_ranked": _max_ranked(),
         },
     )
+    if not sr.candidates:  # no usable candidate is never guessed (ADR-029)
+        reason = "No tariff candidate with evidence after BM25 ranking and legal-note check"
+        case.context["classification_error"] = reason
+        case.move(State.ESCALATED, "customs_compliance", reason)
+        return case
 
     # 3. deterministic settlement
     value = Decimal(str(ship["entered_value_usd"]))
@@ -352,7 +414,7 @@ def propose(case: Case, scenario: dict) -> Case:
                 },
                 "regulated_write",
                 "licensed_broker",
-                "Tree search path " + " > ".join(c for c, _ in best.path),
+                f"BM25 rank 1 not rejected by legal notes (ADR-028): {best.path[0][1]}",
             )
         )
     if dd.disputable:
@@ -397,8 +459,6 @@ def propose(case: Case, scenario: dict) -> Case:
             "Unverified product attributes: " + ", ".join(sr.candidates[0].unknown_attributes)
         )
     open_questions = ["Has the entry summary already been filed? (decides amend vs PSC)"]
-    if "HTS_MISMATCH" in by_rule and not sr.candidates:
-        open_questions.append("No tariff candidate with evidence; no classification proposed")
     if weight_findings and not bl_is_odd:
         open_questions.append(
             "Gross weights disagree; which document is wrong is not established (no B/L correction proposed)"
