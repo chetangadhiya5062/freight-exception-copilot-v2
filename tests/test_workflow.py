@@ -1,10 +1,13 @@
 """End-to-end workflow tests: state machine, approval rules, idempotency, verification."""
 
+import copy
 import json
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 
 import pytest
 
+from freight_exceptions.models import ExtractedField
 from freight_exceptions.workflow import (
     ApprovalError,
     Case,
@@ -205,3 +208,185 @@ def test_classification_uses_the_tree_in_force_on_the_entry_date(
     ended = tmp_path / "tree.json"
     ended.write_text(json.dumps(tree), encoding="utf-8")
     assert "8471.50.0150" not in classified(ended)
+
+
+# ------------------------------------------------------------------ R3a: pickup, HTS, dates
+
+
+def run_case(scenario, rates, data_dir, as_of=date(2026, 10, 7), do_propose=False):
+    c = Case("CASE-R3A", scenario["shipment"]["container_no"], "CUSTOMS_HOLD")
+    investigate(c, scenario, rates, data_dir / "tariff_tree_subset.json", as_of)
+    if do_propose and c.state == State.INVESTIGATING:
+        propose(c, scenario)
+    return c
+
+
+def with_gate_out(scenario, *stamps, tz="America/Los_Angeles"):
+    sc = copy.deepcopy(scenario)
+    if tz is None:
+        sc["shipment"].pop("terminal_tz", None)
+    else:
+        sc["shipment"]["terminal_tz"] = tz
+    for i, at in enumerate(stamps, 1):
+        sc["events"].append(
+            {
+                "source": "TERMINAL_GATE",
+                "source_msg_id": f"GATE-{i}",
+                "event": "GATE_OUT",
+                "occurred_at": at,
+                "container_no": sc["shipment"]["container_no"],
+            }
+        )
+    return sc
+
+
+class TestPickup:
+    """B22: a gate-out stops demurrage; the local date is never guessed (ADR-029)."""
+
+    def test_no_gate_out_changes_nothing(self, scenario, rates, data_dir):
+        c = run_case(scenario, rates, data_dir)
+        assert c.context["picked_up"] is None
+        assert c.context["money"]["demurrage_accrued"] == Decimal("1000.00")
+
+    def test_gate_out_stops_the_clock_and_the_pickup_day_is_charged(
+        self, scenario, rates, data_dir
+    ):
+        sc = with_gate_out(scenario, "2026-10-04T10:00:00-07:00")
+        c = run_case(sc, rates, data_dir)
+        assert c.state == State.INVESTIGATING
+        assert c.context["picked_up"] == date(2026, 10, 4)
+        assert c.context["money"]["demurrage_accrued"] == Decimal("350.00")  # 3 and 4 Oct
+        assert c.context["demurrage"].breakdown[-1][0] == date(2026, 10, 4)
+
+    def test_the_invoice_is_recomputed_to_the_pickup(self, scenario, rates, data_dir):
+        sc = with_gate_out(scenario, "2026-10-04T10:00:00-07:00")
+        dd = run_case(sc, rates, data_dir).context["dd_check"]
+        assert dd.recomputed_total == Decimal("350.00")
+        assert any(
+            d.startswith("Billed USD 1300.00 but contract gives USD 350.00") for d in dd.defects
+        )
+
+    def test_the_local_date_comes_from_the_terminal_zone(self, scenario, rates, data_dir):
+        # 05:00 UTC on 4 Oct is 22:00 on 3 Oct in Los Angeles
+        sc = with_gate_out(scenario, "2026-10-04T05:00:00+00:00")
+        c = run_case(sc, rates, data_dir)
+        assert c.context["picked_up"] == date(2026, 10, 3)
+        assert c.context["money"]["demurrage_accrued"] == Decimal("175.00")
+
+    def test_two_gate_outs_on_one_local_day_are_one_pickup(self, scenario, rates, data_dir):
+        sc = with_gate_out(scenario, "2026-10-04T08:00:00-07:00", "2026-10-04T10:00:00-07:00")
+        c = run_case(sc, rates, data_dir)
+        assert c.context["picked_up"] == date(2026, 10, 4)
+
+    @pytest.mark.parametrize(
+        "stamps, tz, why",
+        [
+            (("2026-10-04T10:00:00",), "America/Los_Angeles", "UTC offset"),
+            (("2026-10-04T10:00:00-07:00",), None, "terminal_tz"),
+            (("2026-10-04T10:00:00-07:00",), "Mars/Olympus", "terminal_tz"),
+            (
+                ("2026-10-04T10:00:00-07:00", "2026-10-05T10:00:00-07:00"),
+                "America/Los_Angeles",
+                "conflicting",
+            ),
+            (("not a time",), "America/Los_Angeles", "occurred_at"),
+        ],
+    )
+    def test_an_unknown_date_escalates_instead_of_guessing(
+        self, scenario, rates, data_dir, stamps, tz, why
+    ):
+        sc = with_gate_out(scenario, *stamps, tz=tz)
+        c = run_case(sc, rates, data_dir)
+        assert c.state == State.ESCALATED
+        assert why in c.context["pickup_error"]
+        assert "money" not in c.context  # no amount was computed on a guessed date
+
+
+class TestDeclaredHts:
+    """B23: the declared code is document text; its spelling must not decide the rate."""
+
+    @staticmethod
+    def declared(sc, value):
+        entry = next(d for d in sc["documents"] if d.doc_type == "entry_summary_draft")
+        old = entry.fields["hts_code"]
+        if value is None:
+            del entry.fields["hts_code"]
+        else:
+            entry.fields["hts_code"] = ExtractedField("hts_code", value, old.evidence)
+
+    def test_undotted_declared_code_finds_the_same_rate(self, scenario, rates, data_dir):
+        base = run_case(copy.deepcopy(scenario), rates, data_dir)
+        sc = copy.deepcopy(scenario)
+        self.declared(sc, "8471500150")
+        c = run_case(sc, rates, data_dir)
+        assert c.state == State.INVESTIGATING and "rate_error" not in c.context
+        assert c.context["money"]["duty_as_declared"] == base.context["money"]["duty_as_declared"]
+
+    def test_missing_declared_code_escalates(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        self.declared(sc, None)
+        c = run_case(sc, rates, data_dir)
+        assert c.state == State.ESCALATED
+        assert "declared HTS" in c.context["rate_error"]
+
+    def test_short_declared_code_escalates_with_no_rate(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        self.declared(sc, "8471.50")
+        c = run_case(sc, rates, data_dir)
+        assert c.state == State.ESCALATED and "10-digit" in c.context["rate_error"]
+
+
+class TestContractGaps:
+    """B11 and B12 through the workflow: a bad contract escalates, a closed tier is fine."""
+
+    def test_closed_last_tier_gives_a_total_and_no_next_day_rate(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        sc["contract"]["free_time"]["tiers"] = [{"from_day": 1, "to_day": 5, "rate_per_day": "175"}]
+        c = run_case(sc, rates, data_dir)  # days 1 to 5 charged (3 to 7 Oct)
+        assert c.state == State.INVESTIGATING
+        assert c.context["money"]["demurrage_accrued"] == Decimal("875.00")
+        assert "demurrage_next_day" not in c.context["money"]
+
+    def test_a_charged_day_without_a_tier_escalates(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        sc["contract"]["free_time"]["tiers"] = [{"from_day": 1, "to_day": 2, "rate_per_day": "175"}]
+        c = run_case(sc, rates, data_dir)
+        assert c.state == State.ESCALATED and "day 3" in c.context["rate_error"]
+
+    def test_a_contract_without_starts_escalates(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        del sc["contract"]["free_time"]["starts"]
+        c = run_case(sc, rates, data_dir)
+        assert c.state == State.ESCALATED and "starts" in c.context["contract_error"]
+
+
+class TestDisputeDate:
+    """B26: a missing invoice date is null in the carrier payload, never the text "None"."""
+
+    @staticmethod
+    def dispute(c):
+        return next(a for a in c.proposal.actions if a.action_type == "send_dd_dispute")
+
+    def test_golden_payload_keeps_the_iso_date(self, scenario, rates, data_dir):
+        c = run_case(scenario, rates, data_dir, do_propose=True)
+        assert self.dispute(c).payload["dispute_by"] == "2026-11-06"
+
+    def test_missing_invoice_date_is_null_and_an_open_question(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        sc["dd_invoice"]["invoice_date"] = None
+        c = run_case(sc, rates, data_dir, do_propose=True)
+        assert self.dispute(c).payload["dispute_by"] is None
+        assert "None" not in json.dumps(self.dispute(c).payload)
+        assert any("dispute deadline unknown" in q for q in c.proposal.open_questions)
+
+
+def test_report_says_unknown_instead_of_none(scenario, rates, data_dir):
+    from freight_exceptions.cli import render
+
+    sc = copy.deepcopy(scenario)
+    sc["contract"]["free_time"]["tiers"] = [{"from_day": 1, "to_day": 5, "rate_per_day": "175"}]
+    sc["dd_invoice"]["invoice_date"] = None
+    report = render(run_case(sc, rates, data_dir, do_propose=True))
+    assert "each further day costs no contract rate." in report
+    assert "dispute by unknown" in report
+    assert "None" not in report.split("## Money")[1].split("## Assumptions")[0]

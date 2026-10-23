@@ -42,6 +42,14 @@ class RateEntry:
         return True
 
 
+def hts10(code: str) -> str:
+    """The 10-digit rate-key form NNNN.NN.NNNN of a declared code; anything else is no rate."""
+    digits = re.sub(r"[\s.]", "", str(code))
+    if not re.fullmatch(r"\d{10}", digits):
+        raise RateNotFound(f"Declared HTS {code!r} is not a 10-digit code")
+    return f"{digits[:4]}.{digits[4:6]}.{digits[6:]}"
+
+
 def _d(x) -> Optional[Decimal]:
     return None if x is None else Decimal(str(x))
 

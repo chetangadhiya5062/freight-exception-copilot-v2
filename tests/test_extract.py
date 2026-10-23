@@ -119,6 +119,27 @@ def test_bad_money_raises(text):
         parse_money(text)
 
 
+@pytest.mark.parametrize(
+    "text", ["1,2,3", "12.000,50", "12,34", "1E+3", "5 0", "$$5", "1.", "-5", "12.345"]
+)
+def test_malformed_money_is_rejected(text):
+    with pytest.raises(ValueError):
+        parse_money(text)
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("1,840", "1840"),
+        ("$ 150,000.00", "150000.00"),
+        ("US$1,000,000.5", "1000000.5"),
+        ("0.05", "0.05"),
+    ],
+)
+def test_grouped_money_is_accepted(text, expected):
+    assert parse_money(text) == Decimal(expected)
+
+
 def test_money_is_decimal_and_bad_money_is_marked_not_dropped():
     good = postprocess(
         raw(

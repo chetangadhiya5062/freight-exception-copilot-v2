@@ -4,6 +4,7 @@ import builtins
 import io
 import json
 import shutil
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -502,3 +503,14 @@ def test_field_rows_need_every_printed_field(tmp_path):
     runs = write_run(tmp_path / "run", [1], split="dev")
     with pytest.raises(E1Error, match="no printed quantity"):
         field_rows(runs, rendered, [1])
+
+
+def test_e1_amount_comparison_is_frozen_on_the_legacy_parser():
+    # M08 E1 results were scored with this lenient parse (ADR-029); the strict one rejects it
+    from freight_exceptions.e1 import parse_money_e1_legacy
+    from freight_exceptions.settlement import parse_money
+
+    assert normalise("total_value_usd", "445 205.52") == "445205.52"
+    assert parse_money_e1_legacy("445 205.52") == Decimal("445205.52")
+    with pytest.raises(ValueError):
+        parse_money("445 205.52")

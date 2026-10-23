@@ -2,7 +2,7 @@
 
 Long-term backlog for product ideas, real-world edge cases, customer-experience concerns and business logic that are **not yet committed steps**. Committed work lives in the plan (`docs/plan.md`, master copy `claude/Project_Plan.md` in the project); decisions live in `docs/decisions/ADRs.md` and the decisions log. Master copy: `claude/FUTURE_IMPROVEMENTS.md` in the project; the repo copy is `docs/FUTURE_IMPROVEMENTS.md`, synced when it changes (same convention as the plan).
 
-Started 2026-10-20. Last updated 2026-10-20.
+Started 2026-10-20. Last updated 2026-10-22.
 
 ## How to read and maintain this file
 
@@ -32,6 +32,12 @@ Started 2026-10-20. Last updated 2026-10-20.
 | ID | Title | Status | Horizon | Depends on |
 | --- | --- | --- | --- | --- |
 | FI-001 | Customer-first recommendations, fair cost outcomes, experience-aware decisions | Requirement (direction); capabilities vary, see the table inside | v1.0 (parts) to Later | M13.3, `dd_invoice.py`, contract terms data, M21, M25 |
+
+## Deferred plan steps
+
+Plan steps that were postponed on purpose. They stay in the plan; this list only keeps the reason and the condition.
+
+- **M12.1 GEPA deferred (not dropped), to be done later on a fresh held-out split.** (2026-10-22)
 
 ## Six things kept separate (applies to every entry)
 
@@ -91,3 +97,4 @@ A customer can have a poor experience when no party is shown to be at fault. A n
 | Date | Change |
 | --- | --- |
 | 2026-10-20 | File created; FI-001 recorded |
+| 2026-10-22 | Section "Deferred plan steps" added: M12.1 GEPA deferred, not dropped |

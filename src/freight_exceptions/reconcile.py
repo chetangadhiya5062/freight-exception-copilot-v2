@@ -5,14 +5,48 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
-from typing import Callable, Optional
+from typing import Callable
 
 from . import containers
 from .models import Document, Finding
+from .settlement import parse_money
 
 LOW_CONFIDENCE = 0.85
 WEIGHT_TOLERANCE_PCT = Decimal("2.0")  # percent
-WEIGHT_TOLERANCE_KG = Decimal("50")  # absolute floor
+WEIGHT_TOLERANCE_KG = Decimal("50")  # absolute floor; also the limit when the reference is 0
+
+_COUNT = re.compile(r"(?:\d+|\d{1,3}(?:,\d{3})+)(?P<frac>\.\d+)?")
+_UNREADABLE = (ValueError, TypeError, ArithmeticError)
+
+
+def _number(v) -> Decimal:
+    """A printed count or weight: plain or grouped in threes ("1,840"), optional decimals."""
+    m = _COUNT.fullmatch(str(v).strip())
+    if m is None:
+        raise ValueError(f"not a number: {v!r}")
+    return Decimal(str(v).strip().replace(",", ""))
+
+
+def _whole(v) -> int:
+    n = _number(v)
+    if n != n.to_integral_value():
+        raise ValueError(f"not a whole number: {v!r}")
+    return int(n)
+
+
+def _money_value(v) -> Decimal:
+    return parse_money(str(v))
+
+
+def _unreadable(label: str, bad: list) -> Finding:
+    return Finding(
+        "UNREADABLE_NUMBER",
+        "warning",
+        f"{label} could not be read as a number in {', '.join(t for t, _ in bad)}; "
+        "not compared, needs human check",
+        {t: str(f.value) for t, f in bad},
+        [f.evidence.ref() for _, f in bad],
+    )
 
 
 def _by_type(docs: list[Document]) -> dict[str, Document]:
@@ -43,20 +77,29 @@ def _compare(
     severity: str,
     label: str,
     normaliser: Callable = lambda v: v,
-) -> Optional[Finding]:
+) -> list[Finding]:
     present = [(t, docs[t].get(field)) for t in types if t in docs and docs[t].get(field)]
     if len(present) < 2:
-        return None
-    values = {t: f.value for t, f in present}
-    if len({normaliser(v) for v in values.values()}) <= 1:
-        return None
-    return Finding(
-        rule_id=rule_id,
-        severity=severity,
-        message=f"{label} differs across documents",
-        values=values,
-        evidence=[f.evidence.ref() for _, f in present],
-    )
+        return []
+    normalised, bad = {}, []
+    for t, f in present:
+        try:
+            normalised[t] = normaliser(f.value)
+        except _UNREADABLE:
+            bad.append((t, f))
+    if bad:  # never compare a value that could not be read
+        return [_unreadable(label, bad)]
+    if len(set(normalised.values())) <= 1:
+        return []
+    return [
+        Finding(
+            rule_id=rule_id,
+            severity=severity,
+            message=f"{label} differs across documents",
+            values={t: f.value for t, f in present},
+            evidence=[f.evidence.ref() for _, f in present],
+        )
+    ]
 
 
 def reconcile(doc_list: list[Document]) -> list[Finding]:
@@ -76,7 +119,7 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
                     [f.evidence.ref()],
                 )
             )
-    f = _compare(
+    findings += _compare(
         docs,
         "container_no",
         ["commercial_invoice", "packing_list", "house_bl", "entry_summary_draft"],
@@ -85,36 +128,43 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
         "Container number",
         containers.normalise,
     )
-    if f:
-        findings.append(f)
 
     # 2. Quantity
-    f = _compare(
+    findings += _compare(
         docs,
         "quantity",
         ["commercial_invoice", "packing_list", "house_bl"],
         "QUANTITY_MISMATCH",
         "critical",
         "Quantity",
-        lambda v: int(v),
+        _whole,
     )
-    if f:
-        findings.append(f)
 
     # 3. Gross weight with tolerance and transposition hint
-    weights = [
-        (t, docs[t].get("gross_weight_kg"))
-        for t in ["packing_list", "commercial_invoice", "house_bl"]
-        if t in docs and docs[t].get("gross_weight_kg")
-    ]
+    weights, bad_weights = [], []
+    for t in ["packing_list", "commercial_invoice", "house_bl"]:
+        wf = docs[t].get("gross_weight_kg") if t in docs else None
+        if not wf:
+            continue
+        try:
+            weights.append((t, wf, _number(wf.value)))
+        except _UNREADABLE:
+            bad_weights.append((t, wf))
+    if bad_weights and len(weights) + len(bad_weights) >= 2:
+        findings.append(_unreadable("Gross weight", bad_weights))
     if len(weights) >= 2:
-        ref_t, ref_f = weights[0]
-        ref_w = Decimal(str(ref_f.value))
-        for t, wf in weights[1:]:
-            w = Decimal(str(wf.value))
+        ref_t, ref_f, ref_w = weights[0]
+        for t, wf, w in weights[1:]:
             diff = abs(w - ref_w)
-            pct = (diff / ref_w * 100).quantize(Decimal("0.1")) if ref_w else Decimal("0")
-            if diff > WEIGHT_TOLERANCE_KG and pct > WEIGHT_TOLERANCE_PCT:
+            if ref_w == 0:  # a percentage of 0 is undefined: only the kg tolerance applies
+                pct = None
+                over = diff > WEIGHT_TOLERANCE_KG
+                how = "reference weight is 0, percent n/a"
+            else:
+                pct = (diff / ref_w * 100).quantize(Decimal("0.1"))
+                over = diff > WEIGHT_TOLERANCE_KG and pct > WEIGHT_TOLERANCE_PCT
+                how = f"{pct}%"
+            if over:
                 hint = None
                 if looks_transposed(ref_w, w):
                     hint = (
@@ -125,7 +175,7 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
                     Finding(
                         "WEIGHT_VARIANCE",
                         "warning",
-                        f"Gross weight differs by {diff} kg ({pct}%)",
+                        f"Gross weight differs by {diff} kg ({how})",
                         {ref_t: str(ref_w), t: str(w)},
                         [ref_f.evidence.ref(), wf.evidence.ref()],
                         hypothesis=hint,
@@ -133,7 +183,7 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
                 )
 
     # 4. HTS classification: invoice vs entry draft
-    f = _compare(
+    findings += _compare(
         docs,
         "hts_code",
         ["commercial_invoice", "entry_summary_draft"],
@@ -142,15 +192,13 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
         "HTS classification",
         _hts_digits,
     )
-    if f:
-        findings.append(f)
 
     # 5. Value, origin, consignee
     for field, label, norm, sev, rid in [
         (
             "total_value_usd",
             "Declared value",
-            lambda v: Decimal(str(v)),
+            _money_value,
             "critical",
             "VALUE_MISMATCH",
         ),
@@ -163,7 +211,7 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
         ),
         ("consignee", "Consignee", _norm_text, "warning", "CONSIGNEE_MISMATCH"),
     ]:
-        f = _compare(
+        findings += _compare(
             docs,
             field,
             ["commercial_invoice", "house_bl", "entry_summary_draft"],
@@ -172,8 +220,6 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
             label,
             norm,
         )
-        if f:
-            findings.append(f)
 
     # 6. Low-confidence extractions are never silently trusted
     for d in doc_list:

@@ -16,6 +16,7 @@ from freight_exceptions.rates import RateEntry, RateNotFound, RateTable
 from freight_exceptions.reconcile import looks_transposed, reconcile
 from freight_exceptions.settlement import (
     FreeTimeRule,
+    FreeTimeStart,
     Tier,
     demurrage,
     duty,
@@ -34,7 +35,11 @@ from freight_exceptions.workflow import load_scenario
 
 
 def rule(**kw):
-    base = dict(free_days=4, tiers=[Tier(1, 4, Decimal("175")), Tier(5, None, Decimal("300"))])
+    base = dict(
+        free_days=4,
+        tiers=[Tier(1, 4, Decimal("175")), Tier(5, None, Decimal("300"))],
+        starts=FreeTimeStart.DAY_AFTER_DISCHARGE,
+    )
     base.update(kw)
     return FreeTimeRule(**base)
 
@@ -329,6 +334,173 @@ class TestDDInvoice:
         res = check_invoice(inv, rule(), date(2026, 9, 28))
         assert res.defects == []
         assert res.enforceable
+
+
+class TestMalformedInvoice:
+    """B14: a malformed invoice field is a defect on the invoice, never an exception."""
+
+    @pytest.fixture
+    def inv(self, scenario_dir):
+        inv = json.loads((scenario_dir / "dd_invoice.json").read_text())
+        inv.update(fmc_compliance_statement="Consistent with 46 CFR 541", free_time_days=4)
+        return inv
+
+    @pytest.mark.parametrize(
+        "key, bad, label",
+        [
+            ("free_time_days", "four", "Free time allowed"),
+            ("free_time_days", "4.5", "Free time allowed"),
+            ("free_time_days", "", "Free time allowed"),
+            ("total_amount_usd", "abc", "Total amount due"),
+            ("total_amount_usd", "1,3", "Total amount due"),
+            ("total_amount_usd", "", "Total amount due"),
+            ("invoice_date", "07/10/2026", "Invoice date"),
+            ("charge_start", "x", "First date of charges"),
+            ("charge_end", "tomorrow", "Last date of charges"),
+        ],
+    )
+    def test_unreadable_field_becomes_a_missing_content_defect(self, inv, key, bad, label):
+        inv[key] = bad
+        res = check_invoice(inv, rule(), date(2026, 9, 28))
+        assert f"Missing required content: {label}" in " | ".join(res.defects)
+        assert any(d.startswith("Missing required content") and label in d for d in res.defects)
+        assert not res.enforceable
+
+    def test_unreadable_values_are_quoted_in_the_defect(self, inv):
+        inv["total_amount_usd"] = "abc"
+        res = check_invoice(inv, rule(), date(2026, 9, 28))
+        assert "Missing required content: Total amount due (unreadable: 'abc')" in res.defects
+
+    def test_checks_that_need_the_unreadable_field_are_skipped(self, inv):
+        inv["charge_end"] = "tomorrow"
+        res = check_invoice(inv, rule(), date(2026, 9, 28))
+        assert res.recomputed_total is None and res.billed_total is None
+        assert res.dispute_by is None
+        inv["total_amount_usd"] = "abc"
+        inv["charge_end"] = "2026-10-07"
+        res = check_invoice(inv, rule(), date(2026, 9, 28))
+        assert res.billed_total is None
+        assert not any(d.startswith("Billed USD") for d in res.defects)
+
+    def test_comma_grouped_total_is_read(self, inv):
+        inv["total_amount_usd"] = "1,000.00"
+        inv["charge_start"] = "2026-10-03"
+        res = check_invoice(inv, rule(), date(2026, 9, 28))
+        assert res.billed_total == Decimal("1000.00")
+        assert res.defects == []
+
+    def test_invoice_dated_before_the_last_charge_is_a_defect(self, inv):
+        inv.update(invoice_date="2026-10-01", charge_start="2026-10-03", total_amount_usd="1000.00")
+        res = check_invoice(inv, rule(), date(2026, 9, 28))
+        assert res.defects == ["Invoice dated 6 days before the last charge (2026-10-07)"]
+        assert res.dispute_by == date(2026, 10, 31)
+
+    def test_that_defect_has_a_score_label(self):
+        from freight_exceptions.score import dd_labels
+
+        assert dd_labels(["Invoice dated 6 days before the last charge (2026-10-07)"]) == {
+            "INVOICE_DATE_BEFORE_CHARGE"
+        }
+
+
+def doc_of(doc_type, **fields):
+    from freight_exceptions.models import Document, Evidence, ExtractedField
+
+    d = Document(f"{doc_type}-1", doc_type)
+    for i, (name, value) in enumerate(fields.items()):
+        ev = Evidence(d.doc_id, 1, (i, i, i + 10, i + 10), 0.99)
+        d.fields[name] = ExtractedField(name, value, ev)
+    return d
+
+
+def finding(findings, rule_id):
+    hits = [f for f in findings if f.rule_id == rule_id]
+    assert len(hits) <= 1, hits
+    return hits[0] if hits else None
+
+
+class TestReconcileAmounts:
+    """B15: extractor-style amounts ("1,840", "$150,000.00") and a zero reference weight."""
+
+    def test_comma_weights_compare_as_numbers(self):
+        docs = [
+            doc_of("packing_list", gross_weight_kg="18,400"),
+            doc_of("house_bl", gross_weight_kg="18400"),
+        ]
+        assert reconcile(docs) == []
+
+    def test_comma_weight_variance_is_found_with_the_transposition_hint(self):
+        docs = [
+            doc_of("packing_list", gross_weight_kg="1,840"),
+            doc_of("house_bl", gross_weight_kg="1480"),
+        ]
+        f = finding(reconcile(docs), "WEIGHT_VARIANCE")
+        assert f.values == {"packing_list": "1840", "house_bl": "1480"}
+        assert f.hypothesis and "transposition" in f.hypothesis
+
+    def test_dollar_values_compare_as_money(self):
+        same = [
+            doc_of("commercial_invoice", total_value_usd="$150,000.00"),
+            doc_of("entry_summary_draft", total_value_usd="150000.00"),
+        ]
+        assert finding(reconcile(same), "VALUE_MISMATCH") is None
+        other = [
+            doc_of("commercial_invoice", total_value_usd="$150,000.00"),
+            doc_of("entry_summary_draft", total_value_usd="$151,000.00"),
+        ]
+        assert finding(reconcile(other), "VALUE_MISMATCH") is not None
+
+    def test_comma_quantity_compares_as_a_whole_number(self):
+        same = [doc_of("commercial_invoice", quantity="1,200"), doc_of("house_bl", quantity="1200")]
+        assert finding(reconcile(same), "QUANTITY_MISMATCH") is None
+        other = [
+            doc_of("commercial_invoice", quantity="1,200"),
+            doc_of("house_bl", quantity="1,201"),
+        ]
+        assert finding(reconcile(other), "QUANTITY_MISMATCH") is not None
+
+    @pytest.mark.parametrize(
+        "field, doc_types, bad",
+        [
+            ("gross_weight_kg", ("packing_list", "house_bl"), "about 18 t"),
+            ("gross_weight_kg", ("packing_list", "house_bl"), None),
+            ("total_value_usd", ("commercial_invoice", "house_bl"), "12.000,50"),
+            ("quantity", ("commercial_invoice", "house_bl"), "12.5"),
+        ],
+    )
+    def test_unreadable_number_is_a_finding_with_evidence_not_a_crash(self, field, doc_types, bad):
+        good = {"gross_weight_kg": "18400", "total_value_usd": "100.00", "quantity": "12"}[field]
+        a, b = doc_of(doc_types[0], **{field: good}), doc_of(doc_types[1], **{field: bad})
+        findings = reconcile([a, b])
+        f = finding(findings, "UNREADABLE_NUMBER")
+        assert f is not None and f.severity == "warning"
+        assert f.evidence == [b.fields[field].evidence.ref()]
+        assert {x.rule_id for x in findings} == {"UNREADABLE_NUMBER"}  # no guessed comparison
+
+    def test_zero_reference_weight_is_a_variance(self):
+        docs = [
+            doc_of("packing_list", gross_weight_kg="0"),
+            doc_of("house_bl", gross_weight_kg="18400"),
+        ]
+        f = finding(reconcile(docs), "WEIGHT_VARIANCE")
+        assert f is not None
+        assert "reference weight is 0" in f.message and "n/a" in f.message
+        assert f.values == {"packing_list": "0", "house_bl": "18400"}
+        assert len(f.evidence) == 2
+
+    def test_zero_reference_weight_uses_the_same_kg_tolerance_as_any_other_reference(self):
+        from freight_exceptions.reconcile import WEIGHT_TOLERANCE_KG
+
+        def run(other):
+            docs = [
+                doc_of("packing_list", gross_weight_kg="0"),
+                doc_of("house_bl", gross_weight_kg=str(other)),
+            ]
+            return finding(reconcile(docs), "WEIGHT_VARIANCE")
+
+        assert run(0) is None
+        assert run(WEIGHT_TOLERANCE_KG) is None
+        assert run(WEIGHT_TOLERANCE_KG + 1) is not None
 
 
 class TestAudit:

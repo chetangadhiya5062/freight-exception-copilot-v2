@@ -23,7 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from statistics import median
 from typing import Any, Optional
@@ -35,7 +35,6 @@ from .extract import (
     MONEY_FIELDS,
     TEST_MAX_BUNDLE,
     doc_type_of,
-    parse_money,
 )
 from .modelio import api_cost_usd
 from .score import ratio
@@ -76,6 +75,18 @@ def _s(value: Optional[Decimal]) -> Optional[str]:
     return None if value is None else str(value)
 
 
+def parse_money_e1_legacy(text: str) -> Decimal:
+    # FROZEN for the M08 E1 results (ADR-029): do not use, change or "fix"; use settlement.parse_money.
+    cleaned = re.sub(r"(?i)\bUSD\b|US\$|\$|,|\s", "", text)
+    try:
+        value = Decimal(cleaned)
+    except InvalidOperation:
+        raise ValueError(f"not a money amount: {text!r}") from None
+    if not value.is_finite():
+        raise ValueError(f"not a money amount: {text!r}")
+    return value
+
+
 def normalise(field: str, value: Optional[str]) -> Optional[str]:
     if value is None:
         return None
@@ -88,7 +99,7 @@ def normalise(field: str, value: Optional[str]) -> Optional[str]:
         return re.sub(r"[\s,]", "", text)
     if field in MONEY_FIELDS:
         try:
-            return format(parse_money(text).normalize(), "f")
+            return format(parse_money_e1_legacy(text).normalize(), "f")
         except ValueError:
             return text
     return text

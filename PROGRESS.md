@@ -4,8 +4,10 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** M12.1 - GEPA E8 (stretch) (M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps)
-- **Next step:** M13.1 - TMS and terminal MCP (M12.1 may be skipped with a written note)
+- **Current step:** R3a - review fixes before M13.1 (no status-board row; done 2026-10-22). M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M13.1 - TMS and terminal MCP
+- M12.1 GEPA deferred (not dropped), to be done later on a fresh held-out split (docs/FUTURE_IMPROVEMENTS.md)
+- R3a done (ADR-029): review items B10, B11, B12, B14, B15, B22, B23, B24, B26 fixed; B22 (container pickup) no longer blocks M13.3
 - Plan change 2026-10-20: M13.3 added (ADR-021)
 - M11.2 done (ADR-028): navigator dropped; later steps use BM25 for tariff lookup (top-3 at 10 digits 18/83 against 8/83); navigator code and tests stay
 
@@ -67,6 +69,8 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1670 | R3a | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
+| E1 amount fields (bundles 101-200, 200 per backend) that score differently under the strict `parse_money`: baseline tesseract / candidate | 3 / 0 | R3a | 2026-10-22 | scratch count over data/extracted/e1-test; no results file changed (ADR-029, `e1.parse_money_e1_legacy` frozen) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1585 | M11.2 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
 | E2 navigator (nav-v2, qwen3:4b-instruct-2507-q4_K_M), top-1 / top-3 at 10 digits, all 83 | 0.084 / 0.096 (7 / 8 of 83) | M11.2 | 2026-10-22 | results/m11_e2.json (`make e2-run`, `make e2-report`) |
 | E2 navigator, top-1 / top-3 at 6 digits, all 83 | 0.181 / 0.193 | M11.2 | 2026-10-22 | results/m11_e2.json |
@@ -206,6 +210,27 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## R3a - review fixes (settlement, D&D invoice, reconciliation, pickup) (2026-10-22)
+**Goal:** review items B10, B11, B12, B14, B15, B22, B23, B24, B26, each with a test that failed on the old code first (no status-board row)
+**Gate:** MET - `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `1670 passed`; `coverage report --include="*/settlement.py,*/rates.py" --fail-under=100` -> `TOTAL 195 0 58 0 100%` exit 0; `ruff check .` -> `All checks passed!`; `ruff format --check .` -> `80 files already formatted`. Unchanged: `make data-check` -> `OK: matches data/synthetic/v1.sha256` (M06 hash e3858a9b...); `score` output byte-identical to `results/m06_reconciliation.{json,md}`; golden report `diff` before/after differs only in the output-path line (amounts identical); E1 report regenerated to a scratch folder equals the output of the HEAD code byte for byte (the committed file differs only by the `api_cost_basis` key added in R1a, see R1a), so no E1 number moved; `git status --short results data` empty
+**Files:**
+- src/freight_exceptions/settlement.py - strict `parse_money` (moved here), `FreeTimeStart` enum (required), `free_days` 0, `TierNotFound`, `next_day_rate` None, `duty` uses `hts10`
+- src/freight_exceptions/rates.py - `hts10`
+- src/freight_exceptions/dd_invoice.py - unreadable fields become defects, invoice dated before last charge, `picked_up`
+- src/freight_exceptions/reconcile.py - grouped numbers, `parse_money` for values, `UNREADABLE_NUMBER`, zero reference weight; `_compare` returns a list
+- src/freight_exceptions/workflow.py - `picked_up_on` (GATE_OUT, `terminal_tz`), escalations (`pickup_error`, `contract_error`, missing declared HTS, tier gap), `dispute_by` null + open question
+- src/freight_exceptions/e1.py - `parse_money_e1_legacy` (frozen); extract.py imports `parse_money`; score.py label `INVOICE_DATE_BEFORE_CHARGE`; cli.py wording for no next-day rate and unknown dispute date
+- tests/test_settlement_edges.py, test_core.py, test_extract.py, test_workflow.py, test_e1.py - new tests; docs/decisions/ADRs.md (ADR-029); docs/FUTURE_IMPROVEMENTS.md (M12.1 deferred)
+**Concepts used:** test-first fixes, required enum, time zones and local dates, escalate instead of guess, strict money grammar, frozen comparator for old results
+**Decisions:** ADR-029 - the pickup day is a charged day (existing rule and test; no contract text says otherwise); pickup date is the local date in `terminal_tz`, escalate when the offset or zone is unknown; zero reference weight uses the existing `WEIGHT_TOLERANCE_KG` (50 kg), no new threshold; `free_days` 0 allowed, negative rejected; E1 keeps a frozen lenient parser, everything else uses the strict one - re-scoring E1 or loosening its tests rejected
+**How to run:** `uv run pytest -v tests/test_settlement_edges.py tests/test_workflow.py tests/test_core.py tests/test_extract.py tests/test_e1.py`; `make data-check`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`
+**Tests:** added 85, total passing 1670 (1585 before)
+**Numbers:** two money parsers: the E1 one (`parse_money_e1_legacy`) is frozen for the M08 E1 results; under the strict parser 3 of 200 baseline (tesseract) amount fields (`445 205.52` twice, `156 257.50`: spaces inside the number) and 0 of 200 candidate amount fields would score differently on bundles 101-200. Counted with a scratch script; no results file changed
+**Problems and fixes:** the strict `parse_money` broke two existing E1 tests (`USD 397256.640`, `1E+2` must normalise); they were not changed, E1 got its own frozen parser instead. My first `dispute_by` change set it when `charge_end` was unreadable; a test caught it and the original rule (both dates needed) was restored. Review items checked against the full review (outside the repo): added `exclude_weekends` required, an invoice dated before its last charge, a missing declared HTS, quantity and `None` values in reconcile. The review's wish for a 2-decimal rule is in `parse_money`, not in the E1 comparison. Not done (outside R3a): a catch-all 500 handler and `as_of` bound (B13, B6)
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M13.1 - TMS and terminal MCP
 
 ## M11.2 - E2 run (Gate 2) (2026-10-22)
 **Phase / milestone:** Phase 2 / M11 LLM tree search, experiment E2

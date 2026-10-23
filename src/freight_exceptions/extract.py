@@ -42,6 +42,7 @@ from pydantic import (
 
 from .modelio import Backend, BackendUnavailable, PageRequest, RawPageResult, get_backend
 from .settings import SettingsError
+from .settlement import parse_money
 
 PROMPTS = Path(__file__).resolve().parent.parent.parent / "prompts"
 PROMPT_NAME = "extract_page/v1"
@@ -143,17 +144,6 @@ def strip_to_json(text: str) -> tuple[str, bool]:
         return text, False
     core = cleaned[start : end + 1]
     return core, core != text.strip()
-
-
-def parse_money(text: str) -> Decimal:
-    cleaned = re.sub(r"(?i)\bUSD\b|US\$|\$|,|\s", "", text)
-    try:
-        value = Decimal(cleaned)
-    except InvalidOperation:
-        raise ValueError(f"not a money amount: {text!r}") from None
-    if not value.is_finite():
-        raise ValueError(f"not a money amount: {text!r}")
-    return value
 
 
 def map_bbox(

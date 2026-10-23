@@ -30,6 +30,7 @@ DD_DEFECT_LABELS = {
     "Invoice applies ": "FREE_TIME_MISMATCH",
     "Billed USD ": "AMOUNT_MISMATCH",
     "Charges start on ": "CHARGE_START_IN_FREE_TIME",
+    "Invoice dated ": "INVOICE_DATE_BEFORE_CHARGE",
 }
 
 

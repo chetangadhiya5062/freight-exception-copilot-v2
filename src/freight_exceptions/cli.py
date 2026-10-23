@@ -73,7 +73,8 @@ def render(case: Case) -> str:
     L += [
         "",
         f"Last free day: **{dem.last_free_day}**; chargeable days so far: {dem.chargeable_days}; "
-        f"each further day costs USD {dem.next_day_rate}.",
+        "each further day costs "
+        + (f"USD {dem.next_day_rate}." if dem.next_day_rate is not None else "no contract rate."),
         "",
     ]
     dd = case.context["dd_check"]
@@ -81,7 +82,7 @@ def render(case: Case) -> str:
         "## D&D invoice check (FMC billing rule)",
         "",
         f"Invoice {dd.invoice_id}: billed USD {dd.billed_total}, recomputed USD {dd.recomputed_total}; "
-        f"enforceable as issued: {dd.enforceable}; dispute by {dd.dispute_by}",
+        f"enforceable as issued: {dd.enforceable}; dispute by {dd.dispute_by or 'unknown'}",
         "",
     ]
     L += [f"- {d}" for d in dd.defects]

@@ -14,6 +14,7 @@ from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .audit import AuditLog, canonical, sha256
 from .dd_invoice import check_invoice
@@ -161,6 +162,39 @@ def load_scenario(folder: str | Path) -> dict:
     }
 
 
+class PickupError(ValueError):
+    pass
+
+
+def picked_up_on(events: list[dict], terminal_tz: Optional[str]) -> Optional[date]:
+    """The terminal-local date of the container's GATE_OUT, or None when there is none.
+
+    Never guessed: a GATE_OUT without a UTC offset, a missing or unknown terminal time zone, or
+    gate-outs on different local days raise PickupError."""
+    gate_outs = [e for e in events if e.get("event") == "GATE_OUT"]
+    if not gate_outs:
+        return None
+    if not terminal_tz:
+        raise PickupError("GATE_OUT event but the shipment has no terminal_tz")
+    try:
+        tz = ZoneInfo(terminal_tz)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise PickupError(f"terminal_tz {terminal_tz!r} is not a known time zone") from None
+    days = set()
+    for e in gate_outs:
+        ref = e.get("source_msg_id", "?")
+        try:
+            at = datetime.fromisoformat(e["occurred_at"])
+        except (KeyError, TypeError, ValueError):
+            raise PickupError(f"GATE_OUT {ref}: occurred_at is not an ISO time") from None
+        if at.utcoffset() is None:
+            raise PickupError(f"GATE_OUT {ref}: occurred_at has no UTC offset")
+        days.add(at.astimezone(tz).date())
+    if len(days) > 1:
+        raise PickupError(f"conflicting GATE_OUT dates {sorted(str(d) for d in days)}")
+    return days.pop()
+
+
 def investigate(
     case: Case, scenario: dict, rates: RateTable, tree_path: str | Path, as_of: date
 ) -> Case:
@@ -197,10 +231,15 @@ def investigate(
     value = Decimal(str(ship["entered_value_usd"]))
     origin = ship["country_of_origin"]
     by_type = {d.doc_type: d for d in docs}
-    declared = by_type["entry_summary_draft"].get("hts_code").value
+    declared = by_type["entry_summary_draft"].get("hts_code")
+    if declared is None:
+        reason = "No declared HTS in the entry summary draft"
+        case.context["rate_error"] = reason
+        case.move(State.ESCALATED, "settlement", reason)
+        return case
     money: dict[str, Any] = {}
     try:
-        d_declared = duty(rates, declared, value, entry_date, origin)
+        d_declared = duty(rates, declared.value, value, entry_date, origin)
         money["duty_as_declared"] = d_declared.total_duty
         if sr.candidates:
             d_best = duty(rates, sr.candidates[0].code, value, entry_date, origin)
@@ -213,13 +252,34 @@ def investigate(
         case.move(State.ESCALATED, "settlement", str(e))
         return case
 
-    rule = FreeTimeRule.from_json(scenario["contract"]["free_time"])
+    try:
+        picked_up = picked_up_on(scenario["events"], ship.get("terminal_tz"))
+    except PickupError as e:  # no local date is assumed
+        case.context["pickup_error"] = str(e)
+        case.move(State.ESCALATED, "settlement", str(e))
+        return case
+    case.context["picked_up"] = picked_up
+
+    try:
+        rule = FreeTimeRule.from_json(scenario["contract"]["free_time"])
+    except (ValueError, KeyError, TypeError, ArithmeticError) as e:  # a contract term is missing
+        reason = f"free-time contract terms unreadable: {e!r}"
+        case.context["contract_error"] = reason
+        case.move(State.ESCALATED, "settlement", reason)
+        return case
     discharge = date.fromisoformat(ship["discharged_on"])
-    dem = demurrage(rule, discharge, as_of)
+    try:
+        dem = demurrage(rule, discharge, as_of, picked_up)
+        dd_check = check_invoice(scenario["dd_invoice"], rule, discharge, picked_up)
+    except RateNotFound as e:  # a charged day with no tier
+        case.context["rate_error"] = str(e)
+        case.move(State.ESCALATED, "settlement", str(e))
+        return case
     money["demurrage_accrued"] = dem.total
-    money["demurrage_next_day"] = dem.next_day_rate
+    if dem.next_day_rate is not None:
+        money["demurrage_next_day"] = dem.next_day_rate
     case.context["demurrage"] = dem
-    case.context["dd_check"] = check_invoice(scenario["dd_invoice"], rule, discharge)
+    case.context["dd_check"] = dd_check
     case.context["money"] = money
     case.audit.append(case.case_id, "settlement", "computed", money)
     return case
@@ -276,7 +336,7 @@ def propose(case: Case, scenario: dict) -> Case:
                 {
                     "invoice_id": dd.invoice_id,
                     "defects": dd.defects,
-                    "dispute_by": str(dd.dispute_by),
+                    "dispute_by": dd.dispute_by.isoformat() if dd.dispute_by else None,
                 },
                 "write",
                 "finance",
@@ -300,11 +360,18 @@ def propose(case: Case, scenario: dict) -> Case:
 
     facts = [f"{f.rule_id}: {f.message} {f.values}" for f in case.findings if f.severity != "info"]
     facts.append(f"Last free day {dem.last_free_day}; {dem.chargeable_days} chargeable days so far")
+    if case.context.get("picked_up"):
+        facts.append(
+            f"Container picked up on {case.context['picked_up']} (GATE_OUT, terminal time)"
+        )
     assumptions = [f.hypothesis for f in case.findings if f.hypothesis]
     if sr.candidates and sr.candidates[0].unknown_attributes:
         assumptions.append(
             "Unverified product attributes: " + ", ".join(sr.candidates[0].unknown_attributes)
         )
+    open_questions = ["Has the entry summary already been filed? (decides amend vs PSC)"]
+    if dd.dispute_by is None:
+        open_questions.append("Invoice date missing or unreadable: dispute deadline unknown")
     case.proposal = Proposal(
         case.case_id,
         facts,
@@ -312,7 +379,7 @@ def propose(case: Case, scenario: dict) -> Case:
         case.findings,
         case.context["money"],
         actions,
-        open_questions=["Has the entry summary already been filed? (decides amend vs PSC)"],
+        open_questions=open_questions,
     )
     case.audit.append(
         case.case_id,

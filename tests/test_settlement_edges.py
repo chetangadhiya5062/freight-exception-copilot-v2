@@ -8,9 +8,11 @@ from decimal import Decimal
 
 import pytest
 
-from freight_exceptions.rates import RateEntry, RateNotFound, RateTable
+from freight_exceptions import settlement
+from freight_exceptions.rates import RateEntry, RateNotFound, RateTable, hts10
 from freight_exceptions.settlement import (
     FreeTimeRule,
+    FreeTimeStart,
     Tier,
     demurrage,
     duty,
@@ -22,7 +24,11 @@ from freight_exceptions.settlement import (
 
 
 def rule(**kw):
-    base = dict(free_days=4, tiers=[Tier(1, 4, Decimal("175")), Tier(5, None, Decimal("300"))])
+    base = dict(
+        free_days=4,
+        tiers=[Tier(1, 4, Decimal("175")), Tier(5, None, Decimal("300"))],
+        starts=FreeTimeStart.DAY_AFTER_DISCHARGE,
+    )
     base.update(kw)
     return FreeTimeRule(**base)
 
@@ -156,3 +162,146 @@ class TestMoneyRules:
         r = rule(tiers=[Tier(1, 2, Decimal("175"))])
         with pytest.raises(ValueError, match="day 3"):
             rate_for_day(r, 3)  # tiers end at day 2
+
+
+class TestZeroFreeDays:
+    """B10: free_days = 0 used to walk about 2.9 million days and end in an OverflowError."""
+
+    def test_zero_free_days_charges_from_the_first_day_after_discharge(self):
+        r = demurrage(rule(free_days=0), date(2026, 9, 28), date(2026, 9, 30))
+        assert r.last_free_day == date(2026, 9, 28)  # the day before the first counted day
+        assert [d for d, _ in r.breakdown] == [date(2026, 9, 29), date(2026, 9, 30)]
+        assert r.total == Decimal("350.00")  # 2 x 175
+
+    def test_zero_free_days_counting_from_the_discharge_day(self):
+        r = rule(free_days=0, starts="discharge_day")
+        assert last_free_day(r, date(2026, 9, 28)) == date(2026, 9, 27)
+        assert demurrage(r, date(2026, 9, 28), date(2026, 9, 28)).total == Decimal("175.00")
+
+    def test_zero_free_days_skips_weekend_days_when_excluded(self):
+        # Fri 2 Oct 2026, weekends excluded: Sat 3 and Sun 4 are not charged, Mon 5 is
+        r = demurrage(
+            rule(free_days=0, exclude_weekends=True), date(2026, 10, 2), date(2026, 10, 5)
+        )
+        assert [d for d, _ in r.breakdown] == [date(2026, 10, 5)]
+        assert r.total == Decimal("175.00")
+
+    def test_negative_free_days_are_rejected(self):
+        with pytest.raises(ValueError, match="free_days"):
+            rule(free_days=-1)
+
+
+class TestClosedLastTier:
+    """B11: the total is defined, so a missing rate for the NEXT day must not stop it."""
+
+    CLOSED = [Tier(1, 4, Decimal("175")), Tier(5, 10, Decimal("300"))]
+
+    def test_total_is_computed_and_next_day_rate_is_none(self):
+        # LFD 2 Oct; 3 to 12 Oct = days 1 to 10: 4 x 175 + 6 x 300
+        r = demurrage(rule(tiers=self.CLOSED), date(2026, 9, 28), date(2026, 10, 12))
+        assert r.chargeable_days == 10
+        assert r.total == Decimal("2500.00")
+        assert r.next_day_rate is None
+
+    def test_next_day_rate_is_still_given_while_a_tier_covers_it(self):
+        r = demurrage(rule(tiers=self.CLOSED), date(2026, 9, 28), date(2026, 10, 11))
+        assert r.chargeable_days == 9
+        assert r.next_day_rate == Decimal("300")  # day 10 is the last covered day
+
+    def test_a_charged_day_without_a_tier_is_a_rate_not_found(self):
+        with pytest.raises(RateNotFound, match="day 11"):
+            demurrage(rule(tiers=self.CLOSED), date(2026, 9, 28), date(2026, 10, 13))
+
+    def test_tier_gap_is_still_a_value_error(self):
+        with pytest.raises(ValueError, match="day 11"):
+            demurrage(rule(tiers=self.CLOSED), date(2026, 9, 28), date(2026, 10, 13))
+
+
+class TestStartIsRequired:
+    """B12: a typo or an omission in the free-time start must not change the result silently."""
+
+    TIERS = [{"from_day": 1, "to_day": None, "rate_per_day": "175"}]
+
+    def obj(self, **kw):
+        base = {
+            "free_days": 4,
+            "starts": "day_after_discharge",
+            "exclude_weekends": False,
+            "tiers": self.TIERS,
+        }
+        base.update(kw)
+        return {k: v for k, v in base.items() if v is not None}
+
+    def test_a_typo_in_starts_is_rejected(self):
+        with pytest.raises(ValueError, match="starts"):
+            FreeTimeRule.from_json(self.obj(starts="discharge"))
+        with pytest.raises(ValueError, match="starts"):
+            rule(starts="discharge")
+
+    def test_starts_is_required_in_json(self):
+        with pytest.raises(ValueError, match="starts"):
+            FreeTimeRule.from_json(self.obj(starts=None))
+
+    def test_exclude_weekends_is_required_in_json(self):
+        with pytest.raises(ValueError, match="exclude_weekends"):
+            FreeTimeRule.from_json(self.obj(exclude_weekends=None))
+
+    def test_starts_has_no_default(self):
+        with pytest.raises(TypeError):
+            FreeTimeRule(free_days=4, tiers=[Tier(1, None, Decimal("175"))])
+
+    def test_both_spellings_load_as_the_enum(self):
+        a = FreeTimeRule.from_json(self.obj())
+        b = FreeTimeRule.from_json(self.obj(starts="discharge_day"))
+        assert a.starts is settlement.FreeTimeStart.DAY_AFTER_DISCHARGE
+        assert b.starts is settlement.FreeTimeStart.DISCHARGE_DAY
+        assert last_free_day(b, date(2026, 9, 28)) == date(2026, 10, 1)
+
+
+class TestPickupDayBoundary:
+    """B22 (ADR-029): the pickup day is a charged day; DISCHARGE 28 Sep, LFD 2 Oct."""
+
+    DISCHARGE = date(2026, 9, 28)
+
+    def test_pickup_on_the_last_free_day_charges_nothing(self):
+        r = demurrage(rule(), self.DISCHARGE, date(2026, 10, 30), picked_up=date(2026, 10, 2))
+        assert (r.chargeable_days, r.total, r.breakdown) == (0, Decimal("0.00"), [])
+
+    def test_pickup_on_the_first_charged_day_charges_one_day(self):
+        r = demurrage(rule(), self.DISCHARGE, date(2026, 10, 30), picked_up=date(2026, 10, 3))
+        assert r.chargeable_days == 1
+        assert r.total == Decimal("175.00")
+
+    def test_the_pickup_day_itself_is_in_the_breakdown(self):
+        r = demurrage(rule(), self.DISCHARGE, date(2026, 10, 30), picked_up=date(2026, 10, 4))
+        assert r.breakdown[-1][0] == date(2026, 10, 4)
+        assert r.total == Decimal("350.00")  # 3 and 4 Oct
+
+    def test_pickup_before_the_last_free_day_charges_nothing(self):
+        r = demurrage(rule(), self.DISCHARGE, date(2026, 10, 30), picked_up=date(2026, 9, 30))
+        assert r.chargeable_days == 0
+
+
+class TestDeclaredHtsIsNormalised:
+    """B23: the declared code is read from a document, so its spelling must not pick the rate."""
+
+    @staticmethod
+    def table():
+        return RateTable([RateEntry("duty:8471.50.0150", Decimal("0.05"), date(2026, 1, 1), None)])
+
+    @pytest.mark.parametrize(
+        "written", ["8471.50.0150", "8471500150", " 8471.50.0150 ", "8471.50.01.50", "8471 50 0150"]
+    )
+    def test_every_spelling_of_the_code_finds_the_same_rate(self, written):
+        d = duty(self.table(), written, Decimal("1000"), date(2026, 3, 1), "VN")
+        assert d.base_rate == Decimal("0.05")
+        assert d.base_duty == Decimal("50.00")
+        assert d.hts == "8471.50.0150"
+
+    @pytest.mark.parametrize("written", ["8471.50", "847150015", "84715001500", "8471.50.01A0", ""])
+    def test_a_code_that_is_not_ten_digits_raises_rate_not_found(self, written):
+        with pytest.raises(RateNotFound, match="10-digit"):
+            duty(self.table(), written, Decimal("1000"), date(2026, 3, 1), "VN")
+
+    def test_hts10_form(self):
+        assert hts10("8471500150") == "8471.50.0150"
