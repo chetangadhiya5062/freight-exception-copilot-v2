@@ -390,3 +390,35 @@ def test_downgrade_0004_then_upgrade_again(test_url, engine, alembic_cfg):
     command.upgrade(alembic_cfg, "head")
     assert "uq_approvals_proposal_action" in _uniques(test_url, "approvals")
     assert "uq_executions_approval_id" in _uniques(test_url, "executions")
+
+
+def _document(conn, case_id: int, doc_ref: str = "PL-1") -> None:
+    conn.execute(
+        sa.text(
+            "INSERT INTO documents (case_id, doc_ref, doc_type, sha256) "
+            "VALUES (:c, :r, 'packing_list', :s)"
+        ),
+        {"c": case_id, "r": doc_ref, "s": "0" * 64},
+    )
+
+
+def test_0006_document_ref_is_unique_per_case_not_globally(conn):
+    first = _case(conn)
+    second = conn.execute(
+        sa.text("INSERT INTO cases (case_ref, state) VALUES ('C2', 'new') RETURNING id")
+    ).scalar_one()
+    _document(conn, first)
+    _document(conn, second)  # the same scenario in another case
+    with pytest.raises(IntegrityError, match="uq_documents_case_doc_ref"):
+        with conn.begin_nested():
+            _document(conn, first)
+
+
+def test_downgrade_0006_then_upgrade_again(test_url, engine, alembic_cfg):
+    engine.dispose()
+    command.downgrade(alembic_cfg, "0005")
+    names = _uniques(test_url, "documents")
+    assert "uq_documents_case_doc_ref" not in names and "documents_doc_ref_key" in names
+    command.upgrade(alembic_cfg, "head")
+    names = _uniques(test_url, "documents")
+    assert "uq_documents_case_doc_ref" in names and "documents_doc_ref_key" not in names

@@ -57,9 +57,10 @@ class CaseRow(Base):
 
 class DocumentRow(Base):
     __tablename__ = "documents"
+    __table_args__ = (sa.UniqueConstraint("case_id", "doc_ref", name="uq_documents_case_doc_ref"),)
     id: Mapped[int] = _id()
     case_id: Mapped[int] = _fk("cases.id")
-    doc_ref: Mapped[str] = mapped_column(sa.Text, nullable=False, unique=True)
+    doc_ref: Mapped[str] = mapped_column(sa.Text, nullable=False)
     doc_type: Mapped[str] = mapped_column(sa.Text, nullable=False)
     sha256: Mapped[str] = mapped_column(sa.CHAR(64), nullable=False)
     created_at: Mapped[datetime] = _created()

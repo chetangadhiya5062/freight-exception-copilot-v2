@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 from typing import Iterable, Optional
 
-from .rates import RateNotFound, RateTable, hts10
+from .rates import RateEntry, RateNotFound, RateTable, hts10
 
 CENT = Decimal("0.01")
 
@@ -46,6 +46,7 @@ class DutyResult:
     base_duty: Decimal
     additional: list[tuple[str, Decimal, Decimal]]  # (key, rate, amount)
     total_duty: Decimal
+    rates_used: list[RateEntry] = field(default_factory=list)  # base row first, then additional
 
 
 def duty(
@@ -53,13 +54,11 @@ def duty(
 ) -> DutyResult:
     code = hts10(declared_hts)
     base = table.lookup(f"duty:{code}", entry_date, origin=None)
+    rows = table.additional_duties(code, entry_date, origin)
     base_amt = money(entered_value * base.rate)
-    addl = [
-        (e.key, e.rate, money(entered_value * e.rate))
-        for e in table.additional_duties(code, entry_date, origin)
-    ]
+    addl = [(e.key, e.rate, money(entered_value * e.rate)) for e in rows]
     total = base_amt + sum((a[2] for a in addl), Decimal("0"))
-    return DutyResult(code, entered_value, base.rate, base_amt, addl, money(total))
+    return DutyResult(code, entered_value, base.rate, base_amt, addl, money(total), [base, *rows])
 
 
 def mpf(table: RateTable, entered_value: Decimal, entry_date: date) -> Decimal:

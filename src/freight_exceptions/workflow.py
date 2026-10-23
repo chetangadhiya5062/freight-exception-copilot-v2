@@ -7,6 +7,7 @@ the mock tools become MCP servers; the contracts stay the same.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -19,8 +20,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .audit import AuditLog, canonical, sha256
 from .dd_invoice import check_invoice
 from .models import Document, Finding, Proposal, ProposedAction
-from .rates import RateNotFound, RateTable
-from .reconcile import reconcile
+from .rates import RateEntry, RateNotFound, RateTable, hts10
+from .reconcile import reconcile, weight_odd_one_out
 from .settlement import FreeTimeRule, demurrage, duty, hmf, mpf
 from .tariff_tree import ProductFacts, load_tree, search
 
@@ -148,10 +149,11 @@ def load_scenario(folder: str | Path) -> dict:
     def read(name: str) -> Any:
         return json.loads((folder / name).read_text(encoding="utf-8"), parse_float=Decimal)
 
-    docs = [
-        Document.from_json(json.loads(p.read_text(encoding="utf-8"), parse_float=Decimal))
-        for p in sorted((folder / "documents").glob("*.json"))
-    ]
+    docs = []
+    for p in sorted((folder / "documents").glob("*.json")):
+        doc = Document.from_json(json.loads(p.read_text(encoding="utf-8"), parse_float=Decimal))
+        doc.source_sha256 = hashlib.sha256(p.read_bytes()).hexdigest()
+        docs.append(doc)
     return {
         "shipment": read("shipment.json"),
         "events": read("events.json"),
@@ -219,12 +221,19 @@ def investigate(
     ship = scenario["shipment"]
     entry_date = date.fromisoformat(ship["entry_date"])
     sr = search(tree, ProductFacts(p["description"], p.get("attributes", {})), as_of=entry_date)
+    # A candidate that matched no term has no evidence and is never offered (B17)
+    no_evidence = [c.code for c in sr.candidates if c.score <= 0]
+    sr.candidates = [c for c in sr.candidates if c.score > 0]
     case.context["classification"] = sr
     case.audit.append(
         case.case_id,
         "customs_compliance",
         "tree_search",
-        {"candidates": [(c.code, c.path) for c in sr.candidates], "rejected": sr.rejected},
+        {
+            "candidates": [(c.code, c.path) for c in sr.candidates],
+            "rejected": sr.rejected,
+            "no_evidence": no_evidence,
+        },
     )
 
     # 3. deterministic settlement
@@ -238,15 +247,20 @@ def investigate(
         case.move(State.ESCALATED, "settlement", reason)
         return case
     money: dict[str, Any] = {}
+    rates_used: dict[str, list[RateEntry]] = {}
     try:
         d_declared = duty(rates, declared.value, value, entry_date, origin)
         money["duty_as_declared"] = d_declared.total_duty
+        rates_used["duty_as_declared"] = d_declared.rates_used
         if sr.candidates:
             d_best = duty(rates, sr.candidates[0].code, value, entry_date, origin)
             money["duty_as_proposed"] = d_best.total_duty
             money["duty_delta"] = d_best.total_duty - d_declared.total_duty
+            rates_used["duty_as_proposed"] = d_best.rates_used
         money["mpf"] = mpf(rates, value, entry_date)
+        rates_used["mpf"] = [rates.lookup("fee:MPF", entry_date)]
         money["hmf"] = hmf(rates, value, entry_date)
+        rates_used["hmf"] = [rates.lookup("fee:HMF", entry_date)]
     except RateNotFound as e:  # never fall back to a guess
         case.context["rate_error"] = str(e)
         case.move(State.ESCALATED, "settlement", str(e))
@@ -281,7 +295,13 @@ def investigate(
     case.context["demurrage"] = dem
     case.context["dd_check"] = dd_check
     case.context["money"] = money
-    case.audit.append(case.case_id, "settlement", "computed", money)
+    trace = {
+        figure: [
+            {"key": r.key, "valid_from": r.valid_from.isoformat(), "source": r.source} for r in used
+        ]
+        for figure, used in rates_used.items()
+    }
+    case.audit.append(case.case_id, "settlement", "computed", {**money, "rates_used": trace})
     return case
 
 
@@ -293,8 +313,13 @@ def propose(case: Case, scenario: dict) -> Case:
     dem = case.context["demurrage"]
     dd = case.context["dd_check"]
 
-    if "WEIGHT_VARIANCE" in by_rule:
-        f = by_rule["WEIGHT_VARIANCE"]
+    bl_findings = [
+        f for f in case.findings if f.rule_id == "WEIGHT_VARIANCE" and "house_bl" in f.values
+    ]
+    weight_findings = [f for f in case.findings if f.rule_id == "WEIGHT_VARIANCE"]
+    bl_is_odd = weight_odd_one_out(scenario["documents"]) == "house_bl"
+    if bl_findings and bl_is_odd:
+        f = bl_findings[-1]
         actions.append(
             ProposedAction(
                 "request_bl_correction",
@@ -310,8 +335,10 @@ def propose(case: Case, scenario: dict) -> Case:
                 f.hypothesis or "B/L weight differs from packing list",
             )
         )
-    if "HTS_MISMATCH" in by_rule and sr.candidates:
-        best = sr.candidates[0]
+    mismatch = by_rule.get("HTS_MISMATCH")
+    best = sr.candidates[0] if sr.candidates else None
+    declared_hts = mismatch.values["entry_summary_draft"] if mismatch else None
+    if mismatch and best and best.score > 0 and hts10(best.code) != hts10(declared_hts):
         actions.append(
             ProposedAction(
                 "correct_entry_classification",
@@ -319,7 +346,7 @@ def propose(case: Case, scenario: dict) -> Case:
                 {
                     "entry_no": ship["entry_no"],
                     "line": 1,
-                    "from_hts": by_rule["HTS_MISMATCH"].values["entry_summary_draft"],
+                    "from_hts": declared_hts,
                     "to_hts": best.code,
                     "mechanism": "amend before summary filing; PSC if already filed (300-day window, before liquidation)",
                 },
@@ -370,6 +397,12 @@ def propose(case: Case, scenario: dict) -> Case:
             "Unverified product attributes: " + ", ".join(sr.candidates[0].unknown_attributes)
         )
     open_questions = ["Has the entry summary already been filed? (decides amend vs PSC)"]
+    if "HTS_MISMATCH" in by_rule and not sr.candidates:
+        open_questions.append("No tariff candidate with evidence; no classification proposed")
+    if weight_findings and not bl_is_odd:
+        open_questions.append(
+            "Gross weights disagree; which document is wrong is not established (no B/L correction proposed)"
+        )
     if dd.dispute_by is None:
         open_questions.append("Invoice date missing or unreadable: dispute deadline unknown")
     case.proposal = Proposal(

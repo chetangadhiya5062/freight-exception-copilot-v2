@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
-from typing import Callable
+from typing import Callable, Optional
 
 from . import containers
 from .models import Document, Finding
@@ -45,7 +45,7 @@ def _unreadable(label: str, bad: list) -> Finding:
         f"{label} could not be read as a number in {', '.join(t for t, _ in bad)}; "
         "not compared, needs human check",
         {t: str(f.value) for t, f in bad},
-        [f.evidence.ref() for _, f in bad],
+        [f.cite() for _, f in bad],
     )
 
 
@@ -97,9 +97,40 @@ def _compare(
             severity=severity,
             message=f"{label} differs across documents",
             values={t: f.value for t, f in present},
-            evidence=[f.evidence.ref() for _, f in present],
+            evidence=[f.cite() for _, f in present],
         )
     ]
+
+
+def _weight_over(ref_w: Decimal, w: Decimal) -> tuple[bool, Optional[Decimal], str]:
+    """(over tolerance, percent difference or None, how it was judged)."""
+    diff = abs(w - ref_w)
+    if ref_w == 0:  # a percentage of 0 is undefined: only the kg tolerance applies
+        return diff > WEIGHT_TOLERANCE_KG, None, "reference weight is 0, percent n/a"
+    pct = (diff / ref_w * 100).quantize(Decimal("0.1"))
+    return diff > WEIGHT_TOLERANCE_KG and pct > WEIGHT_TOLERANCE_PCT, pct, f"{pct}%"
+
+
+def weight_odd_one_out(doc_list: list[Document]) -> Optional[str]:
+    """The document type whose gross weight is the only one off, or None.
+
+    Needs all three weights readable. The odd one differs from both others while those two
+    agree; with two documents, or three that all differ, no single document can be blamed."""
+    docs = _by_type(doc_list)
+    found: dict[str, Decimal] = {}
+    for t in ("packing_list", "commercial_invoice", "house_bl"):
+        wf = docs[t].get("gross_weight_kg") if t in docs else None
+        if not wf:
+            return None
+        try:
+            found[t] = _number(wf.value)
+        except _UNREADABLE:
+            return None
+    for odd, w in found.items():
+        a, b = (v for t, v in found.items() if t != odd)
+        if not _weight_over(a, b)[0] and _weight_over(a, w)[0] and _weight_over(b, w)[0]:
+            return odd
+    return None
 
 
 def reconcile(doc_list: list[Document]) -> list[Finding]:
@@ -116,7 +147,7 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
                     "critical",
                     f"Container number {f.value} fails the ISO 6346 check digit",
                     {d.doc_type: f.value},
-                    [f.evidence.ref()],
+                    [f.cite()],
                 )
             )
     findings += _compare(
@@ -156,14 +187,7 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
         ref_t, ref_f, ref_w = weights[0]
         for t, wf, w in weights[1:]:
             diff = abs(w - ref_w)
-            if ref_w == 0:  # a percentage of 0 is undefined: only the kg tolerance applies
-                pct = None
-                over = diff > WEIGHT_TOLERANCE_KG
-                how = "reference weight is 0, percent n/a"
-            else:
-                pct = (diff / ref_w * 100).quantize(Decimal("0.1"))
-                over = diff > WEIGHT_TOLERANCE_KG and pct > WEIGHT_TOLERANCE_PCT
-                how = f"{pct}%"
+            over, pct, how = _weight_over(ref_w, w)
             if over:
                 hint = None
                 if looks_transposed(ref_w, w):
@@ -177,7 +201,7 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
                         "warning",
                         f"Gross weight differs by {diff} kg ({how})",
                         {ref_t: str(ref_w), t: str(w)},
-                        [ref_f.evidence.ref(), wf.evidence.ref()],
+                        [ref_f.cite(), wf.cite()],
                         hypothesis=hint,
                     )
                 )
@@ -232,7 +256,18 @@ def reconcile(doc_list: list[Document]) -> list[Finding]:
                         f"{d.doc_type}.{fld.name} extracted with confidence "
                         f"{fld.evidence.confidence:.2f}; needs human check",
                         {fld.name: fld.value},
-                        [fld.evidence.ref()],
+                        [fld.cite()],
+                    )
+                )
+            if fld.evidence.bbox is None:
+                findings.append(
+                    Finding(
+                        "NO_EVIDENCE_BOX",
+                        "info",
+                        f"{d.doc_type}.{fld.name} has no trusted box on the page; "
+                        "needs human check",
+                        {fld.name: fld.value},
+                        [fld.cite()],
                     )
                 )
     return findings

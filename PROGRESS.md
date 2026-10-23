@@ -4,9 +4,10 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** R3a - review fixes before M13.1 (no status-board row; done 2026-10-22). M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Current step:** R3b - review fixes before M13.1 (no status-board row; done 2026-10-23). R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
 - **Next step:** M13.1 - TMS and terminal MCP
 - M12.1 GEPA deferred (not dropped), to be done later on a fresh held-out split (docs/FUTURE_IMPROVEMENTS.md)
+- R3b done (ADR-030): B9 (no invented evidence, ref format, rate trace, documents stored), B2, B3, B17 (workflow), B21 fixed. Open: `workflow.investigate` classifies with the M10.1 keyword tree search, not BM25 (ADR-028); decide before M14.1. Generator error types for invoice weight/HTS are FI-002, not built (would change the M06 hash)
 - R3a done (ADR-029): review items B10, B11, B12, B14, B15, B22, B23, B24, B26 fixed; B22 (container pickup) no longer blocks M13.3
 - Plan change 2026-10-20: M13.3 added (ADR-021)
 - M11.2 done (ADR-028): navigator dropped; later steps use BM25 for tariff lookup (top-3 at 10 digits 18/83 against 8/83); navigator code and tests stay
@@ -69,6 +70,8 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1740 | R3b | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
+| Alembic revisions at head | 6 | R3b | 2026-10-23 | migrations/versions/ (0006: documents.doc_ref unique per case) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1670 | R3a | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | E1 amount fields (bundles 101-200, 200 per backend) that score differently under the strict `parse_money`: baseline tesseract / candidate | 3 / 0 | R3a | 2026-10-22 | scratch count over data/extracted/e1-test; no results file changed (ADR-029, `e1.parse_money_e1_legacy` frozen) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1585 | M11.2 | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
@@ -210,6 +213,18 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## R3b - review fixes (evidence, B/L correction, HTS action, calibration) (2026-10-23)
+**Goal:** review items B9, B2, B3, B17 (workflow) and B21, each with a test that failed on the old code first (no status-board row)
+**Gate:** MET - `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `1740 passed`; settlement.py + rates.py `TOTAL 197 0 58 0 100%`; `ruff check .` and `ruff format --check .` clean. Unchanged: `make data-check` OK (M06 hash e3858a9b...), `score` output byte-identical to `results/m06_reconciliation.*`, bbox-calibrate output byte-identical to `results/m08_bbox_calibration.*`, golden report identical and the four proposals, payloads and money equal, `git status --short results data` empty
+**Files:** models.py (strict `Evidence`, `cite()`, `valid_ref`), reconcile.py (`weight_odd_one_out`, `NO_EVIDENCE_BOX`), workflow.py (propose guards, zero-evidence drop, `rates_used`, file sha256), repositories.py (`DocumentRepository`, ref check), api.py, orm.py, migrations/versions/0006, settlement.py (`DutyResult.rates_used`), bbox_calibrate.py; tests in test_workflow/core/repositories/api/migrations/bbox_calibrate; ADR-030; FI-002
+**Decisions:** ADR-030 - a box-less field cites `tool:extract:<doc>#p<page>/<field>` and gets an `info` finding; B/L correction only when house_bl is the odd one of three readable weights; zero-score candidates dropped in `investigate`, not in `search` (M10 baselines unchanged); doc_ref unique per case
+**How to run:** `uv run pytest -v tests/test_workflow.py tests/test_core.py tests/test_bbox_calibrate.py`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`
+**Tests:** added 70, total passing 1740 (1670 before)
+**Classifier in the workflow (report):** `investigate` uses `tariff_tree.search` with the default `KeywordNavigator` (M10.1 keyword tree search), not BM25 as ADR-028 says for later steps; not changed here, decide before M14.1
+**Not done:** generator error types for invoice weight and invoice HTS (would change the M06 data): FI-002 in docs/FUTURE_IMPROVEMENTS.md
+**Time:** -
+**Next step:** M13.1 - TMS and terminal MCP
 
 ## R3a - review fixes (settlement, D&D invoice, reconciliation, pickup) (2026-10-22)
 **Goal:** review items B10, B11, B12, B14, B15, B22, B23, B24, B26, each with a test that failed on the old code first (no status-board row)

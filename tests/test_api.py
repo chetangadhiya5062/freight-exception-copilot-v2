@@ -222,3 +222,59 @@ def test_import_rates_once(session, data_dir):
     assert import_rates(session, data_dir / "rates.json") == 5
     assert import_rates(session, data_dir / "rates.json") == 0
     assert len(RateRepository(session).table().entries) == 5
+
+
+def test_computed_audit_entry_names_the_rate_behind_each_figure(client, session):
+    """B9: every figure in the audit log traces to a rate key, its start date and its source."""
+    assert client.post("/cases", json=BODY).status_code == 201
+    [computed] = _computed(session)
+    used = computed["rates_used"]
+    assert set(used) == {"duty_as_declared", "duty_as_proposed", "mpf", "hmf"}
+    assert used["duty_as_declared"][0] == {
+        "key": "duty:8471.30.0100",
+        "valid_from": "2026-01-01",
+        "source": "USITC HTS 8471.30.01 general rate: Free",
+    }
+    assert used["mpf"][0]["key"] == "fee:MPF" and used["mpf"][0]["source"]
+    assert used["hmf"][0]["valid_from"] == "2000-01-01"
+
+
+def test_create_case_stores_documents_and_fields_that_findings_point_at(client, session):
+    """B9 / rule 2: every box reference in a finding resolves to a stored field of the same case."""
+    assert client.post("/cases", json=BODY).status_code == 201
+    docs = session.execute(
+        sa.text("SELECT doc_ref, doc_type, sha256 FROM documents ORDER BY doc_ref")
+    ).all()
+    assert {d.doc_type for d in docs} == {
+        "commercial_invoice",
+        "packing_list",
+        "house_bl",
+        "entry_summary_draft",
+    }
+    assert all(len(d.sha256) == 64 for d in docs)
+    n_fields = session.execute(sa.text("SELECT count(*) FROM extracted_fields")).scalar_one()
+    assert n_fields == 22  # invoice 8, packing list 4, house B/L 5, entry draft 5
+
+    refs = {
+        ref
+        for f in client.get("/cases/CASE-0001/findings").json()
+        for ref in f["evidence"]
+        if not ref.startswith("tool:")
+    }
+    assert refs
+    stored = {
+        f"{r.doc_ref}#p{r.page}{r.bbox}"
+        for r in session.execute(
+            sa.text(
+                "SELECT d.doc_ref, e.page, e.bbox FROM extracted_fields e "
+                "JOIN documents d ON d.id = e.document_id"
+            )
+        )
+    }
+    assert refs <= stored
+
+
+def test_two_cases_from_one_scenario_each_store_the_documents(client, session):
+    assert client.post("/cases", json=BODY).status_code == 201
+    assert client.post("/cases", json={**BODY, "case_ref": "CASE-0002"}).status_code == 201
+    assert session.execute(sa.text("SELECT count(*) FROM documents")).scalar_one() == 8

@@ -20,12 +20,14 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from .audit import GENESIS, canonical, sha256
-from .models import Finding, Proposal
+from .models import Document, Finding, Proposal, valid_ref
 from .orm import (
     ApprovalRow,
     AuditEventRow,
     CaseRow,
+    DocumentRow,
     ExecutionRow,
+    ExtractedFieldRow,
     FindingRow,
     ProposalAmountRow,
     ProposalRow,
@@ -63,6 +65,38 @@ def _no_numbers(obj: Any) -> Any:
     raise ValueError(f"unsupported type in finding values: {type(obj).__name__}")
 
 
+class DocumentRepository:
+    """Stores a document and its extracted fields, so a finding's evidence reference points at
+    rows that exist. A field without a trusted box is stored with a JSON null box."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def add(self, case_id: int, doc: Document) -> DocumentRow:
+        if not doc.source_sha256:
+            raise ValueError(f"document {doc.doc_id!r} has no sha256 of its source file")
+        row = DocumentRow(
+            case_id=case_id, doc_ref=doc.doc_id, doc_type=doc.doc_type, sha256=doc.source_sha256
+        )
+        self.session.add(row)
+        self.session.flush()
+        for f in doc.fields.values():
+            ev = f.evidence
+            self.session.add(
+                ExtractedFieldRow(
+                    document_id=row.id,
+                    name=f.name,
+                    value=_no_numbers(f.value),
+                    page=ev.page,
+                    bbox=sa.JSON.NULL if ev.bbox is None else list(ev.bbox),
+                    confidence=Decimal(str(ev.confidence)),
+                    extractor=ev.extractor,
+                )
+            )
+        self.session.flush()
+        return row
+
+
 class FindingRepository:
     def __init__(self, session: Session):
         self.session = session
@@ -70,6 +104,11 @@ class FindingRepository:
     def add(self, case_id: int, finding: Finding) -> FindingRow:
         if not finding.evidence:
             raise ValueError(f"finding {finding.rule_id!r} has no evidence")
+        for ref in finding.evidence:
+            if not valid_ref(ref):
+                raise ValueError(
+                    f"finding {finding.rule_id!r} has a malformed evidence reference: {ref!r}"
+                )
         row = FindingRow(
             case_id=case_id,
             rule_id=finding.rule_id,

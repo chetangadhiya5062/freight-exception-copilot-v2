@@ -3,7 +3,9 @@
 import json
 from decimal import Decimal
 
-from freight_exceptions.bbox_calibrate import calibrate, iou, main, to_pixels
+import pytest
+
+from freight_exceptions.bbox_calibrate import calibrate, iou, main, pairs, to_pixels
 
 SIZE = (1275, 1650)
 TRUE = [[97, 292, 271, 314], [656, 432, 791, 454], [95, 852, 127, 874], [655, 572, 692, 594]]
@@ -98,3 +100,80 @@ def test_cli_reads_run_and_rendered_boxes(tmp_path):
     assert result["recommended_bbox_mode"] == "norm1000"
     assert result["value_exact_match"] == 1
     assert "norm1000" in (tmp_path / "res" / "m08_bbox_calibration.md").read_text()
+
+
+SENT = (791, 1024)  # --max-side 1024 on a 1275x1650 page
+
+
+def downscaled(box):
+    """A box in the pixels of the image the model saw."""
+    return [
+        round(box[0] * SENT[0] / SIZE[0]),
+        round(box[1] * SENT[1] / SIZE[1]),
+        round(box[2] * SENT[0] / SIZE[0]),
+        round(box[3] * SENT[1] / SIZE[1]),
+    ]
+
+
+def test_to_pixels_scales_pixel_boxes_from_the_size_sent():
+    assert to_pixels([100, 200, 300, 220], "pixels", SIZE, SENT) == [
+        Decimal(100) * 1275 / 791,
+        Decimal(200) * 1650 / 1024,
+        Decimal(300) * 1275 / 791,
+        Decimal(220) * 1650 / 1024,
+    ]
+    assert to_pixels([100, 200, 300, 220], "pixels", SIZE, SIZE) == [100, 200, 300, 220]
+    assert to_pixels([100, 200, 300, 220], "pixels", SIZE) == [100, 200, 300, 220]
+    # normalised boxes do not depend on the size sent
+    assert to_pixels([500, 500, 1000, 1000], "norm1000", SIZE, SENT) == to_pixels(
+        [500, 500, 1000, 1000], "norm1000", SIZE
+    )
+
+
+def test_downscaled_pixel_boxes_are_recognised_as_pixels():
+    its = [
+        {"raw": downscaled(t), "true": t, "size": SIZE, "sent": SENT, "value_match": True}
+        for t in TRUE
+    ]
+    result = calibrate(its)
+    assert result["recommended_bbox_mode"] == "pixels"
+    assert result["hypotheses"]["pixels"]["hits"] == len(TRUE)
+
+
+def _page(run, rendered, extra):
+    (run / "bundle_0001").mkdir(parents=True, exist_ok=True)
+    (rendered / "bundle_0001").mkdir(parents=True, exist_ok=True)
+    page = {
+        "valid": True,
+        "doc_type": "packing_list",
+        "page_size": list(SIZE),
+        "fields": {"quantity": {"value": "48", "bbox_raw": downscaled(TRUE[0])}},
+        **extra,
+    }
+    (run / "bundle_0001" / "02_packing_list.json").write_text(json.dumps(page))
+    truth = {
+        "documents": {"packing_list": {"fields": {"quantity": {"value": "48", "bbox": TRUE[0]}}}}
+    }
+    (rendered / "bundle_0001" / "boxes.json").write_text(json.dumps(truth))
+
+
+def test_pairs_use_the_size_recorded_on_the_page(tmp_path):
+    run, rendered = tmp_path / "run", tmp_path / "rendered"
+    _page(run, rendered, {"max_side": 1024, "image_size_sent": list(SENT)})
+    [pair] = pairs(run, rendered)
+    assert pair["sent"] == SENT and pair["size"] == SIZE
+    assert calibrate([pair])["hypotheses"]["pixels"]["hits"] == 1
+
+
+def test_pairs_of_a_run_before_downscaling_use_the_page_size(tmp_path):
+    run, rendered = tmp_path / "run", tmp_path / "rendered"
+    _page(run, rendered, {})  # M08.1 trial pages have neither key
+    [pair] = pairs(run, rendered)
+    assert pair["sent"] == SIZE
+
+
+def test_pairs_refuse_a_downscaled_page_without_the_size_sent(tmp_path):
+    run, rendered = tmp_path / "run", tmp_path / "rendered"
+    _page(run, rendered, {"max_side": 1024})
+    with pytest.raises(ValueError, match="image_size_sent"):
+        pairs(run, rendered)

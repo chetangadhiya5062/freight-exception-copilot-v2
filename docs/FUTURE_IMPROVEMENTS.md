@@ -2,7 +2,7 @@
 
 Long-term backlog for product ideas, real-world edge cases, customer-experience concerns and business logic that are **not yet committed steps**. Committed work lives in the plan (`docs/plan.md`, master copy `claude/Project_Plan.md` in the project); decisions live in `docs/decisions/ADRs.md` and the decisions log. Master copy: `claude/FUTURE_IMPROVEMENTS.md` in the project; the repo copy is `docs/FUTURE_IMPROVEMENTS.md`, synced when it changes (same convention as the plan).
 
-Started 2026-10-20. Last updated 2026-10-22.
+Started 2026-10-20. Last updated 2026-10-23.
 
 ## How to read and maintain this file
 
@@ -32,6 +32,7 @@ Started 2026-10-20. Last updated 2026-10-22.
 | ID | Title | Status | Horizon | Depends on |
 | --- | --- | --- | --- | --- |
 | FI-001 | Customer-first recommendations, fair cost outcomes, experience-aware decisions | Requirement (direction); capabilities vary, see the table inside | v1.0 (parts) to Later | M13.3, `dd_invoice.py`, contract terms data, M21, M25 |
+| FI-002 | Generator error types for the invoice weight and the invoice HTS | Idea | v1.0 | `synth.py`, `score.py`, M06 data hash, a decision by Chetan |
 
 ## Deferred plan steps
 
@@ -92,9 +93,21 @@ A customer can have a poor experience when no party is shown to be at fault. A n
   6. Which relief mechanisms exist in practice for the US first slice, and later India (M21 decides the market)?
 - **Current-code issues found while recording this:** none new. Related issues already tracked: P52 (no delay-cause analysis yet, now M13.3) and review items B2, B3, B17 in R3 (proposals that recommend a needless or empty action), which affect recommendation quality.
 
+## FI-002 Generator error types for the invoice weight and the invoice HTS
+
+- **Status:** Idea (raised by the 17 Oct review; not started on purpose in R3b).
+- **Problem:** `synth.py` puts the weight error only on the house B/L and the HTS error only on the entry draft. So the M06 scores (all 1.000) cannot see two cases that R3b fixed in `propose()`: the invoice holds the wrong weight (B2) and the invoice holds the wrong HTS (B3).
+- **Example scenario:** packing list 1840, invoice 1480, house B/L 1840; or invoice HTS 8471.30.0100 with a correct entry draft 8471.50.0150.
+- **Desired outcome:** two new injected error types, `INVOICE_WEIGHT` and `INVOICE_HTS`, with ground truth, and a proposal check in the scoring that no B/L correction (first case) and no classification write (second case) is proposed.
+- **What already exists:** R3b has hand-built unit tests for both cases in `tests/test_workflow.py` (`TestBlCorrection`, `TestHtsAction`).
+- **Why not now:** new error types change the generated bundles and so the M06 data hash (`e3858a9b...`), `results/m06_reconciliation.*`, the rendered set hash and the E1 inputs. That is a new data version (v2), which needs Chetan's decision.
+- **Possible approach:** keep v1 as it is and add the two types in a v2 generator seed; re-run `make data`, `make score` and `make render` and record new hashes next to the old ones.
+- **Open question:** should the v2 set replace v1 for E1, or stay a separate scoring set?
+
 ## Change history
 
 | Date | Change |
 | --- | --- |
 | 2026-10-20 | File created; FI-001 recorded |
 | 2026-10-22 | Section "Deferred plan steps" added: M12.1 GEPA deferred, not dropped |
+| 2026-10-23 | FI-002 added: generator error types for the invoice weight and the invoice HTS (not built in R3b) |

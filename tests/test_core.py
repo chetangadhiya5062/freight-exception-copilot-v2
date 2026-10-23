@@ -11,7 +11,7 @@ from freight_exceptions import containers
 from freight_exceptions.audit import AuditLog
 from freight_exceptions.dd_invoice import check_invoice
 from freight_exceptions.modelio import FakeBackend
-from freight_exceptions.models import Document
+from freight_exceptions.models import Document, valid_ref
 from freight_exceptions.rates import RateEntry, RateNotFound, RateTable
 from freight_exceptions.reconcile import looks_transposed, reconcile
 from freight_exceptions.settlement import (
@@ -511,3 +511,121 @@ class TestAudit:
         assert log.verify() == (True, None)
         log.entries[0]["data"]["amount"] = "1.00"
         assert log.verify() == (False, 1)
+
+
+class TestStrictEvidence:
+    """B9: evidence is never made up. A missing page or confidence is an error; a missing or
+    untrusted box means no box reference and a review finding."""
+
+    @staticmethod
+    def page(doc_id="PL-X", trusted=True, **overrides):
+        field = {"page": 1, "value": "1840", "confidence": 0.95, "bbox": [10, 20, 90, 40]}
+        field.update(overrides)
+        return {
+            "doc_id": doc_id,
+            "doc_type": "packing_list",
+            "extractor": "ollama:m@p/v1",
+            "bbox_trusted": trusted,
+            "fields": {"gross_weight_kg": field},
+        }
+
+    def test_a_complete_field_keeps_its_box_reference(self):
+        doc = Document.from_json(self.page())
+        ev = doc.get("gross_weight_kg").evidence
+        assert ev.ref() == "PL-X#p1[10, 20, 90, 40]"
+        assert doc.get("gross_weight_kg").cite() == "PL-X#p1[10, 20, 90, 40]"
+
+    @pytest.mark.parametrize("missing", ["page", "confidence", "value"])
+    def test_a_missing_required_key_is_an_error_naming_the_field(self, missing):
+        obj = self.page()
+        del obj["fields"]["gross_weight_kg"][missing]
+        with pytest.raises(ValueError, match=r"PL-X.*gross_weight_kg.*" + missing):
+            Document.from_json(obj)
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"page": 0},
+            {"page": "1"},
+            {"page": True},
+            {"confidence": 1.5},
+            {"confidence": -0.1},
+            {"confidence": "high"},
+            {"confidence": float("nan")},
+            {"bbox": [10, 20, 90]},
+            {"bbox": [0, 0, 0, 0]},
+            {"bbox": [90, 20, 10, 40]},
+            {"bbox": [10, 40, 90, 20]},
+            {"bbox": [-1, 20, 90, 40]},
+            {"bbox": ["a", 20, 90, 40]},
+            {"bbox": [10.5, 20, 90, 40]},
+        ],
+    )
+    def test_a_malformed_page_box_or_confidence_is_an_error(self, overrides):
+        with pytest.raises(ValueError, match="PL-X.*gross_weight_kg"):
+            Document.from_json(self.page(**overrides))
+
+    def test_a_field_without_a_box_has_no_box_reference(self):
+        obj = self.page()
+        del obj["fields"]["gross_weight_kg"]["bbox"]
+        ev = Document.from_json(obj).get("gross_weight_kg").evidence
+        assert ev.bbox is None and ev.ref() is None
+
+    def test_an_untrusted_page_never_gets_a_box(self):
+        obj = self.page(trusted=False)  # extract writes bbox_raw only, but even a stray bbox
+        obj["fields"]["gross_weight_kg"]["bbox_raw"] = [1, 2, 3, 4]
+        obj["fields"]["gross_weight_kg"]["bbox"] = [1, 2, 3, 4]
+        assert Document.from_json(obj).get("gross_weight_kg").evidence.bbox is None
+
+    def test_cite_falls_back_to_a_tool_result_reference(self):
+        obj = self.page(trusted=False)
+        del obj["fields"]["gross_weight_kg"]["bbox"]
+        f = Document.from_json(obj).get("gross_weight_kg")
+        assert f.cite() == "tool:extract:PL-X#p1/gross_weight_kg"
+        assert valid_ref(f.cite())
+
+    @pytest.mark.parametrize(
+        "ref, ok",
+        [
+            ("PL-X#p1[10, 20, 90, 40]", True),
+            ("bundle_0001:packing_list#p2[0, 0, 5, 5]", True),
+            ("tool:extract:PL-X#p1/gross_weight_kg", True),
+            ("PL-X#p1[0, 0, 0, 0]", False),
+            ("PL-X#p0[1, 2, 3, 4]", False),
+            ("PL-X#p1[1, 2, 3]", False),
+            ("PL-X#p1[1,2,3,4]", False),
+            ("PL-X#p1[9, 2, 3, 4]", False),
+            ("PL-X#p1[1, 9, 3, 4]", False),
+            ("PL-X[1, 2, 3, 4]", False),
+            ("garbage", False),
+            ("", False),
+            ("tool:extract:PL-X#p1/", False),
+            ("tool:other:PL-X#p1/f", False),
+        ],
+    )
+    def test_valid_ref(self, ref, ok):
+        assert valid_ref(ref) is ok
+
+    def test_findings_on_a_box_less_page_cite_tool_results_and_ask_for_review(self):
+        pl = self.page(trusted=False, value="1840")
+        del pl["fields"]["gross_weight_kg"]["bbox"]
+        bl = self.page(doc_id="HBL-X", value="1480")
+        bl["doc_type"] = "house_bl"
+        findings = reconcile([Document.from_json(pl), Document.from_json(bl)])
+        refs = [r for f in findings for r in f.evidence]
+        assert not [r for r in refs if "[0, 0, 0, 0]" in r]
+        assert all(valid_ref(r) for r in refs)
+        variance = next(f for f in findings if f.rule_id == "WEIGHT_VARIANCE")
+        assert variance.evidence == [
+            "tool:extract:PL-X#p1/gross_weight_kg",
+            "HBL-X#p1[10, 20, 90, 40]",
+        ]
+        review = [f for f in findings if f.rule_id == "NO_EVIDENCE_BOX"]
+        assert len(review) == 1 and review[0].severity == "info"
+        assert review[0].evidence == ["tool:extract:PL-X#p1/gross_weight_kg"]
+        assert "needs human check" in review[0].message
+
+    def test_a_low_confidence_is_not_skipped_when_the_confidence_is_given(self):
+        obj = self.page(confidence=0.5)
+        findings = reconcile([Document.from_json(obj)])
+        assert [f.rule_id for f in findings] == ["LOW_CONFIDENCE"]

@@ -258,3 +258,97 @@ def test_import_parses_unquoted_numbers_as_exact_decimal(session, tmp_path):
     )
     RateRepository(session).import_json(path)
     assert RateRepository(session).lookup("fee:X", date(2026, 1, 1)).rate == Decimal("0.1")
+
+
+@pytest.mark.parametrize(
+    "ref",
+    ["D#p1[0, 0, 0, 0]", "garbage", "D#p0[1, 2, 3, 4]", "D#p1[1,2,3,4]", "D#p1[9, 2, 3, 4]", ""],
+)
+def test_finding_with_a_malformed_evidence_ref_rejected(session, ref):
+    case = CaseRepository(session).add("CASE-1", "new")
+    with pytest.raises(ValueError, match="evidence reference"):
+        FindingRepository(session).add(
+            case.id, Finding("R", "info", "m", {}, ["D#p1[1, 2, 3, 4]", ref])
+        )
+
+
+def test_finding_with_a_tool_result_reference_accepted(session):
+    case = CaseRepository(session).add("CASE-1", "new")
+    ref = "tool:extract:PL-1#p1/gross_weight_kg"
+    row = FindingRepository(session).add(case.id, Finding("R", "info", "m", {}, [ref]))
+    assert row.evidence == [ref]
+
+
+def _doc(**field_overrides):
+    from freight_exceptions.models import Document
+
+    field = {"page": 2, "value": "1840", "confidence": 0.95, "bbox": [10, 20, 90, 40]}
+    field.update(field_overrides)
+    doc = Document.from_json(
+        {
+            "doc_id": "PL-1",
+            "doc_type": "packing_list",
+            "extractor": "ollama:m@p/v1",
+            "fields": {"gross_weight_kg": field},
+        }
+    )
+    doc.source_sha256 = "a" * 64
+    return doc
+
+
+def test_document_repository_stores_the_document_and_its_fields(session):
+    from freight_exceptions.orm import DocumentRow, ExtractedFieldRow
+    from freight_exceptions.repositories import DocumentRepository
+
+    case = CaseRepository(session).add("CASE-1", "new")
+    row = DocumentRepository(session).add(case.id, _doc())
+    stored = session.get(DocumentRow, row.id)
+    assert (stored.case_id, stored.doc_ref, stored.doc_type, stored.sha256) == (
+        case.id,
+        "PL-1",
+        "packing_list",
+        "a" * 64,
+    )
+    [f] = session.scalars(
+        sa.select(ExtractedFieldRow).where(ExtractedFieldRow.document_id == row.id)
+    )
+    assert (f.name, f.value, f.page, f.bbox, f.confidence, f.extractor) == (
+        "gross_weight_kg",
+        "1840",
+        2,
+        [10, 20, 90, 40],
+        Decimal("0.950"),
+        "ollama:m@p/v1",
+    )
+
+
+def test_a_field_without_a_box_is_stored_with_a_json_null_box(session):
+    from freight_exceptions.orm import ExtractedFieldRow
+    from freight_exceptions.repositories import DocumentRepository
+
+    case = CaseRepository(session).add("CASE-1", "new")
+    DocumentRepository(session).add(case.id, _doc(bbox=None))
+    session.expire_all()
+    [f] = session.scalars(sa.select(ExtractedFieldRow))
+    assert f.bbox is None
+    kind = session.execute(sa.text("SELECT jsonb_typeof(bbox) FROM extracted_fields")).scalar_one()
+    assert kind == "null"
+
+
+def test_a_document_without_a_file_hash_is_refused(session):
+    from freight_exceptions.repositories import DocumentRepository
+
+    case = CaseRepository(session).add("CASE-1", "new")
+    doc = _doc()
+    doc.source_sha256 = None
+    with pytest.raises(ValueError, match="sha256"):
+        DocumentRepository(session).add(case.id, doc)
+
+
+def test_the_same_document_ref_in_two_cases_is_stored_twice(session):
+    from freight_exceptions.repositories import DocumentRepository
+
+    cases = CaseRepository(session)
+    repo = DocumentRepository(session)
+    repo.add(cases.add("CASE-1", "new").id, _doc())
+    repo.add(cases.add("CASE-2", "new").id, _doc())

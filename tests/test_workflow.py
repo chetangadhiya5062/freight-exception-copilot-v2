@@ -390,3 +390,158 @@ def test_report_says_unknown_instead_of_none(scenario, rates, data_dir):
     assert "each further day costs no contract rate." in report
     assert "dispute by unknown" in report
     assert "None" not in report.split("## Money")[1].split("## Assumptions")[0]
+
+
+class TestBlCorrection:
+    """B2: ask the carrier to correct the B/L only when the B/L is the odd value out."""
+
+    @staticmethod
+    def weights(sc, **by_type):
+        for d in sc["documents"]:
+            if d.doc_type in by_type:
+                old = d.fields["gross_weight_kg"]
+                d.fields["gross_weight_kg"] = ExtractedField(
+                    "gross_weight_kg", by_type[d.doc_type], old.evidence
+                )
+
+    @staticmethod
+    def types(c):
+        return [a.action_type for a in c.proposal.actions]
+
+    def test_golden_still_corrects_the_bl(self, scenario, rates, data_dir):
+        c = run_case(copy.deepcopy(scenario), rates, data_dir, do_propose=True)
+        action = next(a for a in c.proposal.actions if a.action_type == "request_bl_correction")
+        assert action.payload["current"] == "1480" and action.payload["requested"] == "1840"
+
+    def test_bl_agrees_with_packing_list_so_the_invoice_is_odd(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        self.weights(sc, commercial_invoice=1480, house_bl=1840)  # PL 1840, invoice 1480, B/L 1840
+        c = run_case(sc, rates, data_dir, do_propose=True)
+        assert [f.rule_id for f in c.findings].count("WEIGHT_VARIANCE") == 1
+        assert "request_bl_correction" not in self.types(c)
+        assert any("which document is wrong" in q for q in c.proposal.open_questions)
+
+    def test_all_three_weights_differ_so_nobody_is_odd(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        self.weights(sc, commercial_invoice=2400)  # PL 1840, invoice 2400, B/L 1480
+        c = run_case(sc, rates, data_dir, do_propose=True)
+        assert "request_bl_correction" not in self.types(c)
+        assert any("which document is wrong" in q for q in c.proposal.open_questions)
+
+    def test_without_the_invoice_weight_two_documents_cannot_name_the_odd_one(
+        self, scenario, rates, data_dir
+    ):
+        sc = copy.deepcopy(scenario)
+        inv = next(d for d in sc["documents"] if d.doc_type == "commercial_invoice")
+        del inv.fields["gross_weight_kg"]  # only PL 1840 and B/L 1480 remain
+        c = run_case(sc, rates, data_dir, do_propose=True)
+        assert "WEIGHT_VARIANCE" in [f.rule_id for f in c.findings]
+        assert "request_bl_correction" not in self.types(c)
+
+
+class TestHtsAction:
+    """B3 and B17: a classification write needs a different code and a candidate with evidence."""
+
+    @staticmethod
+    def set_hts(sc, doc_type, value):
+        d = next(d for d in sc["documents"] if d.doc_type == doc_type)
+        d.fields["hts_code"] = ExtractedField("hts_code", value, d.fields["hts_code"].evidence)
+
+    @staticmethod
+    def types(c):
+        return [a.action_type for a in c.proposal.actions]
+
+    def test_golden_keeps_the_classification_action(self, scenario, rates, data_dir):
+        c = run_case(copy.deepcopy(scenario), rates, data_dir, do_propose=True)
+        action = next(
+            a for a in c.proposal.actions if a.action_type == "correct_entry_classification"
+        )
+        assert action.payload["from_hts"] == "8471.30.0100"
+        assert action.payload["to_hts"] == "8471.50.0150"
+
+    def test_wrong_invoice_code_and_right_entry_code_changes_nothing(
+        self, scenario, rates, data_dir
+    ):
+        sc = copy.deepcopy(scenario)
+        self.set_hts(sc, "commercial_invoice", "8471.30.0100")
+        self.set_hts(sc, "entry_summary_draft", "8471.50.0150")
+        c = run_case(sc, rates, data_dir, do_propose=True)
+        assert "HTS_MISMATCH" in [f.rule_id for f in c.findings]
+        assert "correct_entry_classification" not in self.types(c)
+
+    def test_same_code_written_differently_is_the_same_code(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        self.set_hts(sc, "commercial_invoice", "8471.30.0100")
+        self.set_hts(sc, "entry_summary_draft", "8471500150")
+        c = run_case(sc, rates, data_dir, do_propose=True)
+        assert "correct_entry_classification" not in self.types(c)
+
+    def test_a_best_candidate_with_score_zero_is_never_proposed(self, scenario, rates, data_dir):
+        c = run_case(copy.deepcopy(scenario), rates, data_dir)
+        c.context["classification"].candidates[0].score = 0.0
+        propose(c, copy.deepcopy(scenario))
+        assert "correct_entry_classification" not in self.types(c)
+
+    def test_a_product_that_matches_nothing_has_no_candidate(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        sc["product"]["description"] = "frozen boneless chicken"
+        c = run_case(sc, rates, data_dir, do_propose=True)
+        assert c.state == State.AWAITING_APPROVAL, c.context  # not escalated for a rate of 8443
+        assert c.context["classification"].candidates == []
+        assert "duty_as_proposed" not in c.context["money"]
+        assert "correct_entry_classification" not in self.types(c)
+        assert any("No tariff candidate with evidence" in q for q in c.proposal.open_questions)
+        tree_search = next(e for e in c.audit.entries if e["event"] == "tree_search")
+        assert tree_search["data"]["no_evidence"]
+
+
+class TestRatesUsed:
+    """B9: the `computed` audit entry names the rate row behind every figure."""
+
+    @staticmethod
+    def computed(c):
+        return next(e["data"] for e in c.audit.entries if e["event"] == "computed")
+
+    def test_each_figure_names_its_rate_key_valid_from_and_source(self, scenario, rates, data_dir):
+        data = self.computed(run_case(scenario, rates, data_dir))
+        used = data["rates_used"]
+        assert used["duty_as_declared"] == [
+            {
+                "key": "duty:8471.30.0100",
+                "valid_from": "2026-01-01",
+                "source": "USITC HTS 8471.30.01 general rate: Free",
+            }
+        ]
+        assert used["duty_as_proposed"] == [
+            {
+                "key": "duty:8471.50.0150",
+                "valid_from": "2026-01-01",
+                "source": "USITC HTS 8471.50.01 general rate: Free",
+            }
+        ]
+        assert used["mpf"] == [
+            {"key": "fee:MPF", "valid_from": "2025-10-01", "source": "CBP user fees FY2026"}
+        ]
+        assert used["hmf"][0]["key"] == "fee:HMF" and used["hmf"][0]["valid_from"] == "2000-01-01"
+        assert data["duty_as_declared"] == "0.00"  # the money keys are unchanged
+
+    def test_additional_duties_are_listed_after_the_base_rate(self, scenario, rates, data_dir):
+        from freight_exceptions.rates import RateEntry, RateTable
+
+        extra = RateEntry(
+            "addl:P1:8471", Decimal("0.1"), date(2026, 1, 1), None, None, None, ("VN",), "test"
+        )
+        table = RateTable([*rates.entries, extra])  # the shared fixture is not touched
+        used = self.computed(run_case(scenario, table, data_dir))["rates_used"]
+        assert [r["key"] for r in used["duty_as_declared"]] == ["duty:8471.30.0100", "addl:P1:8471"]
+        assert used["duty_as_declared"][1] == {
+            "key": "addl:P1:8471",
+            "valid_from": "2026-01-01",
+            "source": "test",
+        }
+
+    def test_no_proposed_rate_when_there_is_no_candidate(self, scenario, rates, data_dir):
+        sc = copy.deepcopy(scenario)
+        sc["product"]["description"] = "frozen boneless chicken"
+        used = self.computed(run_case(sc, rates, data_dir))["rates_used"]
+        assert "duty_as_proposed" not in used

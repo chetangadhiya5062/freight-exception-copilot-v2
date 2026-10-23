@@ -33,6 +33,7 @@ from .repositories import (
     ApprovalRepository,
     AuditRepository,
     CaseRepository,
+    DocumentRepository,
     ExecutionRepository,
     FindingRepository,
     ProposalRepository,
@@ -239,6 +240,9 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
             propose(case, sc)
 
         row = cases.add(body.case_ref, case.state.value, case.container_no)
+        documents = DocumentRepository(session)
+        for d in sc["documents"]:
+            documents.add(row.id, d)
         findings = FindingRepository(session)
         for f in case.findings:
             findings.add(row.id, f)

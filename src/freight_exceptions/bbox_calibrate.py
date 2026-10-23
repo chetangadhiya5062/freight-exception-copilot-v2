@@ -5,7 +5,7 @@
 
 Scoring side only: reads an extraction run and the rendered boxes.json (never sent to a
 model). For every field with a raw model box it computes the IoU against the printed-value
-box under each hypothesis (page pixels, 0-1000 normalised, 0-1 normalised) and reports the
+box under each hypothesis (pixels of the image sent, 0-1000 normalised, 0-1 normalised) and reports the
 median IoU and the hit rate (IoU >= 0.5). It also reports the median ratio of true to raw
 coordinates per axis, which shows a plain scaling (for example a resized input image).
 A mode is recommended only when its hit rate reaches MIN_HIT_RATE; otherwise boxes stay
@@ -26,11 +26,18 @@ MIN_HIT_RATE = Decimal("0.5")
 Q = Decimal("0.001")
 
 
-def to_pixels(raw: list, hypothesis: str, size: tuple[int, int]) -> list[Decimal]:
+def to_pixels(
+    raw: list, hypothesis: str, size: tuple[int, int], sent: Optional[tuple[int, int]] = None
+) -> list[Decimal]:
+    """Model box -> page pixels. `sent` is the size of the image the model saw (default: the
+    page size); a pixel box is in that image's pixels, so it is scaled up to the page."""
     w, h = (Decimal(size[0]), Decimal(size[1]))
     x0, y0, x1, y1 = (Decimal(str(v)) for v in raw)
     if hypothesis == "pixels":
-        return [x0, y0, x1, y1]
+        if sent is None or tuple(sent) == tuple(size):
+            return [x0, y0, x1, y1]
+        sw, sh = Decimal(sent[0]), Decimal(sent[1])
+        return [x0 * w / sw, y0 * h / sh, x1 * w / sw, y1 * h / sh]
     scale = Decimal(1000) if hypothesis == "norm1000" else Decimal(1)
     return [x0 * w / scale, y0 * h / scale, x1 * w / scale, y1 * h / scale]
 
@@ -58,6 +65,13 @@ def pairs(run: Path, rendered: Path) -> list[dict[str, Any]]:
         page = json.loads(page_file.read_text())
         if not page.get("valid"):
             continue
+        size = tuple(page["page_size"])
+        if page.get("image_size_sent"):
+            sent = tuple(page["image_size_sent"])
+        elif page.get("max_side"):  # downscaled, but the size sent was not recorded
+            raise ValueError(f"{page_file}: max_side {page['max_side']} but no image_size_sent")
+        else:  # a run made before downscaling existed: the full page was sent
+            sent = size
         boxes = json.loads((rendered / page_file.parent.name / "boxes.json").read_text())
         truth = boxes["documents"].get(page["doc_type"], {}).get("fields", {})
         for name, f in page["fields"].items():
@@ -67,7 +81,8 @@ def pairs(run: Path, rendered: Path) -> list[dict[str, Any]]:
                 {
                     "raw": f["bbox_raw"],
                     "true": truth[name]["bbox"],
-                    "size": tuple(page["page_size"]),
+                    "size": size,
+                    "sent": sent,
                     "value_match": f["value"] == truth[name]["value"],
                 }
             )
@@ -77,7 +92,7 @@ def pairs(run: Path, rendered: Path) -> list[dict[str, Any]]:
 def calibrate(items: list[dict[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {"boxes": len(items), "hypotheses": {}}
     for hyp in HYPOTHESES:
-        scores = [iou(to_pixels(i["raw"], hyp, i["size"]), i["true"]) for i in items]
+        scores = [iou(to_pixels(i["raw"], hyp, i["size"], i.get("sent")), i["true"]) for i in items]
         hits = sum(s >= HIT_IOU for s in scores)
         result["hypotheses"][hyp] = {
             "median_iou": _q(median(scores)) if scores else None,
