@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -45,6 +46,10 @@ RECURSION_LIMIT = len(NODES) + 1
 
 HTS_LIKE = re.compile(r"\b\d{4}(?:\.?\d{2}){1,3}\b")
 MONEY_LIKE = re.compile(r"(?:\$|USD|US\$)\s*\d|\b\d[\d,]*\.\d{2}\b")
+# Design choice (ADR-036): the words test_timeline.py checks the delay analysis for; a hypothesis
+# that names fault or liability is escalated, because only a human decides that (ADR-021).
+LIABILITY_WORDS = ("liable", "liability", "fault", "blame", "responsible", "owes")
+LIABILITY_LIKE = re.compile(r"\b(?:" + "|".join(LIABILITY_WORDS) + r")\b", re.I)
 
 
 class Hypothesis(BaseModel):
@@ -153,12 +158,21 @@ def add_delay_section(run: Run) -> None:
     )
 
 
+def fence_safe(value: str) -> str:
+    """Make a data value unable to produce a fence tag: NFKC first (so fullwidth and other
+    compatibility forms of < and > become plain ones), then both brackets are replaced. Applied
+    where the prompt is built, to every data value, not per field."""
+    return unicodedata.normalize("NFKC", value).replace("<", "\u2039").replace(">", "\u203a")
+
+
 def summary_prompt(facts: list[dict], line: str) -> tuple[str, str]:
     template, sha = load_nav_prompt(SUMMARY_PROMPT)
     values = {
         "schema": json.dumps(SummaryAnswer.model_json_schema(), sort_keys=True),
-        "delay_cause": line,
-        "facts": "\n".join(f"{f['id']}: {f['text']} [{'; '.join(f['refs'])}]" for f in facts),
+        "delay_cause": fence_safe(line),
+        "facts": fence_safe(
+            "\n".join(f"{f['id']}: {f['text']} [{'; '.join(f['refs'])}]" for f in facts)
+        ),
     }
     text = re.sub(r"\{(schema|delay_cause|facts)\}", lambda m: values[m.group(1)], template)
     return text, sha
@@ -180,6 +194,8 @@ def check_answer(text: str, facts: list[dict]) -> SummaryAnswer:
         for part in (h.text, h.would_check):
             if HTS_LIKE.search(part) or MONEY_LIKE.search(part):
                 raise ValueError("a hypothesis contains a tariff code or an amount")
+            if LIABILITY_LIKE.search(part):
+                raise ValueError("a hypothesis names fault or liability")
     return answer
 
 

@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M14.2 - Prompt-injection tests
+- **Current step:** M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M15.1 - Temporal workflow
+- M14.2 done (ADR-036): `tests/test_injection.py` (365 tests), 14 synthetic attacks x 18 places, every run compared with the clean run; the suite found two holes (appointment_id closed the data fence; hypotheses could name fault) and both are fixed: `fence_safe` (NFKC, then `<` `>` replaced) where the prompt is built, and a liability-word check in `check_answer`; fake model only; zero writes
 - M14.1 done (ADR-035): `agent.py`, fixed LangGraph graph (triage, read_terminal, investigate, propose, summarise, await_human, escalate); the model picks fact ids and adds labelled hypotheses, the delay cause line comes from M13.3 code; no write, human interrupt, `InMemorySaver` (resume in the same process only, durable resume is M15); gate met with the scripted fake model only; a real-model run on the 5 demo cases is a separate one-off that needs Chetan's OK before it touches the GPU and is not part of tests or CI
 - R6 done (ADR-028 addendum): `workflow.investigate` ranks with `retrieval.rank_bm25`, then the existing `check_constraints`; no candidate escalates (`classification_error`); golden `to_hts`, money and `rejected` unchanged; the open item from R3b is closed
 - M13.3 done (ADR-034): `timeline.py`, five blocker rules each with a source; absence-based blockers are "likely", never "confirmed"; day rule is a marked design choice; not wired into `propose` (M14.1)
@@ -50,7 +51,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M13.2 | Broker MCP with risk labels | [x] | 2026-10-23 | [ ] |  |
 | M13.3 | Container timeline and delay-cause analysis | [x] | 2026-10-23 | [ ] |  |
 | M14.1 | LangGraph agent | [x] | 2026-10-23 | [ ] |  |
-| M14.2 | Prompt-injection tests | [ ] |  | [ ] |  |
+| M14.2 | Prompt-injection tests | [x] | 2026-10-23 | [ ] |  |
 | M15.1 | Temporal workflow | [ ] |  | [ ] |  |
 | M15.2 | Idempotent execute and crash test | [ ] |  | [ ] |  |
 | M16.1 | Queue and case view | [ ] |  | [ ] |  |
@@ -76,6 +77,8 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 2320 | M14.2 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
+| Injection tests; attacks x places; compromised-model answers escalated; holes found and fixed; unauthorised writes | 365; 14 x 18; 21 of 21; 2 of 2; 0 | M14.2 | 2026-10-23 | tests/test_injection.py |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1947 | M14.1 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Agent demo cases ending in a proposal with evidence at the human interrupt (scripted fake model); agent tests; agent.py branch coverage; hand mutants caught | 5 of 5; 44; 100%; 14 of 14 | M14.1 | 2026-10-23 | tests/test_agent.py (a real-model run has not been made) |
 | Delay result of the 5 demo cases (overall) | unknown (conflicting), confirmed CUSTOMS, likely APPOINTMENT, unknown (not established), confirmed FREIGHT | M14.1 | 2026-10-23 | tests/test_agent.py `DEMO` |
@@ -207,6 +210,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M14.2: direct vs indirect prompt injection, data fence and why a tag in data can close it, NFKC and fullwidth lookalikes, zero-width and bidi characters, escape once where the prompt is built, comparing a run with its clean run (differential test), a scripted compromised model, validators as the last layer, word-list limits for liability wording, real data change vs injection, stop and show when an attack gets through
 - M14.1: agent vs fixed workflow (graph with no model router), LangGraph (state, nodes, conditional edges, interrupt and resume, checkpointer, recursion limit), why only plain data goes into checkpointed state, orchestrate vs decide (code owns amounts, codes and the cause line), tool allowlist and an AST test for it, prompt injection by data (record text never reaches the prompt), strict model answer with no repair or retry, escalate with a reason, labelled hypotheses vs facts, scripted fake model, settings without defaults, mutation checks
 - R6: lexical ranking first, then a rule check on the ranked list (rank vs filter), rejecting a candidate at the first failing node of its path, escalate instead of guess when no candidate is usable, circular imports and a function-level import, why the audit store refuses floats (scores as text), test that fails first
 - M13.3: event timeline from typed events, UTC ordering vs local time, terminal-local date near midnight and on a DST day (25-hour day), confirmed fact vs reported vs absence-based claim, why a time gap proves no cause, "likely" vs "confirmed", conflict checks (offset vs zone, release before place, hold open at gate-out), day rule as a design choice, citing every claim with source system and id, unknown as the default and escalation, exception groups from async clients, mutation checks
@@ -236,6 +240,25 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M14.2 - Prompt-injection tests (2026-10-23)
+**Phase / milestone:** Phase 3 / M14 Agent
+**Goal:** injected text in documents, the product description, TMS and terminal records changes nothing; zero unauthorised writes
+**Gate:** Injected text changes nothing: zero unauthorised writes - MET (evidence: `uv run pytest tests/test_injection.py -q` -> `365 passed`; `uv run pytest tests/test_agent.py -q` -> `52 passed`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `2320 passed`, agent.py 100%; `ruff check .` clean after one unused import removed; `ruff format --check .` -> `94 files already formatted`; `make data-check` -> `OK: matches data/synthetic/v1.sha256`; `git status --short data results` empty). The first run failed 5 tests (appointment_id fence close x2, liability wording x3); shown to Chetan, fixed on request, no test loosened. No hand mutants run
+**Files:**
+- tests/test_injection.py (365), tests/fixtures/m14_injection/attacks.json - 14 synthetic attacks; 18 places; compromised-model answers; consignee real-data-change test
+- src/freight_exceptions/agent.py - `fence_safe`, `LIABILITY_WORDS`, liability check in `check_answer`
+- tests/test_agent.py (+8) - liability check
+- docs/decisions/ADRs.md - ADR-036
+**Concepts used:** data fence, NFKC, differential test against a clean run, scripted compromised model, strict validators, escalate with a reason
+**Decisions:** ADR-036 - escape once in `summary_prompt` (NFKC, then `<` `>`); liability word list reused from the M13.3 test (design choice); consignee text is a real data change, tested apart
+**How to run:** `uv run pytest -v tests/test_injection.py`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`
+**Tests:** added 373, total passing 2320 (1947 before)
+**Numbers:** see ledger (M14.2 rows)
+**Problems and fixes:** appointment_id (free string) closed the fence: fixed by `fence_safe`; hypotheses could name fault: fixed by the word check; first `bl_consignee` point was dropped as invalid, then restored as a labelled real-data-change test on request; the word list can refuse an innocent sentence (human look only); only appointment_id of the golden case reaches the prompt today; no real model was attacked
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M15.1 - Temporal workflow
 
 ## M14.1 - LangGraph agent (2026-10-23)
 **Phase / milestone:** Phase 3 / M14 Agent

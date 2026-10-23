@@ -508,3 +508,29 @@ def test_the_fact_list_has_only_cited_non_info_facts():
         ("F3", "Last free day 2026-10-02; 3 chargeable days so far"),
     ]
     assert facts[1]["refs"] == ["get_holds:ACE_STATUS:A1"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The carrier is liable for the delay",
+        "The consignee is at fault",
+        "Liability rests with the terminal",
+        "Blame the forwarder",
+        "The terminal is responsible",
+        "The shipper owes the charge",
+        "A FAULT in the booking",
+    ],
+)
+def test_a_hypothesis_naming_fault_or_liability_is_rejected(text):
+    facts = [{"id": "F1", "text": "x", "refs": ["r"]}]
+    for field in ("text", "would_check"):
+        h = {"text": "Maybe", "would_check": "the record", field: text}
+        with pytest.raises(ValueError, match="fault or liability"):
+            A.check_answer(json.dumps({"fact_ids": ["F1"], "hypotheses": [h]}), facts)
+
+
+def test_plain_hypotheses_pass_the_liability_check():
+    facts = [{"id": "F1", "text": "x", "refs": ["r"]}]
+    h = {"text": "The yard queue may have slowed the pickup", "would_check": "the gate report"}
+    assert A.check_answer(json.dumps({"fact_ids": ["F1"], "hypotheses": [h]}), facts)
