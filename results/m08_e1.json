@@ -1,5 +1,6 @@
 {
  "baseline": {
+  "api_cost_basis": "local backend, no API charge",
   "api_cost_usd": "0",
   "backend": "tesseract",
   "bbox_mode": "norm1000",
@@ -326,6 +327,7 @@
   "run": "data/extracted/e1-test/tesseract"
  },
  "candidate": {
+  "api_cost_basis": "local backend, no API charge",
   "api_cost_usd": "0",
   "backend": "ollama",
   "bbox_mode": "norm1000",

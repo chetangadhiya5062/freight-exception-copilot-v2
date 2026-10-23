@@ -278,3 +278,61 @@ def test_two_cases_from_one_scenario_each_store_the_documents(client, session):
     assert client.post("/cases", json=BODY).status_code == 201
     assert client.post("/cases", json={**BODY, "case_ref": "CASE-0002"}).status_code == 201
     assert session.execute(sa.text("SELECT count(*) FROM documents")).scalar_one() == 8
+
+
+def test_unhandled_error_returns_error_out_without_internals(
+    session, data_dir, monkeypatch, caplog
+):
+    RateRepository(session).import_json(data_dir / "rates.json")
+    app = create_app(data_dir=data_dir)
+    app.dependency_overrides[get_session] = lambda: session
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("secret /internal/path")
+
+    monkeypatch.setattr("freight_exceptions.api.investigate", boom)
+    quiet = TestClient(app, raise_server_exceptions=False)
+    with caplog.at_level("ERROR"):
+        r = quiet.post("/cases", json=BODY)
+    err = _assert_error(r, 500, "internal_error")
+    assert r.headers["content-type"].startswith("application/json")
+    assert err["details"] == []
+    for leak in ("secret", "/internal/path", "Traceback", "RuntimeError"):
+        assert leak not in r.text
+    assert "secret /internal/path" in caplog.text
+
+
+# as_of bounds: the scenario's entry_date is 2026-09-30, discharged_on 2026-09-28.
+# Upper bound: 5 years from entry (19 CFR 163.4 record retention, docs/design.md).
+def test_as_of_five_years_after_entry_is_accepted(client):
+    assert client.post("/cases", json={**BODY, "as_of": "2031-09-30"}).status_code == 201
+
+
+def test_as_of_after_the_five_year_bound_is_rejected(client):
+    r = client.post("/cases", json={**BODY, "as_of": "2031-10-01"})
+    _assert_error(r, 422, "as_of_out_of_range")
+    assert client.get("/cases/CASE-0001").status_code == 404
+
+
+def test_as_of_year_9999_is_rejected_not_a_500(client):
+    _assert_error(
+        client.post("/cases", json={**BODY, "as_of": "9999-12-31"}), 422, "as_of_out_of_range"
+    )
+
+
+@pytest.mark.parametrize("as_of", ["2026-09-27", "2026-09-29"])
+def test_as_of_before_discharge_or_entry_gives_zero_demurrage(client, as_of):
+    r = client.post("/cases", json={**BODY, "as_of": as_of})
+    assert r.status_code == 201, r.text
+    money = client.get("/cases/CASE-0001/proposal").json()["money"]
+    assert money["demurrage_accrued"] == "0.00", money
+    assert all(not v.startswith("-") for v in money.values()), money
+
+
+def test_years_after_handles_feb_29():
+    from datetime import date
+
+    from freight_exceptions.api import _years_after
+
+    assert _years_after(date(2028, 2, 29), 5) == date(2033, 2, 28)
+    assert _years_after(date(2026, 9, 30), 5) == date(2031, 9, 30)

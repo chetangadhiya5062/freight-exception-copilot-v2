@@ -20,6 +20,7 @@ from freight_exceptions.settings import DbSettings
 DATA = Path(__file__).resolve().parent.parent / "data"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 TEST_DB = "freight_test"
+RACE_DB = "freight_test_race"
 REQUIRED = ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST", "POSTGRES_PORT")
 
 
@@ -74,6 +75,25 @@ def engine(test_url):
     eng = sa.create_engine(test_url)
     yield eng
     eng.dispose()
+
+
+@pytest.fixture(scope="session")
+def race_engine(test_url):
+    """A second throwaway database whose rows are really committed (two-session race tests).
+    Audit rows are append-only, so they could not be cleaned out of `freight_test`."""
+    base = DbSettings.from_env()
+    admin = sa.create_engine(base.sqlalchemy_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as c:
+        c.execute(sa.text(f"DROP DATABASE IF EXISTS {RACE_DB} WITH (FORCE)"))
+        c.execute(sa.text(f"CREATE DATABASE {RACE_DB}"))
+    url = base.with_db(RACE_DB).sqlalchemy_url
+    command.upgrade(_alembic_config(url), "head")
+    eng = sa.create_engine(url)
+    yield eng
+    eng.dispose()
+    with admin.connect() as c:
+        c.execute(sa.text(f"DROP DATABASE IF EXISTS {RACE_DB} WITH (FORCE)"))
+    admin.dispose()
 
 
 @pytest.fixture(scope="session")

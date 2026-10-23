@@ -4,9 +4,10 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** R3b - review fixes before M13.1 (no status-board row; done 2026-10-23). R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Current step:** R3c - API hardening before M13.1 (no status-board row; done 2026-10-23). R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
 - **Next step:** M13.1 - TMS and terminal MCP
 - M12.1 GEPA deferred (not dropped), to be done later on a fresh held-out split (docs/FUTURE_IMPROVEMENTS.md)
+- R3c done (ADR-031): B6, B13, S2, S3 fixed (409 on races, `as_of` at most 5 years after entry, catch-all `ErrorOut` 500); R3 complete. Open: B7 (pending execution never resolved) and B8 (verification uses process memory) are not in R3; decide before M15
 - R3b done (ADR-030): B9 (no invented evidence, ref format, rate trace, documents stored), B2, B3, B17 (workflow), B21 fixed. Open: `workflow.investigate` classifies with the M10.1 keyword tree search, not BM25 (ADR-028); decide before M14.1. Generator error types for invoice weight/HTS are FI-002, not built (would change the M06 hash)
 - R3a done (ADR-029): review items B10, B11, B12, B14, B15, B22, B23, B24, B26 fixed; B22 (container pickup) no longer blocks M13.3
 - Plan change 2026-10-20: M13.3 added (ADR-021)
@@ -70,6 +71,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1750 | R3c | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1740 | R3b | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Alembic revisions at head | 6 | R3b | 2026-10-23 | migrations/versions/ (0006: documents.doc_ref unique per case) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1670 | R3a | 2026-10-22 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
@@ -213,6 +215,15 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## R3c - review fixes (API races, as_of bound, catch-all 500) (2026-10-23)
+**Goal:** review item 7 (B6, B13, S2, S3), each with a test that failed on the old code first; R3 is complete (no status-board row)
+**Gate:** MET - `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `1750 passed`; `ruff check .` and `ruff format --check .` clean; `make data-check` OK (M06 hash unchanged); golden amounts and proposals untouched. `make e1-report` (no model call): `results/m08_e1.{json,md}` differ only by the `api_cost_basis` key and the cost wording line, no number changed (shown and approved)
+**Files:** api.py (writes inside the `IntegrityError` handlers, `as_of` bound, catch-all handler), tests/test_api.py (+9 incl. 2 pinned lower-end cases), tests/test_api_race.py (3 two-session Postgres races), tests/conftest.py (`race_engine`), ADR-031, results/m08_e1.{json,md}
+**Decisions:** ADR-031 - `as_of` at most 5 years after `entry_date` (19 CFR 163.4 retention, docs/design.md), else 422 `as_of_out_of_range`; before discharge or entry gives USD 0.00, unchanged; races tested on a separate database because audit rows are append-only
+**Tests:** added 10, total passing 1750 (1740 before)
+**Not done:** B7 (a pending execution is never resolved) and B8 (verification depends on process memory) are not part of R3
+**Next step:** M13.1 - TMS and terminal MCP
 
 ## R3b - review fixes (evidence, B/L correction, HTS action, calibration) (2026-10-23)
 **Goal:** review items B9, B2, B3, B17 (workflow) and B21, each with a test that failed on the old code first (no status-board row)

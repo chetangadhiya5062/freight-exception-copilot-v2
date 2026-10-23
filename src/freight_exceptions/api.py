@@ -12,6 +12,7 @@ second write; the same key with another body is rejected. Writes go to a mock to
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from datetime import date
@@ -67,11 +68,16 @@ from .workflow import (
     run_write,
 )
 
+logger = logging.getLogger(__name__)
+
 ROOT = Path(__file__).resolve().parents[2]
 EXCEPTION_TYPE = "CUSTOMS_HOLD"
 
 _STATUS_CODES = {404: "not_found", 405: "method_not_allowed", 409: "conflict"}
 _DECIDING = {State.AWAITING_APPROVAL.value, State.EXECUTING.value}
+# as_of may be at most this many years after the entry date: customs records are kept 5 years
+# from entry (19 CFR 163.4, docs/design.md "Compliance"), so later dates have no records to cite.
+AS_OF_MAX_YEARS_AFTER_ENTRY = 5
 
 
 class ApiError(Exception):
@@ -82,6 +88,13 @@ class ApiError(Exception):
 def _error(status: int, code: str, message: str, details: Optional[list] = None) -> JSONResponse:
     body = ErrorOut(error={"code": code, "message": message, "details": details or []})
     return JSONResponse(status_code=status, content=jsonable_encoder(body))
+
+
+def _years_after(d: date, years: int) -> date:
+    try:
+        return d.replace(year=d.year + years)
+    except ValueError:  # 29 February in a year that has none
+        return d.replace(year=d.year + years, day=28)
 
 
 def _errors(*statuses: int) -> dict:
@@ -201,7 +214,7 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
         title="Freight Exception Copilot API",
         version="0.1.0",
         lifespan=lifespan,
-        responses=_errors(422),
+        responses=_errors(422, 500),
     )
     app.state.tools = tools or MockToolServer()
 
@@ -221,6 +234,11 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
         ]
         return _error(422, "validation_error", "request is not valid", details)
 
+    @app.exception_handler(Exception)
+    async def _unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+        logger.error("unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
+        return _error(500, "internal_error", "internal server error")
+
     @app.post("/cases", status_code=201, response_model=CaseOut, responses=_errors(409, 422))
     def create_case(body: CaseCreate, response: Response, session: DbSession) -> CaseOut:
         folder = data_dir / body.scenario
@@ -232,6 +250,15 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
 
         sc = load_scenario(folder)
         as_of = body.as_of or date.fromisoformat(sc["shipment"]["as_of"])
+        latest = _years_after(
+            date.fromisoformat(sc["shipment"]["entry_date"]), AS_OF_MAX_YEARS_AFTER_ENTRY
+        )
+        if as_of > latest:
+            raise ApiError(
+                422,
+                "as_of_out_of_range",
+                f"as_of is more than {AS_OF_MAX_YEARS_AFTER_ENTRY} years after entry (latest {latest})",
+            )
         case = Case(body.case_ref, sc["shipment"]["container_no"], EXCEPTION_TYPE)
         investigate(
             case, sc, RateRepository(session).table(), data_dir / "tariff_tree_subset.json", as_of
@@ -239,25 +266,25 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
         if case.state == State.INVESTIGATING:
             propose(case, sc)
 
-        row = cases.add(body.case_ref, case.state.value, case.container_no)
-        documents = DocumentRepository(session)
-        for d in sc["documents"]:
-            documents.add(row.id, d)
-        findings = FindingRepository(session)
-        for f in case.findings:
-            findings.add(row.id, f)
-        if case.proposal is not None:
-            ProposalRepository(session).add(row.id, case.proposal)
-        audit = AuditRepository(session)
-        audit.append(
-            row.id,
-            "api",
-            "case_created",
-            {"case_ref": body.case_ref, "scenario": body.scenario, "as_of": as_of.isoformat()},
-        )
-        for e in case.audit.entries:
-            audit.append(row.id, e["actor"], e["event"], e["data"])
         try:
+            row = cases.add(body.case_ref, case.state.value, case.container_no)
+            documents = DocumentRepository(session)
+            for d in sc["documents"]:
+                documents.add(row.id, d)
+            findings = FindingRepository(session)
+            for f in case.findings:
+                findings.add(row.id, f)
+            if case.proposal is not None:
+                ProposalRepository(session).add(row.id, case.proposal)
+            audit = AuditRepository(session)
+            audit.append(
+                row.id,
+                "api",
+                "case_created",
+                {"case_ref": body.case_ref, "scenario": body.scenario, "as_of": as_of.isoformat()},
+            )
+            for e in case.audit.entries:
+                audit.append(row.id, e["actor"], e["event"], e["data"])
             session.commit()
         except IntegrityError:
             session.rollback()
@@ -322,20 +349,20 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
         approvals = ApprovalRepository(session)
         if approvals.get(prop.id, body.action_index) is not None:
             raise ApiError(409, "conflict", f"action {body.action_index} already has a decision")
-        a = approvals.add(
-            prop.id,
-            body.action_index,
-            approver=body.approver,
-            role=body.role,
-            decision=body.decision,
-            payload_hash=body.payload_hash,
-            licence_id=body.licence_id,
-        )
-        AuditRepository(session).append(
-            row.id, body.approver, "approval", body.model_dump(mode="json")
-        )
-        _finish(session, row, prop, request.app.state.tools)
         try:
+            a = approvals.add(
+                prop.id,
+                body.action_index,
+                approver=body.approver,
+                role=body.role,
+                decision=body.decision,
+                payload_hash=body.payload_hash,
+                licence_id=body.licence_id,
+            )
+            AuditRepository(session).append(
+                row.id, body.approver, "approval", body.model_dump(mode="json")
+            )
+            _finish(session, row, prop, request.app.state.tools)
             session.commit()
         except IntegrityError:
             session.rollback()
@@ -392,12 +419,12 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
                 409, "already_executed", f"action {body.action_index} was already executed"
             )
 
-        ex = execs.add_pending(
-            appr.id, action["action_type"], action["target_system"], key, appr.payload_hash
-        )
-        if row.state == State.AWAITING_APPROVAL.value:
-            _move(session, row, State.EXECUTING, "first approved action executing")
         try:
+            ex = execs.add_pending(
+                appr.id, action["action_type"], action["target_system"], key, appr.payload_hash
+            )
+            if row.state == State.AWAITING_APPROVAL.value:
+                _move(session, row, State.EXECUTING, "first approved action executing")
             session.commit()  # the pending row is durable before the write is sent
         except IntegrityError:
             session.rollback()
