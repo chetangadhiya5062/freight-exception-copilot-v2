@@ -190,3 +190,15 @@ class AppointmentsOut(Strict):
 class GateTransactionsOut(Strict):
     container_no: str
     transactions: list[GateTransaction]
+
+
+class WriteOut(Strict):
+    """Result of an approved write. `replayed` is true when the same idem_key came back and the
+    stored result was returned without a second write."""
+
+    tool: str
+    status: str
+    ref: str
+    idem_key: str
+    approval_id: int
+    replayed: bool

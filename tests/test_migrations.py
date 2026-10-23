@@ -422,3 +422,27 @@ def test_downgrade_0006_then_upgrade_again(test_url, engine, alembic_cfg):
     command.upgrade(alembic_cfg, "head")
     names = _uniques(test_url, "documents")
     assert "uq_documents_case_doc_ref" in names and "documents_doc_ref_key" not in names
+
+
+def _approval_columns(url) -> set[str]:
+    with sa.create_engine(url).connect() as c:
+        return {col["name"] for col in sa.inspect(c).get_columns("approvals")}
+
+
+def test_0007_revoked_at_is_nullable_timestamptz(conn):
+    row = conn.execute(
+        sa.text(
+            "SELECT data_type, is_nullable FROM information_schema.columns "
+            "WHERE table_name = 'approvals' AND column_name = 'revoked_at'"
+        )
+    ).one()
+    assert tuple(row) == ("timestamp with time zone", "YES")
+
+
+def test_downgrade_0007_then_upgrade_again(test_url, engine, alembic_cfg):
+    engine.dispose()
+    assert "revoked_at" in _approval_columns(test_url)
+    command.downgrade(alembic_cfg, "0006")
+    assert "revoked_at" not in _approval_columns(test_url)
+    command.upgrade(alembic_cfg, "head")
+    assert "revoked_at" in _approval_columns(test_url)

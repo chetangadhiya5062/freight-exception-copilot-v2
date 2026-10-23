@@ -219,6 +219,31 @@ class ApprovalRepository:
             )
         ).first()
 
+    def revoke(
+        self, approval_id: int, actor: str, clock: Optional[Callable[[], datetime]] = None
+    ) -> ApprovalRow:
+        """Revocation is final. An approval that was executed, already revoked or rejected
+        cannot be revoked; the refusal is an ApprovalError and changes nothing."""
+        from .workflow import ApprovalError
+
+        row = self.session.get(ApprovalRow, approval_id)
+        if row is None:
+            raise ApprovalError(f"unknown approval {approval_id}")
+        if row.decision != "approve":
+            raise ApprovalError(f"approval {approval_id} is {row.decision}, nothing to revoke")
+        if row.revoked_at is not None:
+            raise ApprovalError(f"approval {approval_id} is already revoked")
+        if ExecutionRepository(self.session).for_approval(approval_id) is not None:
+            raise ApprovalError(f"approval {approval_id} was already executed")
+        now = (clock or (lambda: datetime.now(timezone.utc)))()
+        row.revoked_at = now
+        case_id = self.session.get(ProposalRow, row.proposal_id).case_id
+        AuditRepository(self.session, clock).append(
+            case_id, actor, "approval_revoked", {"approval_id": approval_id}
+        )
+        self.session.flush()
+        return row
+
     def list_for_proposal(self, proposal_id: int) -> list[ApprovalRow]:
         return list(
             self.session.scalars(

@@ -148,6 +148,7 @@ class ApprovalRow(Base):
     payload_hash: Mapped[str] = mapped_column(sa.CHAR(64), nullable=False)
     licence_id: Mapped[Optional[str]] = mapped_column(sa.Text)
     created_at: Mapped[datetime] = _created()
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(sa.DateTime(timezone=True))
 
 
 class ExecutionRow(Base):

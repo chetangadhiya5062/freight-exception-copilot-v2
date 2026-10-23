@@ -3,9 +3,10 @@
 Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current position, the status board (Built), the Numbers ledger and the Learning backlog after every step. Chetan ticks Learned (optional; it never blocks building).
 
 ## Current position
-- **Phase:** 2 - Research prototype
-- **Current step:** M13.1 - TMS and terminal MCP (Built 2026-10-23). R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M13.2 - Broker MCP with risk labels
+- **Phase:** 3 - MVP and Release v1.0
+- **Current step:** M13.2 - Broker MCP with risk labels (Built 2026-10-23). M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M13.3 - Container timeline and delay-cause analysis
+- M13.2 done (ADR-033): `example-broker` with three write tools, approval token = reference to an approval row (not a secret, FI-003), `revoked_at` (migration 0007), no token lifetime exists in docs or code so none was invented
 - M13.1 done (ADR-032): `mcp` 2.3.0, two read-only servers, six tools, `record_kind` on every event
 - M12.1 GEPA deferred (not dropped), to be done later on a fresh held-out split (docs/FUTURE_IMPROVEMENTS.md)
 - R3c done (ADR-031): B6, B13, S2, S3 fixed (409 on races, `as_of` at most 5 years after entry, catch-all `ErrorOut` 500); R3 complete. Open: B7 (pending execution never resolved) and B8 (verification uses process memory) are not in R3; decide before M15
@@ -43,7 +44,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M11.2 | E2 run (Gate 2) | [x] | 2026-10-22 | [ ] |  |
 | M12.1 | GEPA E8 (stretch) | [ ] |  | [ ] |  |
 | M13.1 | TMS and terminal MCP | [x] | 2026-10-23 | [ ] |  |
-| M13.2 | Broker MCP with risk labels | [ ] |  | [ ] |  |
+| M13.2 | Broker MCP with risk labels | [x] | 2026-10-23 | [ ] |  |
 | M13.3 | Container timeline and delay-cause analysis | [ ] |  | [ ] |  |
 | M14.1 | LangGraph agent | [ ] |  | [ ] |  |
 | M14.2 | Prompt-injection tests | [ ] |  | [ ] |  |
@@ -72,6 +73,9 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1834 | M13.2 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
+| MCP write tools (write 2, regulated_write 1); refusal reasons tested; hand mutants caught | 3; 14; 13 of 13 | M13.2 | 2026-10-23 | tests/test_mcp_writes.py (mcp_writes.py coverage 100%) |
+| Alembic revisions at head | 7 | M13.2 | 2026-10-23 | migrations/versions/ (0007: approvals.revoked_at) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1790 | M13.1 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | MCP read tools (TMS 2, terminal 4), each called by the test client; bad-record load cases rejected | 6; 19 | M13.1 | 2026-10-23 | tests/test_mcp_servers.py |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1750 | R3c | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
@@ -194,6 +198,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M13.2: approval token as a reference vs a signed secret, authorization checks on a database row, refusal reasons and audit of denied calls, single-use approval, revocation, idempotent writes (replay vs conflict), status check before retry, tool errors (ToolError vs crash), payload hash binding, caplog, down-migration test, mutation checks
 - M13.1: MCP (servers, tools, clients, in-process test client, tool annotations and risk labels, structured output schemas, tool errors vs empty results), event time vs received time, UTC offset vs IANA time zone, local date near midnight, actual vs planned vs estimated records, strict Pydantic models (AwareDatetime, extra=forbid, model validators), load-time validation, synthetic fixtures outside data/, mutation checks
 - M11.2: top-k accuracy of a tree search against flat retrieval, held-out vs seen items, discordant pairs (paired comparison without a p-value), pre-registered keep-or-drop rule, "dropped" meaning and the fallback classifier, first-divergence error analysis (error, pruned by a score threshold, beam, never named), uncalibrated self-reported scores and a hard threshold, run-to-run variation at temperature 0 (batching, prefix cache), one-run evidence log without truth, report built from logs with no model call, mutation checks
 - M11.1: local LLM served by Ollama (quantisation q4_K_M, VRAM budget, num_ctx, KV cache), instruct vs thinking models, structured output with a JSON schema, prompt versioning and ordering for a prefix cache, token estimates from characters vs model counts (truncation before counting, cached prefix under-counting), pre-call and post-call guards, legal notes as data (rule 7) and a character budget, seeded sampling written down before a run, no accuracy in a feasibility step, freeze rule (no tuning after seeing outputs), step errors vs guessing, mutation checks
@@ -219,6 +224,26 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M13.2 - Broker MCP with risk labels (2026-10-23)
+**Phase / milestone:** Phase 3 / M13 Mock MCP servers and the container timeline
+**Goal:** a mock broker MCP server whose write tools carry a risk label and refuse any call without a valid approval token
+**Gate:** A write without an approval token is refused (test) - MET (evidence: `uv run pytest -q tests/test_mcp_writes.py` -> `42 passed`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `1834 passed`; `ruff check .` -> `All checks passed!`; `ruff format --check .` -> `88 files already formatted`; `make data-check` -> `OK: matches data/synthetic/v1.sha256`; `git status --short data results` empty. Mutation checks: 13 mutants on mcp_writes.py, all caught after 2 extra tests)
+**Files:**
+- src/freight_exceptions/mcp_writes.py - `broker_server`, `approval_token`; `update_shipment_status`, `book_appointment` (write), `submit_psc` (regulated_write); guarded write path
+- src/freight_exceptions/{orm,repositories,mcp_schemas}.py - `approvals.revoked_at`, `ApprovalRepository.revoke`, `WriteOut`
+- migrations/versions/0007_approval_revoked_at.py - add/drop `revoked_at`
+- tests/test_mcp_writes.py (42), tests/test_migrations.py (+2)
+- docs/decisions/ADRs.md (ADR-033), docs/FUTURE_IMPROVEMENTS.md (FI-003 signed tokens)
+**Concepts used:** MCP write tools and risk labels, approval token bound to a row and a payload hash, audited refusals, idempotent writes, revocation, mutation checks
+**Decisions:** ADR-033 - `case_ref` added to the tool signatures (audit needs a case); `revoked_at` column; token is a reference, not a secret; no token lifetime (none in docs or code), single use and revocable instead; unknown case logs a warning and writes no audit row
+**How to run:** `uv run --env-file .env pytest -v tests/test_mcp_writes.py tests/test_migrations.py`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`
+**Tests:** added 44, total passing 1834 (1790 before)
+**Numbers:** see ledger (M13.2 rows)
+**Problems and fixes:** a `ValueError` from a tool arrives as a crash with no reason; refusals subclass the SDK `ToolError`. The first mutation run found 2 survivors (weaker stored required role on a regulated write; refusal not committed); one test added for each. Full pytest run took 5 min 16 s
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M13.3 - Container timeline and delay-cause analysis
 
 ## M13.1 - TMS and terminal MCP (2026-10-23)
 **Phase / milestone:** Phase 3 / M13 Mock MCP servers and the container timeline

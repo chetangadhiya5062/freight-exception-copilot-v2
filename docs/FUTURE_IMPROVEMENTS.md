@@ -33,6 +33,7 @@ Started 2026-10-20. Last updated 2026-10-23.
 | --- | --- | --- | --- | --- |
 | FI-001 | Customer-first recommendations, fair cost outcomes, experience-aware decisions | Requirement (direction); capabilities vary, see the table inside | v1.0 (parts) to Later | M13.3, `dd_invoice.py`, contract terms data, M21, M25 |
 | FI-002 | Generator error types for the invoice weight and the invoice HTS | Idea | v1.0 | `synth.py`, `score.py`, M06 data hash, a decision by Chetan |
+| FI-003 | Signed approval tokens for the broker write tools | Idea | v1.0 or Phase 4 | `mcp_writes.py`, ADR-033, M24 |
 
 ## Deferred plan steps
 
@@ -104,6 +105,14 @@ A customer can have a poor experience when no party is shown to be at fault. A n
 - **Possible approach:** keep v1 as it is and add the two types in a v2 generator seed; re-run `make data`, `make score` and `make render` and record new hashes next to the old ones.
 - **Open question:** should the v2 set replace v1 for E1, or stay a separate scoring set?
 
+## FI-003 Signed approval tokens for the broker write tools
+
+- **Status:** Idea (raised in M13.2; not built on purpose).
+- **Problem:** the M13.2 approval token is `apr-<approval id>-<payload hash>`. It is a reference, not a secret: anyone who knows the approval id and the payload hash can build it (ADR-033). Safety comes only from the checks on the approval row (decision, revocation, case, tool, payload hash, role and licence, single use), so a caller that can reach the broker server and guess an approval id still cannot write more than was approved, but the token proves nothing about who holds it.
+- **Desired outcome:** a token signed by the approval service (for example HMAC or a JWT with a managed key, short lifetime, audience = tool, subject = approval id), checked by the broker server before any row is read.
+- **Why not now:** there is no key management yet and no token lifetime in the docs or code; both belong with the security work in M24. A lifetime must come from a written decision, not be invented.
+- **Open question:** per-tenant keys, and whether single use plus revocation is still needed once tokens are short-lived (it is: a signed token does not replace the row checks).
+
 ## Change history
 
 | Date | Change |
@@ -111,3 +120,4 @@ A customer can have a poor experience when no party is shown to be at fault. A n
 | 2026-10-20 | File created; FI-001 recorded |
 | 2026-10-22 | Section "Deferred plan steps" added: M12.1 GEPA deferred, not dropped |
 | 2026-10-23 | FI-002 added: generator error types for the invoice weight and the invoice HTS (not built in R3b) |
+| 2026-10-23 | FI-003 added: signed approval tokens (M13.2 tokens are references, not secrets) |
