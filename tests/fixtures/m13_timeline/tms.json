@@ -1,0 +1,162 @@
+{
+ "_note": "Synthetic TMS fixture for the M13.3 timeline scenarios. All names and numbers are invented.",
+ "shipments": [
+  {
+   "shipment_id": "SHP-ZX-T01",
+   "container_no": "ZXAU2000001",
+   "house_bl": "HBL-ZX-T01",
+   "master_bl": "ZXOCVN9000001",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-01"
+  },
+  {
+   "shipment_id": "SHP-ZX-T02",
+   "container_no": "ZXAU2000002",
+   "house_bl": "HBL-ZX-T02",
+   "master_bl": "ZXOCVN9000002",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-30",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-02"
+  },
+  {
+   "shipment_id": "SHP-ZX-T03",
+   "container_no": "ZXAU2000003",
+   "house_bl": "HBL-ZX-T03",
+   "master_bl": "ZXOCVN9000003",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-03"
+  },
+  {
+   "shipment_id": "SHP-ZX-T04",
+   "container_no": "ZXAU2000004",
+   "house_bl": "HBL-ZX-T04",
+   "master_bl": "ZXOCVN9000004",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-04"
+  },
+  {
+   "shipment_id": "SHP-ZX-T05",
+   "container_no": "ZXAU2000005",
+   "house_bl": "HBL-ZX-T05",
+   "master_bl": "ZXOCVN9000005",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-05"
+  },
+  {
+   "shipment_id": "SHP-ZX-T06",
+   "container_no": "ZXAU2000006",
+   "house_bl": "HBL-ZX-T06",
+   "master_bl": "ZXOCVN9000006",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-06"
+  },
+  {
+   "shipment_id": "SHP-ZX-T07",
+   "container_no": "ZXAU2000007",
+   "house_bl": "HBL-ZX-T07",
+   "master_bl": "ZXOCVN9000007",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-07"
+  },
+  {
+   "shipment_id": "SHP-ZX-T08",
+   "container_no": "ZXAU2000008",
+   "house_bl": "HBL-ZX-T08",
+   "master_bl": "ZXOCVN9000008",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-08"
+  },
+  {
+   "shipment_id": "SHP-ZX-T09",
+   "container_no": "ZXAU2000009",
+   "house_bl": "HBL-ZX-T09",
+   "master_bl": "ZXOCVN9000009",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-09"
+  },
+  {
+   "shipment_id": "SHP-ZX-T10",
+   "container_no": "ZXAU2000010",
+   "house_bl": "HBL-ZX-T10",
+   "master_bl": "ZXOCVN9000010",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-10"
+  },
+  {
+   "shipment_id": "SHP-ZX-T11",
+   "container_no": "ZXAU2000011",
+   "house_bl": "HBL-ZX-T11",
+   "master_bl": "ZXOCVN9000011",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-10-26",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-11"
+  },
+  {
+   "shipment_id": "SHP-ZX-T12",
+   "container_no": "ZXAU2000012",
+   "house_bl": "HBL-ZX-T12",
+   "master_bl": "ZXOCVN9000012",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-12"
+  },
+  {
+   "shipment_id": "SHP-ZX-T13",
+   "container_no": "ZXAU2000013",
+   "house_bl": "HBL-ZX-T13",
+   "master_bl": "ZXOCVN9000013",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-T-13"
+  }
+ ],
+ "documents": []
+}

@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M13.2 - Broker MCP with risk labels (Built 2026-10-23). M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M13.3 - Container timeline and delay-cause analysis
+- **Current step:** M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M14.1 - LangGraph agent (decide before it: `workflow.investigate` still classifies with the keyword tree search, not BM25, ADR-028)
+- M13.3 done (ADR-034): `timeline.py`, five blocker rules each with a source; absence-based blockers are "likely", never "confirmed"; day rule is a marked design choice; not wired into `propose` (M14.1)
 - M13.2 done (ADR-033): `example-broker` with three write tools, approval token = reference to an approval row (not a secret, FI-003), `revoked_at` (migration 0007), no token lifetime exists in docs or code so none was invented
 - M13.1 done (ADR-032): `mcp` 2.3.0, two read-only servers, six tools, `record_kind` on every event
 - M12.1 GEPA deferred (not dropped), to be done later on a fresh held-out split (docs/FUTURE_IMPROVEMENTS.md)
@@ -45,7 +46,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M12.1 | GEPA E8 (stretch) | [ ] |  | [ ] |  |
 | M13.1 | TMS and terminal MCP | [x] | 2026-10-23 | [ ] |  |
 | M13.2 | Broker MCP with risk labels | [x] | 2026-10-23 | [ ] |  |
-| M13.3 | Container timeline and delay-cause analysis | [ ] |  | [ ] |  |
+| M13.3 | Container timeline and delay-cause analysis | [x] | 2026-10-23 | [ ] |  |
 | M14.1 | LangGraph agent | [ ] |  | [ ] |  |
 | M14.2 | Prompt-injection tests | [ ] |  | [ ] |  |
 | M15.1 | Temporal workflow | [ ] |  | [ ] |  |
@@ -73,6 +74,8 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1901 | M13.3 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
+| Timeline scenario and invariant tests; hand mutants on timeline.py caught; timeline.py branch coverage | 67; 23 of 23; 99% | M13.3 | 2026-10-23 | tests/test_timeline.py |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1834 | M13.2 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | MCP write tools (write 2, regulated_write 1); refusal reasons tested; hand mutants caught | 3; 14; 13 of 13 | M13.2 | 2026-10-23 | tests/test_mcp_writes.py (mcp_writes.py coverage 100%) |
 | Alembic revisions at head | 7 | M13.2 | 2026-10-23 | migrations/versions/ (0007: approvals.revoked_at) |
@@ -198,6 +201,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M13.3: event timeline from typed events, UTC ordering vs local time, terminal-local date near midnight and on a DST day (25-hour day), confirmed fact vs reported vs absence-based claim, why a time gap proves no cause, "likely" vs "confirmed", conflict checks (offset vs zone, release before place, hold open at gate-out), day rule as a design choice, citing every claim with source system and id, unknown as the default and escalation, exception groups from async clients, mutation checks
 - M13.2: approval token as a reference vs a signed secret, authorization checks on a database row, refusal reasons and audit of denied calls, single-use approval, revocation, idempotent writes (replay vs conflict), status check before retry, tool errors (ToolError vs crash), payload hash binding, caplog, down-migration test, mutation checks
 - M13.1: MCP (servers, tools, clients, in-process test client, tool annotations and risk labels, structured output schemas, tool errors vs empty results), event time vs received time, UTC offset vs IANA time zone, local date near midnight, actual vs planned vs estimated records, strict Pydantic models (AwareDatetime, extra=forbid, model validators), load-time validation, synthetic fixtures outside data/, mutation checks
 - M11.2: top-k accuracy of a tree search against flat retrieval, held-out vs seen items, discordant pairs (paired comparison without a p-value), pre-registered keep-or-drop rule, "dropped" meaning and the fallback classifier, first-divergence error analysis (error, pruned by a score threshold, beam, never named), uncalibrated self-reported scores and a hard threshold, run-to-run variation at temperature 0 (batching, prefix cache), one-run evidence log without truth, report built from logs with no model call, mutation checks
@@ -224,6 +228,24 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M13.3 - Container timeline and delay-cause analysis (2026-10-23)
+**Phase / milestone:** Phase 3 / M13 Mock MCP servers and the container timeline
+**Goal:** one cited timeline per container from the M13.1 tools and a verdict per chargeable period, deterministic, no money, no party named
+**Gate:** Scenario tests (a) to (g) and mutation checks - MET (evidence: `uv run pytest -q tests/test_timeline.py` -> `67 passed`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `1901 passed`; `ruff check .` -> `All checks passed!`; `ruff format --check .` -> `90 files already formatted`; `make data-check` -> `OK: matches data/synthetic/v1.sha256`; `git status --short data results` empty. Mutation checks: 23 hand mutants on timeline.py, all caught after 6 extra tests; downgrading or removing any record never adds a record-based blocker)
+**Files:**
+- src/freight_exceptions/timeline.py - `fetch` (five read tools), `build_timeline`, `analyse`, `DelayAnalysis.to_dict`
+- tests/test_timeline.py (67), tests/fixtures/m13_timeline/{tms,terminal}.json - synthetic, one container per scenario
+- docs/decisions/ADRs.md - ADR-034
+**Concepts used:** event timeline, UTC vs local time, DST day, confirmed vs reported vs absence-based, likely vs confirmed, conflicts, unknown by default, mutation checks
+**Decisions:** ADR-034 - five blocker rules each with a cited source (gate-in "on time" and a missed appointment as blocker not built: no source); absence-based blockers are `likely`, never `confirmed` (overall `likely` if any period rests on absence, `unknown` if types differ); day rule "active at any time that local day" marked as a design choice; no received time (M13.1 has none); not wired into `propose` (M14.1)
+**How to run:** `uv run pytest -v tests/test_timeline.py`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`
+**Tests:** added 67, total passing 1901 (1834 before)
+**Numbers:** see ledger (M13.3 rows)
+**Problems and fixes:** client contexts wrap a tool error in an exception group, so `fetch` raises `TimelineError` after the clients close; the SDK hides a `ValueError` message from the tool (message is "Error executing tool"); first mutation run left 6 survivors (boundary at midnight, instant vs clock order, all-planned input, open-hold basis); a test was added for each
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M14.1 - LangGraph agent
 
 ## M13.2 - Broker MCP with risk labels (2026-10-23)
 **Phase / milestone:** Phase 3 / M13 Mock MCP servers and the container timeline

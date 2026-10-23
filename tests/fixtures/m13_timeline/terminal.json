@@ -1,0 +1,313 @@
+{
+ "_note": "Synthetic terminal fixture for the M13.3 timeline scenarios. All names and numbers are invented.",
+ "containers": [
+  "ZXAU2000001",
+  "ZXAU2000002",
+  "ZXAU2000003",
+  "ZXAU2000004",
+  "ZXAU2000005",
+  "ZXAU2000006",
+  "ZXAU2000007",
+  "ZXAU2000008",
+  "ZXAU2000009",
+  "ZXAU2000010",
+  "ZXAU2000011",
+  "ZXAU2000012",
+  "ZXAU2000013"
+ ],
+ "holds": [
+  {
+   "container_no": "ZXAU2000001",
+   "event_time": "2026-09-30T09:12:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-A1",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "PLACED"
+  },
+  {
+   "container_no": "ZXAU2000001",
+   "event_time": "2026-10-02T16:40:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-A2",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "RELEASED"
+  },
+  {
+   "container_no": "ZXAU2000003",
+   "event_time": "2026-09-30T09:12:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-C1",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "PLACED"
+  },
+  {
+   "container_no": "ZXAU2000003",
+   "event_time": "2026-10-02T16:40:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-C2",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "RELEASED"
+  },
+  {
+   "container_no": "ZXAU2000003",
+   "event_time": "2026-10-01T08:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "EXAMPLE_FORWARDER",
+   "source_id": "FH-C1",
+   "record_kind": "ACTUAL",
+   "hold_type": "FREIGHT",
+   "action": "PLACED"
+  },
+  {
+   "container_no": "ZXAU2000003",
+   "event_time": "2026-10-06T10:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "EXAMPLE_FORWARDER",
+   "source_id": "FH-C2",
+   "record_kind": "ACTUAL",
+   "hold_type": "FREIGHT",
+   "action": "RELEASED"
+  },
+  {
+   "container_no": "ZXAU2000006",
+   "event_time": "2026-10-01T08:00:00-04:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-F1",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "PLACED"
+  },
+  {
+   "container_no": "ZXAU2000007",
+   "event_time": "2026-10-03T10:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-F2",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "RELEASED"
+  },
+  {
+   "container_no": "ZXAU2000008",
+   "event_time": "2026-10-01T08:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-H1",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "PLACED"
+  },
+  {
+   "container_no": "ZXAU2000010",
+   "event_time": "2026-10-04T01:30:00-04:00",
+   "time_zone": "America/New_York",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-N2",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "RELEASED"
+  },
+  {
+   "container_no": "ZXAU2000010",
+   "event_time": "2026-10-03T08:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-N1",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "PLACED"
+  },
+  {
+   "container_no": "ZXAU2000011",
+   "event_time": "2026-11-01T01:30:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-D1",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "PLACED"
+  },
+  {
+   "container_no": "ZXAU2000011",
+   "event_time": "2026-11-01T01:30:00-08:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "ACE_STATUS",
+   "source_id": "ACE-D2",
+   "record_kind": "ACTUAL",
+   "hold_type": "CUSTOMS",
+   "action": "RELEASED"
+  }
+ ],
+ "availability": [
+  {
+   "container_no": "ZXAU2000009",
+   "event_time": "2026-10-01T12:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "TERMINAL_AVAILABILITY",
+   "source_id": "TA-G1",
+   "record_kind": "ESTIMATED",
+   "status": "ESTIMATED_AVAILABLE",
+   "estimated_available_at": "2026-10-04T08:00:00-07:00"
+  }
+ ],
+ "appointments": [
+  {
+   "container_no": "ZXAU2000004",
+   "event_time": "2026-10-03T09:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "EXAMPLE_APPT",
+   "source_id": "AP-D1",
+   "record_kind": "ACTUAL",
+   "appointment_id": "APPT-D",
+   "event": "REQUESTED"
+  },
+  {
+   "container_no": "ZXAU2000005",
+   "event_time": "2026-10-03T09:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "EXAMPLE_APPT",
+   "source_id": "AP-E1",
+   "record_kind": "ACTUAL",
+   "appointment_id": "APPT-E",
+   "event": "REQUESTED"
+  },
+  {
+   "container_no": "ZXAU2000005",
+   "event_time": "2026-10-03T11:30:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "EXAMPLE_APPT",
+   "source_id": "AP-E2",
+   "record_kind": "PLANNED",
+   "appointment_id": "APPT-E",
+   "event": "OFFERED",
+   "slot_start": "2026-10-05T08:00:00-07:00"
+  },
+  {
+   "container_no": "ZXAU2000005",
+   "event_time": "2026-10-03T12:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "EXAMPLE_APPT",
+   "source_id": "AP-E3",
+   "record_kind": "PLANNED",
+   "appointment_id": "APPT-E",
+   "event": "BOOKED",
+   "slot_start": "2026-10-05T08:00:00-07:00"
+  },
+  {
+   "container_no": "ZXAU2000005",
+   "event_time": "2026-10-05T10:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "EXAMPLE_APPT",
+   "source_id": "AP-E4",
+   "record_kind": "ACTUAL",
+   "appointment_id": "APPT-E",
+   "event": "MISSED",
+   "slot_start": "2026-10-05T08:00:00-07:00"
+  },
+  {
+   "container_no": "ZXAU2000009",
+   "event_time": "2026-10-01T11:30:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "EXAMPLE_APPT",
+   "source_id": "AP-G1",
+   "record_kind": "PLANNED",
+   "appointment_id": "APPT-G",
+   "event": "OFFERED",
+   "slot_start": "2026-10-05T08:00:00-07:00"
+  },
+  {
+   "container_no": "ZXAU2000009",
+   "event_time": "2026-10-01T12:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "EXAMPLE_APPT",
+   "source_id": "AP-G2",
+   "record_kind": "PLANNED",
+   "appointment_id": "APPT-G",
+   "event": "BOOKED",
+   "slot_start": "2026-10-05T08:00:00-07:00"
+  }
+ ],
+ "gate_transactions": [
+  {
+   "container_no": "ZXAU2000001",
+   "event_time": "2026-10-06T07:50:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "TERMINAL_GATE",
+   "source_id": "GT-A1",
+   "record_kind": "ACTUAL",
+   "event": "TRUCK_GATE_IN"
+  },
+  {
+   "container_no": "ZXAU2000001",
+   "event_time": "2026-10-06T10:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "TERMINAL_GATE",
+   "source_id": "GT-A2",
+   "record_kind": "ACTUAL",
+   "event": "GATE_OUT"
+  },
+  {
+   "container_no": "ZXAU2000002",
+   "event_time": "2026-10-05T07:50:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "TERMINAL_GATE",
+   "source_id": "GT-B1",
+   "record_kind": "ACTUAL",
+   "event": "TRUCK_GATE_IN"
+  },
+  {
+   "container_no": "ZXAU2000003",
+   "event_time": "2026-10-06T15:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "TERMINAL_GATE",
+   "source_id": "GT-C1",
+   "record_kind": "ACTUAL",
+   "event": "GATE_OUT"
+  },
+  {
+   "container_no": "ZXAU2000005",
+   "event_time": "2026-10-06T09:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "TERMINAL_GATE",
+   "source_id": "GT-E1",
+   "record_kind": "ACTUAL",
+   "event": "GATE_OUT"
+  },
+  {
+   "container_no": "ZXAU2000008",
+   "event_time": "2026-10-06T10:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "TERMINAL_GATE",
+   "source_id": "GT-H1",
+   "record_kind": "ACTUAL",
+   "event": "GATE_OUT"
+  },
+  {
+   "container_no": "ZXAU2000010",
+   "event_time": "2026-10-06T10:00:00-07:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "TERMINAL_GATE",
+   "source_id": "GT-N1",
+   "record_kind": "ACTUAL",
+   "event": "GATE_OUT"
+  },
+  {
+   "container_no": "ZXAU2000011",
+   "event_time": "2026-11-01T23:30:00-08:00",
+   "time_zone": "America/Los_Angeles",
+   "source_system": "TERMINAL_GATE",
+   "source_id": "GT-D3",
+   "record_kind": "ACTUAL",
+   "event": "GATE_OUT"
+  }
+ ]
+}
