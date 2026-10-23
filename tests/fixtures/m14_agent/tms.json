@@ -1,0 +1,66 @@
+{
+ "_note": "Synthetic TMS fixture for the M14.1 agent demo cases. All names and numbers are invented.",
+ "shipments": [
+  {
+   "shipment_id": "SHP-ZX-0001",
+   "container_no": "ZXOU8849202",
+   "house_bl": "HBL-ZX-0001",
+   "master_bl": "ZXOCVN1234567",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-28",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-S-0001"
+  },
+  {
+   "shipment_id": "SHP-SYN-00001",
+   "container_no": "ZXSU6289844",
+   "house_bl": "HBL-SYN-00001",
+   "master_bl": "EXOC9723868",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-09-07",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-A-01"
+  },
+  {
+   "shipment_id": "SHP-SYN-00003",
+   "container_no": "ZXXU1912608",
+   "house_bl": "HBL-SYN-00003",
+   "master_bl": "EXOC5333646",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-10-04",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-A-03"
+  },
+  {
+   "shipment_id": "SHP-SYN-00004",
+   "container_no": "ZXFU4872234",
+   "house_bl": "HBL-SYN-00004",
+   "master_bl": "EXOC5328047",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-10-04",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-A-04"
+  },
+  {
+   "shipment_id": "SHP-SYN-00005",
+   "container_no": "ZXVU7652218",
+   "house_bl": "HBL-SYN-00005",
+   "master_bl": "EXOC2209126",
+   "terminal": "Example Terminal LA",
+   "terminal_tz": "America/Los_Angeles",
+   "port_of_discharge": "USLAX",
+   "discharged_on": "2026-10-03",
+   "source_system": "EXAMPLE_TMS",
+   "source_id": "TMS-A-05"
+  }
+ ],
+ "documents": []
+}

@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M14.1 - LangGraph agent
+- **Current step:** M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M14.2 - Prompt-injection tests
+- M14.1 done (ADR-035): `agent.py`, fixed LangGraph graph (triage, read_terminal, investigate, propose, summarise, await_human, escalate); the model picks fact ids and adds labelled hypotheses, the delay cause line comes from M13.3 code; no write, human interrupt, `InMemorySaver` (resume in the same process only, durable resume is M15); gate met with the scripted fake model only; a real-model run on the 5 demo cases is a separate one-off that needs Chetan's OK before it touches the GPU and is not part of tests or CI
 - R6 done (ADR-028 addendum): `workflow.investigate` ranks with `retrieval.rank_bm25`, then the existing `check_constraints`; no candidate escalates (`classification_error`); golden `to_hts`, money and `rejected` unchanged; the open item from R3b is closed
 - M13.3 done (ADR-034): `timeline.py`, five blocker rules each with a source; absence-based blockers are "likely", never "confirmed"; day rule is a marked design choice; not wired into `propose` (M14.1)
 - M13.2 done (ADR-033): `example-broker` with three write tools, approval token = reference to an approval row (not a secret, FI-003), `revoked_at` (migration 0007), no token lifetime exists in docs or code so none was invented
@@ -48,7 +49,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M13.1 | TMS and terminal MCP | [x] | 2026-10-23 | [ ] |  |
 | M13.2 | Broker MCP with risk labels | [x] | 2026-10-23 | [ ] |  |
 | M13.3 | Container timeline and delay-cause analysis | [x] | 2026-10-23 | [ ] |  |
-| M14.1 | LangGraph agent | [ ] |  | [ ] |  |
+| M14.1 | LangGraph agent | [x] | 2026-10-23 | [ ] |  |
 | M14.2 | Prompt-injection tests | [ ] |  | [ ] |  |
 | M15.1 | Temporal workflow | [ ] |  | [ ] |  |
 | M15.2 | Idempotent execute and crash test | [ ] |  | [ ] |  |
@@ -75,6 +76,9 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1947 | M14.1 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
+| Agent demo cases ending in a proposal with evidence at the human interrupt (scripted fake model); agent tests; agent.py branch coverage; hand mutants caught | 5 of 5; 44; 100%; 14 of 14 | M14.1 | 2026-10-23 | tests/test_agent.py (a real-model run has not been made) |
+| Delay result of the 5 demo cases (overall) | unknown (conflicting), confirmed CUSTOMS, likely APPOINTMENT, unknown (not established), confirmed FREIGHT | M14.1 | 2026-10-23 | tests/test_agent.py `DEMO` |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1903 | R6 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs`) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1901 | M13.3 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Timeline scenario and invariant tests; hand mutants on timeline.py caught; timeline.py branch coverage | 67; 23 of 23; 99% | M13.3 | 2026-10-23 | tests/test_timeline.py |
@@ -203,6 +207,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M14.1: agent vs fixed workflow (graph with no model router), LangGraph (state, nodes, conditional edges, interrupt and resume, checkpointer, recursion limit), why only plain data goes into checkpointed state, orchestrate vs decide (code owns amounts, codes and the cause line), tool allowlist and an AST test for it, prompt injection by data (record text never reaches the prompt), strict model answer with no repair or retry, escalate with a reason, labelled hypotheses vs facts, scripted fake model, settings without defaults, mutation checks
 - R6: lexical ranking first, then a rule check on the ranked list (rank vs filter), rejecting a candidate at the first failing node of its path, escalate instead of guess when no candidate is usable, circular imports and a function-level import, why the audit store refuses floats (scores as text), test that fails first
 - M13.3: event timeline from typed events, UTC ordering vs local time, terminal-local date near midnight and on a DST day (25-hour day), confirmed fact vs reported vs absence-based claim, why a time gap proves no cause, "likely" vs "confirmed", conflict checks (offset vs zone, release before place, hold open at gate-out), day rule as a design choice, citing every claim with source system and id, unknown as the default and escalation, exception groups from async clients, mutation checks
 - M13.2: approval token as a reference vs a signed secret, authorization checks on a database row, refusal reasons and audit of denied calls, single-use approval, revocation, idempotent writes (replay vs conflict), status check before retry, tool errors (ToolError vs crash), payload hash binding, caplog, down-migration test, mutation checks
@@ -231,6 +236,27 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M14.1 - LangGraph agent (2026-10-23)
+**Phase / milestone:** Phase 3 / M14 Agent
+**Goal:** a LangGraph triage-and-investigate graph over the MCP read tools and the deterministic library; the case summary takes the delay cause only from the M13.3 analysis
+**Gate:** It produces a proposal with evidence for 5 demo cases - MET with the scripted fake model (evidence: `uv run pytest -q tests/test_agent.py` -> `44 passed`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `1947 passed`, agent.py 100%; `ruff check .` -> `All checks passed!`; `ruff format --check .` -> `93 files already formatted`; `make data-check` -> `OK: matches data/synthetic/v1.sha256`; `git status --short data results` empty. Hand mutants: 14 on agent.py, all caught after 3 survivors led to a tighter code regex, 3 tests and one redundant filter removed). No real model has run: a real-model run on the 5 demo cases is a separate one-off that needs Chetan's OK before it touches the GPU, and it is not part of tests or CI
+**Files:**
+- src/freight_exceptions/agent.py - `Agent` (graph, `start`, `resume`), `Run`, `catalogue`, `check_answer`, `delay_line`, `add_delay_section`
+- src/freight_exceptions/modelio.py - `get_agent_backend` (no defaults)
+- prompts/case_summary/v1.md - summary prompt; facts and delay cause fenced as data
+- tests/test_agent.py (44), tests/fixtures/m14_agent/{tms,terminal}.json - synthetic records for 5 containers
+- .env.example - AGENT_* keys with the source of each example value; pyproject.toml, uv.lock - langgraph 1.2.13 (approved)
+- docs/decisions/ADRs.md - ADR-035
+**Concepts used:** state graph, interrupt and resume, checkpointer, tool allowlist, rule 7 data, strict answer, escalation, mutation checks
+**Decisions:** ADR-035 - fixed graph, no router; `workflow.propose` untouched, agent adds the delay-cause section and open questions (old vs new shown and approved); no write, interrupt then note the decision ref; `InMemorySaver` (same process only, durable resume M15); recursion limit = node count + 1 is a design choice (LangGraph default 10007 is no bound); settings have no defaults
+**How to run:** `uv run pytest -v tests/test_agent.py`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`
+**Tests:** added 44, total passing 1947 (1903 before)
+**Numbers:** see ledger (M14.1 rows)
+**Problems and fixes:** the installed LangGraph recursion default is 10007, not 25 as first planned (limit now derived from the graph); the first code regex was hidden by the money regex (a 10-digit code with no dots passed), so the regex was tightened and tests added; clean bundles have no findings, so evidence for them is the demurrage fact and the cited terminal facts; open: the summary has no eval command yet (rule 15)
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M14.2 - Prompt-injection tests
 
 ## R6 - investigate classifies with BM25 (2026-10-23)
 **Phase / milestone:** Phase 3 / before M14.1 (ADR-028 addendum)

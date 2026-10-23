@@ -880,6 +880,38 @@ def get_nav_backend(env: Mapping[str, str], transport: Transport = http_transpor
     )
 
 
+AGENT_BACKENDS = ("ollama", "anthropic", "fake")
+
+
+def get_agent_backend(env: Mapping[str, str], transport: Transport = http_transport) -> NavBackend:
+    """The case-summary model of the agent (M14.1, ADR-035). Same structured-JSON call as the
+    navigator. No setting has a default: a missing one is a SettingsError."""
+    name = _required(env, "AGENT_BACKEND")
+    if name not in AGENT_BACKENDS:
+        raise SettingsError(f"AGENT_BACKEND must be one of {AGENT_BACKENDS}, got {name!r}")
+    if name == "fake":
+        raise SettingsError("the fake backend is for unit tests; construct FakeBackend directly")
+    timeout_s = _positive_int(env, "AGENT_TIMEOUT_S")
+    if name == "anthropic":
+        if env.get("ANTHROPIC_ENABLED") != "1":
+            raise SettingsError("the anthropic backend is off; set ANTHROPIC_ENABLED=1 to use it")
+        return AnthropicBackend(
+            api_key=_required(env, "ANTHROPIC_API_KEY"),
+            model=_required(env, "ANTHROPIC_MODEL"),
+            timeout_s=timeout_s,
+            transport=transport,
+        )
+    return OllamaBackend(
+        url=_required(env, "OLLAMA_URL").rstrip("/"),
+        model=_required(env, "OLLAMA_AGENT_MODEL"),
+        timeout_s=timeout_s,
+        seed=_positive_int(env, "AGENT_SEED"),
+        num_ctx=_positive_int(env, "OLLAMA_AGENT_NUM_CTX"),
+        prefill_empty_think=_flag(env, "OLLAMA_AGENT_PREFILL_EMPTY_THINK"),
+        transport=transport,
+    )
+
+
 EMBED_BACKENDS = ("ollama", "fake")
 
 
