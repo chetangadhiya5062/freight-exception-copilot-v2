@@ -1,0 +1,11 @@
+{
+  "_note": "Synthetic TMS fixture. All names and numbers are invented for testing.",
+  "shipments": [
+    {"shipment_id": "SHP-ZX-0001", "container_no": "ZXOU8849202", "house_bl": "HBL-ZX-0001", "master_bl": "ZXOCVN1234567", "terminal": "Example Terminal LA", "terminal_tz": "America/Los_Angeles", "port_of_discharge": "USLAX", "discharged_on": "2026-09-28", "source_system": "EXAMPLE_TMS", "source_id": "TMS-S-0001"},
+    {"shipment_id": "SHP-ZX-0002", "container_no": "ZXAU1000002", "house_bl": "HBL-ZX-0002", "master_bl": "ZXOCVN7654321", "terminal": "Example Terminal NY", "terminal_tz": "America/New_York", "port_of_discharge": "USNYC", "discharged_on": "2026-10-01", "source_system": "EXAMPLE_TMS", "source_id": "TMS-S-0002"}
+  ],
+  "documents": [
+    {"doc_ref": "bl-0001", "shipment_id": "SHP-ZX-0001", "doc_type": "bill_of_lading", "source_system": "EXAMPLE_DMS", "source_id": "DMS-D-0001"},
+    {"doc_ref": "inv-0001", "shipment_id": "SHP-ZX-0001", "doc_type": "commercial_invoice", "source_system": "EXAMPLE_DMS", "source_id": "DMS-D-0002"}
+  ]
+}

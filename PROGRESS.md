@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 2 - Research prototype
-- **Current step:** R3c - API hardening before M13.1 (no status-board row; done 2026-10-23). R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M13.1 - TMS and terminal MCP
+- **Current step:** M13.1 - TMS and terminal MCP (Built 2026-10-23). R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M13.2 - Broker MCP with risk labels
+- M13.1 done (ADR-032): `mcp` 2.3.0, two read-only servers, six tools, `record_kind` on every event
 - M12.1 GEPA deferred (not dropped), to be done later on a fresh held-out split (docs/FUTURE_IMPROVEMENTS.md)
 - R3c done (ADR-031): B6, B13, S2, S3 fixed (409 on races, `as_of` at most 5 years after entry, catch-all `ErrorOut` 500); R3 complete. Open: B7 (pending execution never resolved) and B8 (verification uses process memory) are not in R3; decide before M15
 - R3b done (ADR-030): B9 (no invented evidence, ref format, rate trace, documents stored), B2, B3, B17 (workflow), B21 fixed. Open: `workflow.investigate` classifies with the M10.1 keyword tree search, not BM25 (ADR-028); decide before M14.1. Generator error types for invoice weight/HTS are FI-002, not built (would change the M06 hash)
@@ -41,7 +42,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M11.1 | LLM navigator | [x] | 2026-10-22 | [ ] |  |
 | M11.2 | E2 run (Gate 2) | [x] | 2026-10-22 | [ ] |  |
 | M12.1 | GEPA E8 (stretch) | [ ] |  | [ ] |  |
-| M13.1 | TMS and terminal MCP | [ ] |  | [ ] |  |
+| M13.1 | TMS and terminal MCP | [x] | 2026-10-23 | [ ] |  |
 | M13.2 | Broker MCP with risk labels | [ ] |  | [ ] |  |
 | M13.3 | Container timeline and delay-cause analysis | [ ] |  | [ ] |  |
 | M14.1 | LangGraph agent | [ ] |  | [ ] |  |
@@ -71,6 +72,8 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1790 | M13.1 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
+| MCP read tools (TMS 2, terminal 4), each called by the test client; bad-record load cases rejected | 6; 19 | M13.1 | 2026-10-23 | tests/test_mcp_servers.py |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1750 | R3c | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1740 | R3b | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Alembic revisions at head | 6 | R3b | 2026-10-23 | migrations/versions/ (0006: documents.doc_ref unique per case) |
@@ -191,6 +194,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M13.1: MCP (servers, tools, clients, in-process test client, tool annotations and risk labels, structured output schemas, tool errors vs empty results), event time vs received time, UTC offset vs IANA time zone, local date near midnight, actual vs planned vs estimated records, strict Pydantic models (AwareDatetime, extra=forbid, model validators), load-time validation, synthetic fixtures outside data/, mutation checks
 - M11.2: top-k accuracy of a tree search against flat retrieval, held-out vs seen items, discordant pairs (paired comparison without a p-value), pre-registered keep-or-drop rule, "dropped" meaning and the fallback classifier, first-divergence error analysis (error, pruned by a score threshold, beam, never named), uncalibrated self-reported scores and a hard threshold, run-to-run variation at temperature 0 (batching, prefix cache), one-run evidence log without truth, report built from logs with no model call, mutation checks
 - M11.1: local LLM served by Ollama (quantisation q4_K_M, VRAM budget, num_ctx, KV cache), instruct vs thinking models, structured output with a JSON schema, prompt versioning and ordering for a prefix cache, token estimates from characters vs model counts (truncation before counting, cached prefix under-counting), pre-call and post-call guards, legal notes as data (rule 7) and a character budget, seeded sampling written down before a run, no accuracy in a feasibility step, freeze rule (no tuning after seeing outputs), step errors vs guessing, mutation checks
 - M10.2: embeddings and cosine similarity, task prefixes (document vs query), pgvector (vector type, `<=>`, exact scan vs ANN index), storing a vector once per model digest, determinism of model outputs (drift check instead of rounding), float32 comparison, why a weak top-1 can come with a better top-3 at 6 digits, fake embedder for tests, one model interface for chat and embeddings, mutation checks
@@ -215,6 +219,25 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M13.1 - TMS and terminal MCP (2026-10-23)
+**Phase / milestone:** Phase 3 / M13 Mock MCP servers and the container timeline
+**Goal:** read-only TMS and terminal MCP servers with typed schemas; every terminal event has event time with offset, time zone, source system, source id and record kind
+**Gate:** A test client calls each tool - MET (evidence: `uv run pytest -q tests/test_mcp_servers.py` -> `40 passed`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov` -> `1790 passed`; `ruff check .` -> `All checks passed!`; `ruff format --check .` -> `85 files already formatted`; `make data-check` -> `OK: matches data/synthetic/v1.sha256`; `git status --short data results` empty. Mutation checks: 6 mutants, all caught (naive time allowed, GATE_OUT renamed, zone unchecked, tool not read-only, PLANNED check loosened, hold-type filter ignored))
+**Files:**
+- src/freight_exceptions/mcp_schemas.py - strict models, `EventMeta`, `RecordKind`, kind-per-record validators
+- src/freight_exceptions/mcp_servers.py - `tms_server`, `terminal_server` (MCPServer, 6 read tools, load-time validation)
+- tests/test_mcp_servers.py (40), tests/fixtures/m13_mcp/{tms,terminal}.json - synthetic fixtures
+- pyproject.toml, uv.lock - `mcp>=2.3.0` (approved); docs/decisions/ADRs.md - ADR-032
+**Concepts used:** MCP servers and clients, typed output schemas, time zones and offsets, record kinds, load-time validation, mutation checks
+**Decisions:** ADR-032 - mcp 2.x `MCPServer` not `mcp<2`; offset not compared with zone (M13.3 reports conflicts); empty list for a known container, tool error for an unknown one
+**How to run:** `uv run pytest -v tests/test_mcp_servers.py`; `REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`
+**Tests:** added 40, total passing 1790 (1750 before)
+**Numbers:** none beyond test counts (ledger)
+**Problems and fixes:** mcp 2.x removed `mcp.server.fastmcp`; used `mcp.server.mcpserver.MCPServer`. One test case mutated an already-ACTUAL record; fixed the test
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M13.2 - Broker MCP with risk labels
 
 ## R3c - review fixes (API races, as_of bound, catch-all 500) (2026-10-23)
 **Goal:** review item 7 (B6, B13, S2, S3), each with a test that failed on the old code first; R3 is complete (no status-board row)
