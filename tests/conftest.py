@@ -115,3 +115,21 @@ def session(conn):
     """An ORM session inside the rolled-back transaction; commits become savepoints."""
     with Session(bind=conn, join_transaction_mode="create_savepoint") as s:
         yield s
+
+
+TEMPORAL_BIN = (
+    Path(__file__).resolve().parent.parent / ".temporal" / "1.40.0" / "temporal-test-server"
+)
+
+
+@pytest.fixture(scope="session")
+def temporal_binary() -> str:
+    """The pinned time-skipping test server (`make temporal-test-server`). Skips with a reason
+    when it is missing; with REQUIRE_TEMPORAL=1 (CI) a missing binary fails the run instead."""
+    if not TEMPORAL_BIN.is_file():
+        if os.environ.get("REQUIRE_TEMPORAL") == "1":
+            pytest.fail(
+                "REQUIRE_TEMPORAL=1 but .temporal/1.40.0 is missing: make temporal-test-server"
+            )
+        pytest.skip("temporal test server missing; run `make temporal-test-server`")
+    return str(TEMPORAL_BIN)

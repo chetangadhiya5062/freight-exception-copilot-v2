@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M15.1 - Temporal workflow
+- **Current step:** M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M15.2 - Idempotent execute and crash test
+- M15.1 done (ADR-037): `CaseWorkflow` on Temporal (temporalio 1.34.0, server image 1.9.1, test server 1.40.0); the approval signal only wakes the workflow, which re-reads the approvals table on entry, on every signal and hourly; ends `approved_pending_execution` (case row stays AWAITING_APPROVAL, no execution), `rejected`, `escalated` or `waiting_docs`; no write. B7 and B8 move to M15.2. Known limit: a `waiting_docs` case cannot restart with the same case_ref. No live run (needs a summary model and Chetan's OK)
 - M14.2 done (ADR-036): `tests/test_injection.py` (365 tests), 14 synthetic attacks x 18 places, every run compared with the clean run; the suite found two holes (appointment_id closed the data fence; hypotheses could name fault) and both are fixed: `fence_safe` (NFKC, then `<` `>` replaced) where the prompt is built, and a liability-word check in `check_answer`; fake model only; zero writes
 - M14.1 done (ADR-035): `agent.py`, fixed LangGraph graph (triage, read_terminal, investigate, propose, summarise, await_human, escalate); the model picks fact ids and adds labelled hypotheses, the delay cause line comes from M13.3 code; no write, human interrupt, `InMemorySaver` (resume in the same process only, durable resume is M15); gate met with the scripted fake model only; a real-model run on the 5 demo cases is a separate one-off that needs Chetan's OK before it touches the GPU and is not part of tests or CI
 - R6 done (ADR-028 addendum): `workflow.investigate` ranks with `retrieval.rank_bm25`, then the existing `check_constraints`; no candidate escalates (`classification_error`); golden `to_hts`, money and `rejected` unchanged; the open item from R3b is closed
@@ -52,7 +53,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M13.3 | Container timeline and delay-cause analysis | [x] | 2026-10-23 | [ ] |  |
 | M14.1 | LangGraph agent | [x] | 2026-10-23 | [ ] |  |
 | M14.2 | Prompt-injection tests | [x] | 2026-10-23 | [ ] |  |
-| M15.1 | Temporal workflow | [ ] |  | [ ] |  |
+| M15.1 | Temporal workflow | [x] | 2026-10-24 | [ ] |  |
 | M15.2 | Idempotent execute and crash test | [ ] |  | [ ] |  |
 | M16.1 | Queue and case view | [ ] |  | [ ] |  |
 | M16.2 | Evidence view, approve, SSE | [ ] |  | [ ] |  |
@@ -77,6 +78,9 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1; 0 skipped) | 2360 | M15.1 | 2026-10-24 | tests/ (`REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
+| Workflow tests (time-skipping server); decision-rule tests; API signal tests; hand mutants caught | 24; 11; 4; 6 of 6 | M15.1 | 2026-10-24 | tests/test_case_workflow.py, test_case_decision.py, test_api_signal.py |
+| Coverage: case_decision, case_store, approval_signal / case_workflow / case_activities / worker | 100% / 95% / 91% / 48% (worker `run` and `start` entry points are not run in tests) | M15.1 | 2026-10-24 | `coverage report --include="*/case_*.py,*/approval_signal.py,*/worker.py"` |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 2320 | M14.2 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Injection tests; attacks x places; compromised-model answers escalated; holes found and fixed; unauthorised writes | 365; 14 x 18; 21 of 21; 2 of 2; 0 | M14.2 | 2026-10-23 | tests/test_injection.py |
 | Tests passing (pytest, REQUIRE_DB=1; 0 skipped) | 1947 | M14.1 | 2026-10-23 | tests/ (`REQUIRE_DB=1 uv run --env-file .env pytest -q -rs --cov`) |
@@ -210,6 +214,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M15.1: durable execution (workflow vs activity, determinism, replay), signals and queries, why a signal is only a wake-up and the database is the truth, polling timer as a safety net, wait_condition with timeout, retry policy and non-retryable error types, start-to-close timeout, workflow id and id reuse/conflict policy (REJECT_DUPLICATE), time-skipping test server, sticky queue and worker cache, trust on first use for a download checksum, sync activities in a thread pool, `approved_pending_execution` vs resolved, partial decisions rule, mutation checks
 - M14.2: direct vs indirect prompt injection, data fence and why a tag in data can close it, NFKC and fullwidth lookalikes, zero-width and bidi characters, escape once where the prompt is built, comparing a run with its clean run (differential test), a scripted compromised model, validators as the last layer, word-list limits for liability wording, real data change vs injection, stop and show when an attack gets through
 - M14.1: agent vs fixed workflow (graph with no model router), LangGraph (state, nodes, conditional edges, interrupt and resume, checkpointer, recursion limit), why only plain data goes into checkpointed state, orchestrate vs decide (code owns amounts, codes and the cause line), tool allowlist and an AST test for it, prompt injection by data (record text never reaches the prompt), strict model answer with no repair or retry, escalate with a reason, labelled hypotheses vs facts, scripted fake model, settings without defaults, mutation checks
 - R6: lexical ranking first, then a rule check on the ranked list (rank vs filter), rejecting a candidate at the first failing node of its path, escalate instead of guess when no candidate is usable, circular imports and a function-level import, why the audit store refuses floats (scores as text), test that fails first
@@ -240,6 +245,32 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M15.1 - Temporal workflow (2026-10-24)
+**Phase / milestone:** Phase 3 / M15 Durable workflow
+**Goal:** a case workflow on Temporal that runs triage, read_terminal, investigate, propose and summarise as activities and waits for the human decision as a signal; no write
+**Gate:** A case completes through Temporal - MET (evidence: `REQUIRE_DB=1 uv run --env-file .env pytest tests/test_case_workflow.py -q` -> `24 passed` (golden case ends `approved_pending_execution`, case row AWAITING_APPROVAL, 0 executions); `REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov` -> `2360 passed`; `ruff check .` clean; `ruff format --check .` -> `103 files already formatted`; settlement.py and rates.py coverage 100%; `make data-check` -> `OK: matches data/synthetic/v1.sha256`; `git status --short data results` empty; `docker compose up -d --wait temporal` -> Healthy, UI `curl http://127.0.0.1:8233/` -> 200. 6 hand mutants all caught: no timer on the wait, partial-decision rule, ALLOW_DUPLICATE, signal before commit, no wake-flag reset, every wait-read error non-retryable). No live run on the dev server: the worker needs a summary model, which needs Chetan's OK
+**Files:**
+- src/freight_exceptions/case_workflow.py - `CaseWorkflow`, signal `approval_decided`, query `status`, wait loop
+- src/freight_exceptions/case_activities.py - seven activities (triage, read_terminal, investigate, propose, summarise, load_decisions, escalate_case)
+- src/freight_exceptions/case_decision.py - `decide`, the pure decision rule
+- src/freight_exceptions/case_store.py - `save_case`, moved out of `POST /cases`
+- src/freight_exceptions/approval_signal.py - `TemporalSignaller`; api.py - signal after the approval commit, `approval_signal_failed` audit
+- src/freight_exceptions/worker.py - worker and `start` command; settings.py - `TemporalSettings`; timeline.py - `Records.to_dict/from_dict`
+- docker-compose.yml, scripts/fetch_temporal_test_server.sh, Makefile, .github/workflows/ci.yml, .env.example, pyproject.toml, uv.lock
+- tests/test_case_workflow.py (24), test_case_decision.py (11), test_api_signal.py (4), test_settings.py (+1), conftest.py (`temporal_binary`)
+- docs/decisions/ADRs.md - ADR-037
+**Concepts used:** workflow vs activity, signal, query, retry policy, workflow id policies, time-skipping test, decision rule, mutation checks
+**Decisions:** ADR-037 - the signal carries no data, the approvals table is re-read (entry, signal, hourly); end state `approved_pending_execution` leaves AWAITING_APPROVAL; design-choice numbers (1 h, 5 attempts, 60 s, AGENT_TIMEOUT_S+10 s) listed there; test server sha256 is trust on first use
+**Known limitations:** a case that ends `waiting_docs`, or that escalates before propose (no case row), cannot be restarted with the same case_ref (REJECT_DUPLICATE); resuming is left to M15.2 or later. The hourly re-check adds 11 history events per hour (measured), so Temporal's documented limits (warning at 10,240 events, hard limit 51,200 events or 50 MB) are reached after about 39 and 194 days; `continue_as_new` is left to M15.2 or later
+**R5:** B7 (pending execution never resolved) and B8 (verification in process memory) are not touched: M15.1 makes no write and does no verify; both go to M15.2 (execute activity with one attempt and a status check, outbox relay, durable mock target). Mapping propose actions to broker tools needs Chetan's OK first
+**How to run:** `docker compose up -d --wait`; `make temporal-test-server`; `REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -v tests/test_case_workflow.py`; worker: `uv run --env-file .env python -m freight_exceptions.worker run`; start: `... worker start CASE-1 scenario_zxou8849202`
+**Tests:** added 40, total passing 2360 (2320 before)
+**Numbers:** see ledger (M15.1 rows)
+**Problems and fixes:** review finding fixed: a retryable `load_decisions` failure during the wait (a ~15 s database outage) escalated the case and, with `escalate_case` failing too, stranded it; now the wait records `last_error` in the status query and tries again at the next signal or hourly re-check, escalating only on a non-retryable error type (2 tests written first and seen to fail; a mutant that treats every error as non-retryable is caught); the image user could not write to a volume at /data (mounted at /home/temporal instead); the first amounts test compared `300.00` with `300` (Decimal comparison now); the worker-restart test hung (`query deadline exceeded`) and its first worker now runs with `max_cached_workflows=0`; the sticky-queue cause (stopped worker's sticky queue not re-routed by the time-skipping server) is a hypothesis, not verified; the second worker has an empty cache and must replay the history, but the test checks only the end result; `test_completed_golden_history_replays_without_nondeterminism` replays a completed golden history with `Replayer` (catches non-determinism in the current code, not a later code change against old histories); a restart with a warm cache is not covered here and moves to the M15.2 crash test; worker.py `run` and `start` entry points have no test (48% coverage)
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M15.2 - Idempotent execute and crash test
 
 ## M14.2 - Prompt-injection tests (2026-10-23)
 **Phase / milestone:** Phase 3 / M14 Agent

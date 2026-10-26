@@ -21,7 +21,7 @@ EXTRACT = uv run --env-file .env python -m freight_exceptions.extract --rendered
 RULINGS ?= data/rulings/cbp_v1.jsonl
 RULINGS_HAND ?= data/rulings/cbp_v1_hand_check.csv
 
-.PHONY: data data-check score render render-check extract-trial extract-trial-ocr bbox-calibrate e1-sweep-extract e1-sweep e1-test e1-report rulings rulings-sample rulings-check
+.PHONY: data data-check score render render-check extract-trial extract-trial-ocr bbox-calibrate e1-sweep-extract e1-sweep e1-test e1-report rulings rulings-sample rulings-check temporal-test-server
 
 data:
 	uv run python -m freight_exceptions.synth --seed $(SEED) --count $(COUNT) --out $(OUT)
@@ -125,3 +125,7 @@ e2-check:
 
 e2-report:
 	uv run --env-file .env python -m freight_exceptions.e2 report --nav $(E2_NAV) --tree $(HTS_TREE) --rulings $(RULINGS) --out results
+
+# Pinned Temporal time-skipping test server for tests/test_case_workflow.py (M15.1, ADR-037)
+temporal-test-server:
+	./scripts/fetch_temporal_test_server.sh

@@ -28,11 +28,19 @@ jobs:
       POSTGRES_HOST: 127.0.0.1
       POSTGRES_PORT: "5432"
       REQUIRE_DB: "1" # database tests fail instead of skipping
+      REQUIRE_TEMPORAL: "1" # workflow tests fail instead of skipping
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - name: Install
         run: uv sync --locked
+      - name: Cache the Temporal test server
+        uses: actions/cache@v4
+        with:
+          path: .temporal
+          key: temporal-test-server-1.40.0-linux_amd64
+      - name: Temporal test server (sha256 checked)
+        run: make temporal-test-server
       - name: Lint
         run: uv run ruff check .
       - name: Format

@@ -38,3 +38,15 @@ def test_reads_os_environ_by_default(monkeypatch):
     for k, v in ENV.items():
         monkeypatch.setenv(k, v)
     assert DbSettings.from_env().db == "freight"
+
+
+def test_temporal_settings_need_both_keys():
+    from freight_exceptions.settings import SettingsError, TemporalSettings
+
+    ok = {"TEMPORAL_ADDRESS": "127.0.0.1:7233", "TEMPORAL_TASK_QUEUE": "q"}
+    s = TemporalSettings.from_env(ok)
+    assert (s.address, s.task_queue) == ("127.0.0.1:7233", "q")
+    for key in ok:
+        env = {k: v for k, v in ok.items() if k != key}
+        with pytest.raises(SettingsError, match=key):
+            TemporalSettings.from_env(env)

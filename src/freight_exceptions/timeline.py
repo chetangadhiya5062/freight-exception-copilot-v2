@@ -56,6 +56,27 @@ class Records:
     appointments: list[S.AppointmentEvent]
     gates: list[S.GateTransaction]
 
+    def to_dict(self) -> dict:
+        """Plain JSON data, so the records can pass between workflow activities."""
+        return {
+            "shipment": self.shipment.model_dump(mode="json"),
+            "holds": [x.model_dump(mode="json") for x in self.holds],
+            "availability": [x.model_dump(mode="json") for x in self.availability],
+            "appointments": [x.model_dump(mode="json") for x in self.appointments],
+            "gates": [x.model_dump(mode="json") for x in self.gates],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Records":
+        """Validates again: the same strict models as the tools use."""
+        return cls(
+            S.Shipment.model_validate(data["shipment"]),
+            [S.Hold.model_validate(x) for x in data["holds"]],
+            [S.Availability.model_validate(x) for x in data["availability"]],
+            [S.AppointmentEvent.model_validate(x) for x in data["appointments"]],
+            [S.GateTransaction.model_validate(x) for x in data["gates"]],
+        )
+
 
 @dataclass(frozen=True)
 class TimelineEvent:

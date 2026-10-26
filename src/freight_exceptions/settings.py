@@ -54,3 +54,19 @@ class DbSettings:
 
     def with_db(self, name: str) -> "DbSettings":
         return replace(self, db=name)
+
+
+@dataclass(frozen=True)
+class TemporalSettings:
+    """Where the case workflow runs (M15.1, ADR-037). No defaults."""
+
+    address: str
+    task_queue: str
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> "TemporalSettings":
+        env = os.environ if env is None else env
+        return cls(
+            address=_required(env, "TEMPORAL_ADDRESS"),
+            task_queue=_required(env, "TEMPORAL_TASK_QUEUE"),
+        )

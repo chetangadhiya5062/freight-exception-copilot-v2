@@ -28,13 +28,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .approval_signal import Signaller
 from .audit import canonical, sha256
+from .case_store import save_case
 from .orm import ApprovalRow, CaseRow, ExecutionRow, FindingRow, ProposalRow
 from .repositories import (
     ApprovalRepository,
     AuditRepository,
     CaseRepository,
-    DocumentRepository,
     ExecutionRepository,
     FindingRepository,
     ProposalRepository,
@@ -177,6 +178,21 @@ def _finish(session: Session, row: CaseRow, prop: ProposalRow, tools: MockToolSe
         _move(session, row, State.INVESTIGATING, "verification mismatch")
 
 
+def _signal_workflow(signaller: Optional[Signaller], session: Session, row: CaseRow) -> None:
+    """After the commit. The approval stays whatever happens here: a failed signal is logged and
+    audited, and the workflow's timer finds the decision anyway (ADR-037)."""
+    if signaller is None:
+        return
+    try:
+        signaller(row.case_ref)
+    except Exception as e:  # noqa: BLE001 - the approval is already committed
+        logger.warning("approval signal for %s failed: %s", row.case_ref, type(e).__name__)
+        AuditRepository(session).append(
+            row.id, "api", "approval_signal_failed", {"error": type(e).__name__}
+        )
+        session.commit()
+
+
 def _approval_out(a: ApprovalRow) -> ApprovalOut:
     return ApprovalOut(
         action_index=a.action_index,
@@ -203,7 +219,11 @@ def _execution_out(e: ExecutionRow, a: ApprovalRow) -> ExecutionOut:
     )
 
 
-def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] = None) -> FastAPI:
+def create_app(
+    data_dir: Path = ROOT / "data",
+    tools: Optional[MockToolServer] = None,
+    signaller: Optional[Signaller] = None,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = sa.create_engine(DbSettings.from_env().sqlalchemy_url)
@@ -217,6 +237,7 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
         responses=_errors(422, 500),
     )
     app.state.tools = tools or MockToolServer()
+    app.state.signaller = signaller
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
@@ -267,24 +288,7 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
             propose(case, sc)
 
         try:
-            row = cases.add(body.case_ref, case.state.value, case.container_no)
-            documents = DocumentRepository(session)
-            for d in sc["documents"]:
-                documents.add(row.id, d)
-            findings = FindingRepository(session)
-            for f in case.findings:
-                findings.add(row.id, f)
-            if case.proposal is not None:
-                ProposalRepository(session).add(row.id, case.proposal)
-            audit = AuditRepository(session)
-            audit.append(
-                row.id,
-                "api",
-                "case_created",
-                {"case_ref": body.case_ref, "scenario": body.scenario, "as_of": as_of.isoformat()},
-            )
-            for e in case.audit.entries:
-                audit.append(row.id, e["actor"], e["event"], e["data"])
+            row = save_case(session, body.case_ref, body.scenario, sc, case, as_of)
             session.commit()
         except IntegrityError:
             session.rollback()
@@ -368,6 +372,7 @@ def create_app(data_dir: Path = ROOT / "data", tools: Optional[MockToolServer] =
             session.rollback()
             raise ApiError(409, "conflict", "action already has a decision") from None
         session.refresh(a)
+        _signal_workflow(request.app.state.signaller, session, row)
         return _approval_out(a)
 
     @app.post(
