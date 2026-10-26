@@ -21,6 +21,7 @@ from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.worker import Worker
 
 from .case_activities import CaseActivities
+from .case_execute import DurableTarget, ExecuteActivities
 from .case_workflow import CaseWorkflow
 from .mcp_servers import terminal_server, tms_server
 from .modelio import get_agent_backend
@@ -96,6 +97,7 @@ async def _main(args: argparse.Namespace) -> None:
         tms_server(records),
         terminal_server(records),
         get_agent_backend(os.environ),
+        ExecuteActivities(engine, DurableTarget(lambda: engine)),
     )
     print(f"worker on {ts.address}, queue {ts.task_queue}")
     await build_worker(client, ts.task_queue, activities).run()

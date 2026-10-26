@@ -27,6 +27,7 @@ from freight_exceptions import case_activities as CA
 from freight_exceptions.api import create_app, get_session
 from freight_exceptions.approval_signal import TemporalSignaller
 from freight_exceptions.case_activities import CaseActivities, CaseExists
+from freight_exceptions.case_execute import DurableTarget, ExecuteActivities
 from freight_exceptions.case_workflow import RECHECK_INTERVAL, CaseWorkflow
 from freight_exceptions.mcp_servers import terminal_server, tms_server
 from freight_exceptions.modelio import FakeBackend
@@ -34,7 +35,7 @@ from freight_exceptions.rates import RateNotFound
 from freight_exceptions.repositories import ApprovalRepository, ProposalRepository, RateRepository
 from freight_exceptions.timeline import Records, fetch
 from freight_exceptions.worker import build_worker, start_case
-from freight_exceptions.workflow import MockToolServer
+from freight_exceptions.workflow import MockToolServer, idempotency_key
 
 ROOT = Path(__file__).resolve().parent.parent
 FIX = ROOT / "tests" / "fixtures" / "m14_agent"
@@ -65,9 +66,41 @@ def ref(race_engine, data_dir):
     return f"WF-{next(_refs):04d}"
 
 
-def make_acts(engine, data_dir, backend=None) -> tuple[CaseActivities, FakeBackend]:
+class FaultyTarget:
+    """Wraps the durable target. Per key: the first `fail_before` calls raise before the target
+    applies anything; the next `fail_after` calls apply and then raise (the reply is lost)."""
+
+    def __init__(self, inner, fail_before=0, fail_after=0, status_down_after_send=False):
+        self.inner, self.fail_before, self.fail_after = inner, fail_before, fail_after
+        self.status_down_after_send = status_down_after_send
+        self.sent: dict[str, int] = {}
+
+    def execute(self, action_type, payload, key):
+        n = self.sent[key] = self.sent.get(key, 0) + 1
+        if n <= self.fail_before:
+            raise RuntimeError("target unreachable")
+        result = self.inner.execute(action_type, payload, key)
+        if n <= self.fail_before + self.fail_after:
+            raise RuntimeError("reply lost")
+        return result
+
+    def status(self, key):
+        if self.status_down_after_send and self.sent.get(key):
+            raise ValueError("target status endpoint is down")  # not retryable (ADR-037)
+        return self.inner.status(key)
+
+    def receipts(self, key):
+        return self.inner.receipts(key)
+
+
+def make_acts(
+    engine, data_dir, backend=None, target_wrap=None
+) -> tuple[CaseActivities, FakeBackend]:
     backend = backend or FakeBackend(nav_fn=pick_all)
-    return CaseActivities(engine, data_dir, tms_server(FIX), terminal_server(FIX), backend), backend
+    target = DurableTarget(lambda: engine)
+    execute = ExecuteActivities(engine, target_wrap(target) if target_wrap else target)
+    acts = CaseActivities(engine, data_dir, tms_server(FIX), terminal_server(FIX), backend, execute)
+    return acts, backend
 
 
 class Harness:
@@ -133,6 +166,54 @@ class Harness:
         with self.engine.connect() as c:
             return c.scalar(sa.text("select state from cases where case_ref = :r"), {"r": ref})
 
+    def outbox(self, ref):
+        with self.engine.connect() as c:
+            return c.execute(
+                sa.text(
+                    "select idempotency_key, status from outbox where case_id = "
+                    "(select id from cases where case_ref = :r) order by id"
+                ),
+                {"r": ref},
+            ).all()
+
+    def nothing_pending(self, ref):
+        case = f"(select id from cases where case_ref = '{ref}')"
+        ours = (
+            "approval_id in (select id from approvals where proposal_id in "
+            f"(select id from proposals where case_id = {case}))"
+        )
+        assert self.count("executions", f"{ours} and status = 'pending'") == 0
+        assert self.count("outbox", f"case_id = {case} and status = 'pending'") == 0
+
+    def assert_resolved_once(self, ref, result):
+        """M15.2: the case is resolved and every approved action reached the target exactly
+        once. Stronger than the M15.1 check it replaces (`approved_pending_execution`, no write)."""
+        assert result["result"] == "resolved", result
+        assert self.state(ref) == "RESOLVED"
+        case = f"(select id from cases where case_ref = '{ref}')"
+        approved = self.count(
+            "approvals",
+            "decision = 'approve' and proposal_id in "
+            f"(select id from proposals where case_id = {case})",
+        )
+        with self.engine.connect() as c:
+            keys = c.scalars(
+                sa.text(f"select idempotency_key from outbox where case_id = {case}")
+            ).all()
+            receipts = [
+                c.scalar(
+                    sa.text("select receipts from target_writes where idempotency_key = :k"),
+                    {"k": k},
+                )
+                for k in keys
+            ]
+        assert approved >= 1 and len(keys) == approved
+        assert receipts == [1] * approved  # one write per key, never sent twice
+        ours = f"approval_id in (select id from approvals where proposal_id in (select id from proposals where case_id = {case}))"
+        assert self.count("executions", f"{ours} and status = 'applied'") == approved
+        assert self.count("executions", f"{ours} and status <> 'applied'") == 0
+        assert self.count("outbox", f"case_id = {case} and status <> 'done'") == 0
+
     def events(self, ref, event):
         with self.engine.connect() as c:
             return c.execute(
@@ -152,7 +233,9 @@ def scenario_test(fn):
             async with await WorkflowEnvironment.start_time_skipping(
                 test_server_existing_path=temporal_binary
             ) as env:
-                acts, backend = make_acts(race_engine, data_dir)
+                acts, backend = make_acts(
+                    race_engine, data_dir, target_wrap=getattr(wrapper, "target_wrap", None)
+                )
                 h = Harness(env, race_engine, data_dir, acts)
                 h.backend = backend
                 async with AsyncExitStack() as h.stack:
@@ -241,17 +324,8 @@ async def test_golden_case_completes_after_the_approvals(h, ref):
     await h.decide(client, ref, range(1, n)) if n > 1 else None
     result = await asyncio.wait_for(handle.result(), 60)
 
-    assert result["result"] == "approved_pending_execution"
+    h.assert_resolved_once(ref, result)
     assert result["case_ref"] == ref
-    assert h.state(ref) == "AWAITING_APPROVAL"  # not resolved: the write is M15.2
-    assert (
-        h.count(
-            "executions",
-            f"approval_id in (select a.id from approvals a join proposals p "
-            f"on p.id = a.proposal_id join cases c on c.id = p.case_id where c.case_ref = '{ref}')",
-        )
-        == 0
-    )
     summary = h.events(ref, "case_summary")
     assert len(summary) == 1 and summary[0].data["prompt_version"] == "case_summary/v1"
     assert summary[0].data["backend"] == "fake" and summary[0].data["model"] == "fake-model"
@@ -296,7 +370,7 @@ async def test_approval_before_the_wait_does_not_hang(h, ref):
     proposal = await h.decide(client, ref, range(len(await _actions(h, client, ref))))
     gate.set()
     result = await asyncio.wait_for(handle.result(), 60)
-    assert result["result"] == "approved_pending_execution"
+    h.assert_resolved_once(ref, result)
     assert len(proposal["actions"]) >= 1
 
 
@@ -312,7 +386,7 @@ async def test_approval_with_no_signal_is_found_by_the_timer(h, ref):
     await h.decide(client, ref, range(len(await _actions(h, client, ref))))
     assert (await handle.query("status"))["status"] == "awaiting_approval"  # nobody woke it
     result = await asyncio.wait_for(handle.result(), 60)  # time skips to the next re-check
-    assert result["result"] == "approved_pending_execution"
+    h.assert_resolved_once(ref, result)
     assert RECHECK_INTERVAL == timedelta(hours=1)
 
 
@@ -526,9 +600,8 @@ async def test_database_outage_during_the_wait_does_not_end_the_case(h, ref, mon
     down["on"] = False  # the database is back
     await handle.signal("approval_decided")
     result = await asyncio.wait_for(handle.result(), 60)
-    assert result["result"] == "approved_pending_execution"
+    h.assert_resolved_once(ref, result)
     assert (await handle.query("status"))["last_error"] is None
-    assert h.state(ref) == "AWAITING_APPROVAL"
 
 
 @scenario_test
@@ -553,7 +626,7 @@ async def test_completed_golden_history_replays_without_nondeterminism(h, ref):
     client = h.app_client()
     await h.decide(client, ref, range(len(await _actions(h, client, ref))))
     result = await asyncio.wait_for(handle.result(), 60)
-    assert result["result"] == "approved_pending_execution"
+    h.assert_resolved_once(ref, result)
     history = await handle.fetch_history()
     # raises NondeterminismError (or another failure) if the workflow code does not reproduce
     # its own recorded history
@@ -573,10 +646,134 @@ async def test_a_new_worker_continues_a_waiting_case(h, ref):
         client = h.app_client()
         await h.decide(client, ref, range(len(await _actions(h, client, ref))))
         result = await asyncio.wait_for(handle.result(), 60)
-    assert result["result"] == "approved_pending_execution"
+    h.assert_resolved_once(ref, result)
 
 
 test_a_new_worker_continues_a_waiting_case.worker_options = {"max_cached_workflows": 0}
+
+
+# ------------------------------------------------------------------ faults while writing (M15.2)
+
+
+def handle_of(h, ref):
+    return h.env.client.get_workflow_handle(ref)
+
+
+async def run_to_result(h, ref):
+    handle = await h.start(ref)
+    await h.until(handle, "awaiting_approval")
+    client = h.app_client()
+    await h.decide(client, ref, range(len(await _actions(h, client, ref))))
+    return await asyncio.wait_for(handle.result(), 120)
+
+
+@scenario_test
+async def test_reply_lost_after_the_target_applied_is_found_by_the_status_check(h, ref):
+    result = await run_to_result(h, ref)
+    h.assert_resolved_once(ref, result)
+    t = h.acts.executor.target
+    assert set(t.sent.values()) == {1}  # every key was sent once; nobody sent it again
+    h.nothing_pending(ref)
+    assert {e.data["how"] for e in h.events(ref, "execution_confirmed")} == {"status check"}
+
+
+test_reply_lost_after_the_target_applied_is_found_by_the_status_check.target_wrap = lambda t: (
+    FaultyTarget(t, fail_after=1)
+)
+
+
+@scenario_test
+async def test_send_failed_before_the_target_applied_is_sent_once_more(h, ref):
+    result = await run_to_result(h, ref)
+    h.assert_resolved_once(ref, result)
+    t = h.acts.executor.target
+    assert set(t.sent.values()) == {2}  # one failed send, one more after the status check
+    h.nothing_pending(ref)
+
+
+test_send_failed_before_the_target_applied_is_sent_once_more.target_wrap = lambda t: FaultyTarget(
+    t, fail_before=1
+)
+
+
+@scenario_test
+async def test_three_failed_sends_give_up_and_leave_nothing_pending(h, ref):
+    from freight_exceptions.case_workflow import MAX_SEND_ROUNDS
+
+    result = await run_to_result(h, ref)
+    assert result["result"] == "escalated" and "not confirmed after 3 sends" in result["reason"]
+    assert MAX_SEND_ROUNDS == 3
+    assert h.state(ref) == "ESCALATED"
+    t = h.acts.executor.target
+    rows = h.outbox(ref)
+    assert len(rows) == 4 and {status for _, status in rows} == {"unknown"}
+    assert [t.sent[k] for k, _ in rows] == [3] * 4  # three sends each, then given up
+    h.nothing_pending(ref)
+    assert [t.inner.status(k) for k, _ in rows] == [None] * 4  # the target never got a write
+    # the write activity gets one attempt: Temporal itself never retried it
+    sched, attempts = {}, []
+    async for e in handle_of(h, ref).fetch_history_events():
+        if e.HasField("activity_task_scheduled_event_attributes"):
+            a = e.activity_task_scheduled_event_attributes
+            sched[e.event_id] = a.activity_type.name
+            assert a.activity_type.name != "execute_action" or a.retry_policy.maximum_attempts == 1
+        if e.HasField("activity_task_started_event_attributes"):
+            a = e.activity_task_started_event_attributes
+            if sched[a.scheduled_event_id] == "execute_action":
+                attempts.append(a.attempt)
+    assert attempts == [1] * 12
+
+
+test_three_failed_sends_give_up_and_leave_nothing_pending.target_wrap = lambda t: FaultyTarget(
+    t, fail_before=99
+)
+
+
+@scenario_test
+async def test_no_answer_from_the_target_means_no_second_send(h, ref):
+    result = await run_to_result(h, ref)
+    assert result["result"] == "escalated" and "status check failed" in result["reason"]
+    t = h.acts.executor.target
+    assert set(t.sent.values()) == {1}  # sent once; with no status answer it was never repeated
+    h.nothing_pending(ref)
+
+
+test_no_answer_from_the_target_means_no_second_send.target_wrap = lambda t: FaultyTarget(
+    t, fail_before=1, status_down_after_send=True
+)
+
+
+@scenario_test
+async def test_a_target_that_holds_another_payload_is_not_overwritten(h, ref):
+    handle = await h.start(ref)
+    await h.until(handle, "awaiting_approval")
+    client = h.app_client()
+    actions = await _actions(h, client, ref)
+    with Session(h.engine) as s:
+        rows = s.execute(
+            sa.text(
+                "select p.actions from proposals p join cases c on c.id = p.case_id "
+                "where c.case_ref = :r"
+            ),
+            {"r": ref},
+        ).scalar_one()
+    first = rows[0]
+    key = idempotency_key(ref, first["action_type"], first["payload"])
+    h.acts.executor.target.inner_execute(first["action_type"], {"other": 1}, key)
+    await h.decide(client, ref, range(len(actions)))
+    result = await asyncio.wait_for(handle.result(), 120)
+    assert result["result"] == "escalated" and "target holds another payload" in result["reason"]
+    assert h.acts.executor.target.receipts(key) == 1  # never overwritten, never sent again
+    h.nothing_pending(ref)
+    assert {status for _, status in h.outbox(ref)} >= {"failed"}
+
+
+test_a_target_that_holds_another_payload_is_not_overwritten.target_wrap = lambda t: PreSeeded(t)
+
+
+class PreSeeded(FaultyTarget):
+    def inner_execute(self, action_type, payload, key):
+        return self.inner.execute(action_type, payload, key)
 
 
 # ------------------------------------------------------------------ no write anywhere
@@ -598,3 +795,13 @@ def test_workflow_modules_have_no_write_path():
                 assert banned not in used or banned == "execute", (name, banned)
             else:
                 assert banned not in used, (name, banned)
+
+
+def test_the_broker_is_reached_from_one_module_only():
+    """M15.2: of the case workflow modules, only case_execute.py sends a write."""
+    names = {}
+    for path in (ROOT / "src" / "freight_exceptions").glob("*.py"):
+        if path.stem.startswith("case_") or path.stem == "worker":
+            text = path.read_text()
+            names[path.stem] = [n for n in ("broker_server", "run_write") if n in text]
+    assert {k: v for k, v in names.items() if v} == {"case_execute": ["broker_server"]}

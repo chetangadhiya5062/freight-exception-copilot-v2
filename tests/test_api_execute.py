@@ -407,3 +407,55 @@ def test_openapi_lists_new_paths(client):
     params = paths["/cases/{case_ref}/executions"]["post"]["parameters"]
     assert any(p["name"] == "Idempotency-Key" and p["in"] == "header" for p in params)
     assert "403" in paths["/cases/{case_ref}/approvals"]["post"]["responses"]
+
+
+# ------------------------------------------------------------------ B8: a durable target, hash-checked
+
+
+def test_default_target_is_durable(data_dir):
+    from freight_exceptions.case_execute import DurableTarget
+
+    assert isinstance(create_app(data_dir=data_dir).state.tools, DurableTarget)
+    assert isinstance(
+        create_app(data_dir=data_dir, tools=MockToolServer()).state.tools, MockToolServer
+    )
+
+
+class AlteredStatus(MockToolServer):
+    """The target accepted the write but now reports another payload for one action type."""
+
+    def __init__(self, action_type):
+        super().__init__()
+        self.altered = action_type
+
+    def status(self, key):
+        found = super().status(key)
+        if found is not None and found["action_type"] == self.altered:
+            return {**found, "payload": {**found["payload"], "status": "RELEASED"}}
+        return found
+
+
+def test_verify_compares_the_stored_payload_hash_not_only_the_key(data_dir, session):
+    RateRepository(session).import_json(data_dir / "rates.json")
+    tools = AlteredStatus("update_erp_status")
+    client = _make(session, data_dir, tools)
+    assert client.post("/cases", json=BODY).status_code == 201
+    for i in range(4):
+        assert _approve(client, i).status_code == 201
+    for i in range(4):
+        assert _execute(client, i, f"key-alt-{i}").status_code == 201
+    assert _state(client) == "INVESTIGATING"  # the key exists, the payload differs
+    why = [
+        e.data["why"]
+        for e in session.scalars(sa.select(AuditEventRow).order_by(AuditEventRow.seq))
+        if e.event == "state_change"
+    ]
+    assert why[-1] == "verification mismatch"
+
+
+def test_verify_with_the_right_payloads_still_resolves(client, tools):
+    for i in range(4):
+        _approve(client, i)
+    for i in range(4):
+        _execute(client, i, f"key-ok-{i}")
+    assert _state(client) == "RESOLVED"

@@ -202,3 +202,32 @@ class WriteOut(Strict):
     idem_key: str
     approval_id: int
     replayed: bool
+
+
+class UpdateErpStatus(Strict):
+    """Exactly the payload of the `update_erp_status` proposal action (ADR-038)."""
+
+    container_no: str
+    status: str
+    free_time_ended: str
+
+
+class CorrectEntryClassification(Strict):
+    entry_no: str
+    line: int = Field(strict=True)
+    from_hts: str
+    to_hts: str
+    mechanism: str
+
+
+class RequestBlCorrection(Strict):
+    bl_number: str
+    field: str
+    current: Optional[str]
+    requested: Optional[str]
+
+
+class SendDdDispute(Strict):
+    invoice_id: str
+    defects: list[str]
+    dispute_by: Optional[str]

@@ -33,6 +33,16 @@ WRITE_ANNOTATIONS = ToolAnnotations(
     readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False
 )
 TOKEN_RE = re.compile(r"^apr-([0-9]+)-([0-9a-f]{64})$")
+# Propose action type -> broker tool (ADR-038). The identity map, still checked by the guard.
+ACTION_TOOL = {
+    name: name
+    for name in (
+        "update_erp_status",
+        "correct_entry_classification",
+        "request_bl_correction",
+        "send_dd_dispute",
+    )
+}
 
 
 def approval_token(approval: ApprovalRow) -> str:
@@ -51,7 +61,10 @@ def broker_server(
     session: Session,
     target: MockToolServer,
     clock: Optional[Callable[[], datetime]] = None,
+    *,
+    action_tools: bool = False,
 ) -> MCPServer:
+    """`action_tools=True` adds the four tools named after the propose action types (ADR-038)."""
     audit = AuditRepository(session, clock)
     executions = ExecutionRepository(session)
 
@@ -74,6 +87,7 @@ def broker_server(
         payload: dict,
         payload_hash: Optional[str] = None,
         entry_no: Optional[str] = None,
+        resend_after_status_check: bool = False,
     ) -> S.WriteOut:
         case = session.scalars(sa.select(CaseRow).where(CaseRow.case_ref == case_ref)).first()
         if case is None:
@@ -96,7 +110,8 @@ def broker_server(
         if prop.case_id != case.id:
             raise no("other_case", "approval belongs to another case")
         action = prop.actions[approval.action_index]
-        if action["action_type"] != tool or action["risk"] != risk:
+        expected = ACTION_TOOL.get(action["action_type"], action["action_type"])
+        if expected != tool or action["risk"] != risk:
             raise no("wrong_tool", f"approval is for {action['action_type']}, not {tool}")
         if approval.decision != "approve":
             raise no("rejected", "approval was rejected")
@@ -106,7 +121,7 @@ def broker_server(
             sha256(canonical(action["payload"])) != approval.payload_hash
         ):
             raise no("hash_mismatch", "token or stored payload differs from the approved hash")
-        if risk == "regulated_write":
+        if tool == "submit_psc":
             if (
                 payload_hash != approval.payload_hash
                 or action["payload"].get("entry_no") != entry_no
@@ -126,30 +141,41 @@ def broker_server(
             raise no("idem_key_reused", "idem_key was used for another approval")
         if prior is not None and prior.idempotency_key != idem_key:
             raise no("token_used", "approval was already executed under another idem_key")
+        ex: Optional[ExecutionRow] = None
         if prior is not None:
             if prior.status != "applied":
                 # Rule 5: ask the target before anything else; never write again blindly.
                 found = target.status(idem_key)
                 if found is None:
-                    raise no("execution_pending", f"execution is {prior.status}")
-                prior.status, prior.result = (
-                    "applied",
-                    {"tool_status": "applied", "ref": found["ref"]},
+                    if not resend_after_status_check:
+                        raise no("execution_pending", f"execution is {prior.status}")
+                    # The target was asked and does not know the key: the earlier attempt never
+                    # arrived. Send again with the same key and the same pending row (ADR-038).
+                    audit.append(
+                        case.id, "broker_mcp", "resend_after_status_check", {"key": idem_key}
+                    )
+                    ex = prior
+                else:
+                    prior.status, prior.result = (
+                        "applied",
+                        {"tool_status": "applied", "ref": found["ref"]},
+                    )
+                    session.commit()
+            if ex is None:
+                return S.WriteOut(
+                    tool=tool,
+                    status=prior.result["tool_status"],
+                    ref=prior.result["ref"],
+                    idem_key=idem_key,
+                    approval_id=approval.id,
+                    replayed=True,
                 )
-                session.commit()
-            return S.WriteOut(
-                tool=tool,
-                status=prior.result["tool_status"],
-                ref=prior.result["ref"],
-                idem_key=idem_key,
-                approval_id=approval.id,
-                replayed=True,
-            )
 
-        ex = executions.add_pending(
-            approval.id, tool, action["target_system"], idem_key, approval.payload_hash
-        )
-        session.commit()  # the pending row is durable before the write is sent
+        if ex is None:
+            ex = executions.add_pending(
+                approval.id, tool, action["target_system"], idem_key, approval.payload_hash
+            )
+            session.commit()  # the pending row is durable before the write is sent
         result = run_write(
             target,
             tool,
@@ -235,4 +261,88 @@ def broker_server(
             entry_no=entry_no,
         )
 
+    if action_tools:
+        _add_action_tools(server, guarded_write)
     return server
+
+
+def _add_action_tools(server: MCPServer, guarded_write: Callable[..., S.WriteOut]) -> None:
+    """One strict `payload` argument per tool; it must equal the approved payload. Extra or
+    missing keys fail validation before the guard runs. The system names are design choices."""
+
+    @server.tool(annotations=WRITE_ANNOTATIONS, meta={"risk": "write", "system": "erp"})
+    def update_erp_status(
+        case_ref: str,
+        payload: S.UpdateErpStatus,
+        idem_key: str,
+        approval_token: Optional[str] = None,
+    ) -> S.WriteOut:
+        """Set the ERP status of a container. Risk: write. Needs an approval token."""
+        return guarded_write(
+            "update_erp_status",
+            "write",
+            case_ref,
+            approval_token,
+            idem_key,
+            payload.model_dump(),
+            resend_after_status_check=True,
+        )
+
+    @server.tool(
+        annotations=WRITE_ANNOTATIONS, meta={"risk": "regulated_write", "system": "customs"}
+    )
+    def correct_entry_classification(
+        case_ref: str,
+        payload: S.CorrectEntryClassification,
+        idem_key: str,
+        approval_token: Optional[str] = None,
+    ) -> S.WriteOut:
+        """Correct the tariff classification of an entry line. Risk: regulated_write. Needs an
+        approval token and a licensed-broker approval."""
+        return guarded_write(
+            "correct_entry_classification",
+            "regulated_write",
+            case_ref,
+            approval_token,
+            idem_key,
+            payload.model_dump(),
+            resend_after_status_check=True,
+        )
+
+    @server.tool(annotations=WRITE_ANNOTATIONS, meta={"risk": "write", "system": "carrier"})
+    def request_bl_correction(
+        case_ref: str,
+        payload: S.RequestBlCorrection,
+        idem_key: str,
+        approval_token: Optional[str] = None,
+    ) -> S.WriteOut:
+        """Ask the carrier to correct a bill of lading field. Risk: write. Needs an approval
+        token."""
+        return guarded_write(
+            "request_bl_correction",
+            "write",
+            case_ref,
+            approval_token,
+            idem_key,
+            payload.model_dump(),
+            resend_after_status_check=True,
+        )
+
+    @server.tool(annotations=WRITE_ANNOTATIONS, meta={"risk": "write", "system": "carrier"})
+    def send_dd_dispute(
+        case_ref: str,
+        payload: S.SendDdDispute,
+        idem_key: str,
+        approval_token: Optional[str] = None,
+    ) -> S.WriteOut:
+        """Send a detention and demurrage invoice dispute to the carrier. Risk: write. Needs an
+        approval token."""
+        return guarded_write(
+            "send_dd_dispute",
+            "write",
+            case_ref,
+            approval_token,
+            idem_key,
+            payload.model_dump(),
+            resend_after_status_check=True,
+        )

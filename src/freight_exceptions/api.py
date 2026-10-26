@@ -30,6 +30,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .approval_signal import Signaller
 from .audit import canonical, sha256
+from .case_execute import DurableTarget
 from .case_store import save_case
 from .orm import ApprovalRow, CaseRow, ExecutionRow, FindingRow, ProposalRow
 from .repositories import (
@@ -59,7 +60,6 @@ from .workflow import (
     ALLOWED,
     ApprovalError,
     Case,
-    MockToolServer,
     State,
     check_approver,
     idempotency_key,
@@ -67,6 +67,7 @@ from .workflow import (
     load_scenario,
     propose,
     run_write,
+    target_matches,
 )
 
 logger = logging.getLogger(__name__)
@@ -158,7 +159,7 @@ def _move(session: Session, row: CaseRow, to: State, why: str) -> None:
     row.state = to.value
 
 
-def _finish(session: Session, row: CaseRow, prop: ProposalRow, tools: MockToolServer) -> None:
+def _finish(session: Session, row: CaseRow, prop: ProposalRow, tools: Any) -> None:
     """Once every action has a decision: all rejected -> INVESTIGATING; every approved action
     applied -> VERIFYING, re-read in the target, then RESOLVED (or back to INVESTIGATING)."""
     approvals = ApprovalRepository(session).list_for_proposal(prop.id)
@@ -172,7 +173,7 @@ def _finish(session: Session, row: CaseRow, prop: ProposalRow, tools: MockToolSe
     if any(e is None or e.status != "applied" for e in execs):
         return
     _move(session, row, State.VERIFYING, "re-reading external state")
-    if all(tools.status(e.result["tool_key"]) is not None for e in execs):
+    if all(target_matches(tools, e.result["tool_key"], e.payload_hash) for e in execs):
         _move(session, row, State.RESOLVED, "all actions confirmed in target systems")
     else:
         _move(session, row, State.INVESTIGATING, "verification mismatch")
@@ -221,7 +222,7 @@ def _execution_out(e: ExecutionRow, a: ApprovalRow) -> ExecutionOut:
 
 def create_app(
     data_dir: Path = ROOT / "data",
-    tools: Optional[MockToolServer] = None,
+    tools: Optional[Any] = None,
     signaller: Optional[Signaller] = None,
 ) -> FastAPI:
     @asynccontextmanager
@@ -236,7 +237,8 @@ def create_app(
         lifespan=lifespan,
         responses=_errors(422, 500),
     )
-    app.state.tools = tools or MockToolServer()
+    # B8 (ADR-038): the default target keeps its writes in Postgres, not in process memory.
+    app.state.tools = tools or DurableTarget(lambda: app.state.engine)
     app.state.signaller = signaller
 
     @app.exception_handler(ApiError)

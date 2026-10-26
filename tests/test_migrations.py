@@ -20,6 +20,7 @@ TABLES = {
     "executions",
     "audit_events",
     "rates",
+    "outbox",
 }
 
 

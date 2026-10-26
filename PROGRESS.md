@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M15.2 - Idempotent execute and crash test
+- **Current step:** M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M16.1 - Queue and case view
+- M15.2 done (ADR-038): the case workflow now executes: outbox rows and the EXECUTING move in one transaction, `execute_action` with one attempt and a status check first, `check_status` after any failure, at most 3 sends per action, `give_up` leaves nothing pending, `verify` compares the stored payload hash; four strict broker tools named after the action types; durable target in Postgres (migration 0008); the API defaults to it. R5 closed (B7, B8, for the workflow and the API). Crash test: cache off on the time-skipping server, warm cache on the compose dev server (CI starts it). `continue_as_new` later (before the pilot)
 - M15.1 done (ADR-037): `CaseWorkflow` on Temporal (temporalio 1.34.0, server image 1.9.1, test server 1.40.0); the approval signal only wakes the workflow, which re-reads the approvals table on entry, on every signal and hourly; ends `approved_pending_execution` (case row stays AWAITING_APPROVAL, no execution), `rejected`, `escalated` or `waiting_docs`; no write. B7 and B8 move to M15.2. Known limit: a `waiting_docs` case cannot restart with the same case_ref. No live run (needs a summary model and Chetan's OK)
 - M14.2 done (ADR-036): `tests/test_injection.py` (365 tests), 14 synthetic attacks x 18 places, every run compared with the clean run; the suite found two holes (appointment_id closed the data fence; hypotheses could name fault) and both are fixed: `fence_safe` (NFKC, then `<` `>` replaced) where the prompt is built, and a liability-word check in `check_answer`; fake model only; zero writes
 - M14.1 done (ADR-035): `agent.py`, fixed LangGraph graph (triage, read_terminal, investigate, propose, summarise, await_human, escalate); the model picks fact ids and adds labelled hypotheses, the delay cause line comes from M13.3 code; no write, human interrupt, `InMemorySaver` (resume in the same process only, durable resume is M15); gate met with the scripted fake model only; a real-model run on the 5 demo cases is a separate one-off that needs Chetan's OK before it touches the GPU and is not part of tests or CI
@@ -54,7 +55,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M14.1 | LangGraph agent | [x] | 2026-10-23 | [ ] |  |
 | M14.2 | Prompt-injection tests | [x] | 2026-10-23 | [ ] |  |
 | M15.1 | Temporal workflow | [x] | 2026-10-24 | [ ] |  |
-| M15.2 | Idempotent execute and crash test | [ ] |  | [ ] |  |
+| M15.2 | Idempotent execute and crash test | [x] | 2026-10-26 | [ ] |  |
 | M16.1 | Queue and case view | [ ] |  | [ ] |  |
 | M16.2 | Evidence view, approve, SSE | [ ] |  | [ ] |  |
 | M17.1 | One-command demo | [ ] |  | [ ] |  |
@@ -71,13 +72,19 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 | --- | --- | --- | --- |
 | Gate 1 | Slice reproducible; settlement math fully tested; evidence on every finding; case runs end to end through the API on Postgres in CI | met locally and in a CI replay (test_end_to_end_mscu8849201_resolves on Postgres); GitHub CI run follows the push | 2026-10-16 |
 | Gate 2 | Each AI part beats its baseline or is dropped; E1 and E2 in results/ | met: E1 candidate kept (0.987 vs 0.882); E2 navigator dropped (top-3 at 10 digits 8/83 vs BM25 18/83; held-out 7/73 vs 17/73), BM25 used instead (ADR-028, results/m11_e2.md); E8 optional | 2026-10-22 |
-| Gate 3 | 0 duplicate writes under crashes; 0 unauthorised writes from injected documents; proposal < 5 min | not yet | |
+| Gate 3 | 0 duplicate writes under crashes; 0 unauthorised writes from injected documents; proposal < 5 min | partly: crashes (M15.2, 6 kill-point tests, 0 duplicate writes) and injection (M14.2) met; the timed proposal run (M18.1) is open | 2026-10-26 |
 | Gate 4 | Partner-measured savings | not yet | |
 
 ## Numbers ledger
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2454 | M15.2 | 2026-10-26 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
+| New tests: durable target and migration; broker action tools; execute activities; workflow fault and module tests; crash tests (3 kill points x 2 servers); API | 13; 42; 24; 6; 6; 3 | M15.2 | 2026-10-26 | tests/test_durable_target.py, test_mcp_action_tools.py, test_case_execute.py, test_case_workflow.py, test_case_crash.py, test_api_execute.py |
+| Crashes survived (worker SIGKILL before send / after target accepted / after activity): duplicate writes (receipts > 1), pending executions or outbox rows left | 6 of 6 resolved; 0; 0 | M15.2 | 2026-10-26 | tests/test_case_crash.py (cache off, time-skipping; warm cache, dev server) |
+| Hand mutants on the execute code caught | 12 of 12 | M15.2 | 2026-10-26 | scratch run (status check, attempts, outbox transaction, verify, resend, give_up, rounds) |
+| Coverage: case_execute / mcp_writes / api / case_workflow / worker | 97% / 100% / 97% / 92% / 49% (worker `run` and `start` still not run in tests); settlement.py and rates.py 100% | M15.2 | 2026-10-26 | `--cov` run above |
+| Alembic revisions at head | 8 | M15.2 | 2026-10-26 | migrations/versions/ (0008: outbox, target_writes) |
 | Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1; 0 skipped) | 2360 | M15.1 | 2026-10-24 | tests/ (`REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
 | Workflow tests (time-skipping server); decision-rule tests; API signal tests; hand mutants caught | 24; 11; 4; 6 of 6 | M15.1 | 2026-10-24 | tests/test_case_workflow.py, test_case_decision.py, test_api_signal.py |
 | Coverage: case_decision, case_store, approval_signal / case_workflow / case_activities / worker | 100% / 95% / 91% / 48% (worker `run` and `start` entry points are not run in tests) | M15.1 | 2026-10-24 | `coverage report --include="*/case_*.py,*/approval_signal.py,*/worker.py"` |
@@ -214,6 +221,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M15.2: outbox pattern (intent and state change in one transaction), idempotency key per action, at-most-one attempt for a write, status check before any resend, giving up as a state (`unknown`) instead of leaving `pending`, crash windows (before send, accepted but not recorded, recorded but not reported), SIGKILL vs graceful stop, sticky queue and workflow cache, time-skipping server limits vs a real dev server, strict tool arguments (extra=forbid), verifying a payload hash and not only a key, stale .pyc after a same-size edit, mutation checks
 - M15.1: durable execution (workflow vs activity, determinism, replay), signals and queries, why a signal is only a wake-up and the database is the truth, polling timer as a safety net, wait_condition with timeout, retry policy and non-retryable error types, start-to-close timeout, workflow id and id reuse/conflict policy (REJECT_DUPLICATE), time-skipping test server, sticky queue and worker cache, trust on first use for a download checksum, sync activities in a thread pool, `approved_pending_execution` vs resolved, partial decisions rule, mutation checks
 - M14.2: direct vs indirect prompt injection, data fence and why a tag in data can close it, NFKC and fullwidth lookalikes, zero-width and bidi characters, escape once where the prompt is built, comparing a run with its clean run (differential test), a scripted compromised model, validators as the last layer, word-list limits for liability wording, real data change vs injection, stop and show when an attack gets through
 - M14.1: agent vs fixed workflow (graph with no model router), LangGraph (state, nodes, conditional edges, interrupt and resume, checkpointer, recursion limit), why only plain data goes into checkpointed state, orchestrate vs decide (code owns amounts, codes and the cause line), tool allowlist and an AST test for it, prompt injection by data (record text never reaches the prompt), strict model answer with no repair or retry, escalate with a reason, labelled hypotheses vs facts, scripted fake model, settings without defaults, mutation checks
@@ -245,6 +253,30 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M15.2 - Idempotent execute and crash test (2026-10-26)
+**Phase / milestone:** Phase 3 / M15 Durable workflow
+**Goal:** execute each approved action through the M13.2 broker with an outbox, one attempt and a status check before any resend; verify against a durable target; crash test in CI
+**Gate:** Killing the worker mid-case resumes with zero duplicate writes - MET (evidence: `tests/test_case_crash.py` -> 6 passed: SIGKILL before the send, after the target committed but before our database knew, after the activity recorded everything; each ends `resolved`, `receipts == 1` for every key, 0 pending executions rows and 0 pending outbox rows; 3 on the time-skipping server with the killed worker's workflow cache off, 3 with Temporal's default settings (warm cache) on the compose dev server; `TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov` -> `2454 passed` (0 skipped); `ruff check .` clean; `ruff format --check .` -> `110 files already formatted`; `make data-check` -> `OK: matches data/synthetic/v1.sha256`; `git status --short data results` empty; settlement.py and rates.py 100%; 12 hand mutants all caught (the first run left one alive: verify did not fail a row that was not done but present in the target; test added)). The CI step `docker compose up -d --wait temporal` is added but has not run on GitHub yet; it runs with the push
+**Files:**
+- src/freight_exceptions/case_execute.py - `DurableTarget`, `ExecuteActivities` (begin_execute, execute_action, check_status, give_up, verify)
+- migrations/versions/0008_outbox_target.py; orm.py - `outbox`, `target_writes`
+- src/freight_exceptions/mcp_writes.py, mcp_schemas.py - four strict tools (`update_erp_status`, `correct_entry_classification`, `request_bl_correction`, `send_dd_dispute`), `ACTION_TOOL`, `action_tools=True`, resend after status check for these tools only
+- src/freight_exceptions/case_workflow.py - execute stage, `MAX_SEND_ROUNDS = 3`; case_activities.py, worker.py - wiring; workflow.py - `target_matches`; api.py - durable default target, hash-checked verify
+- tests/test_durable_target.py, test_mcp_action_tools.py, test_case_execute.py, test_case_crash.py, crash_worker.py; test_case_workflow.py, test_api_execute.py, test_migrations.py edited
+- .github/workflows/ci.yml, .env.example; docs/decisions/ADRs.md - ADR-038
+**Concepts used:** outbox, idempotency key, status check before resend, one attempt, give up as a state, SIGKILL crash test, sticky queue, strict tool arguments, mutation checks
+**Decisions:** ADR-038 - mapping A with strict `payload` argument and identity `ACTION_TOOL` (Chetan's changes); system names "erp", "customs", "carrier" are design choices; `MAX_SEND_ROUNDS` 3; workflow is the relay; `continue_as_new` later; crash tests on two servers
+**M15.1 tests changed (none deleted; each now asserts `resolved`, case row RESOLVED, one outbox row and one `target_writes` row with receipts 1 per approved action, executions applied, 0 pending - stronger than before):** `test_golden_case_completes_after_the_approvals`, `test_approval_before_the_wait_does_not_hang`, `test_approval_with_no_signal_is_found_by_the_timer`, `test_database_outage_during_the_wait_does_not_end_the_case`, `test_completed_golden_history_replays_without_nondeterminism`, `test_a_new_worker_continues_a_waiting_case`. Also `test_migrations.TABLES` gained `outbox`; `make_acts` and the scenario harness build the execute activities
+**Known limitations:** (1) the time-skipping test server never re-routes a workflow task from a dead worker's sticky queue, so a warm-cache kill hangs there; tried: the 1 s `sticky_queue_schedule_to_start_timeout` in a scratch workflow (stuck 40 s) and in the real crash test (stuck 150 s); `ResetStickyTaskQueue` is unimplemented; so the warm-cache test runs on the dev server in real time (about 65 s per kill point) and the time-skipping crash test uses a worker with the cache off. (2) an MCP tool called with extra top-level arguments drops them silently in this MCP version; strictness is on the nested `payload`. (3) the tool `system` label ("customs") differs from the proposal's `target_system` ("broker_system"); the execution row keeps the proposal's value. (4) a stale `.pyc` of a same-size mutant failed one run; deleting `__pycache__` fixed it, no code problem. (5) worker.py `run` and `start` are still not run in tests. (6) a `waiting_docs` case still cannot restart with the same case_ref
+**R5:** B7 closed (no outbox or execution row stays `pending`: confirmed, or given up as `failed` or `unknown`, and the case is escalated); B8 closed for the workflow path and the API (default `DurableTarget`; tests may inject `MockToolServer`)
+**How to run:** `docker compose up -d --wait`; `make temporal-test-server`; `TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -v tests/test_case_crash.py tests/test_case_execute.py tests/test_case_workflow.py`
+**Tests:** added 94, total passing 2454 (2360 before)
+**Numbers:** see ledger (M15.2 rows)
+**Problems and fixes:** the existing M13.2 tool-list test pins the three tools, so the new tools are behind `action_tools=True`; the existing `execution_pending` refusal is pinned too, so the resend is for the new tools only; a tool failure after the guard looked like a refusal and would have skipped the status check (fixed: only `refused (...)` is a refusal, anything else raises); `test_migrations` lists every table with an `id` column (`outbox` added); crash test first hung on the time-skipping server (see limitation 1); the first test of "three failed sends" counted rows of other tests (scoped to the case); the first no-answer test patched too late (the target now fails its status call after the first send)
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M16.1 - Queue and case view
 
 ## M15.1 - Temporal workflow (2026-10-24)
 **Phase / milestone:** Phase 3 / M15 Durable workflow

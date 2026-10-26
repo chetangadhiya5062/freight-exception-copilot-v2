@@ -514,6 +514,13 @@ def run_write(
         return tools.execute(action_type, payload, key)
 
 
+def target_matches(tools: Any, key: str, approved_hash: str) -> bool:
+    """Verify one write: the target holds the key AND what it stored hashes to the approved
+    payload hash. A key that exists with another payload is a mismatch (B8, ADR-038)."""
+    found = tools.status(key)
+    return found is not None and sha256(canonical(found["payload"])) == approved_hash
+
+
 def approve(
     case: Case,
     action_index: int,

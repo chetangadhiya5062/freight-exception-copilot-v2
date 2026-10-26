@@ -29,6 +29,8 @@ jobs:
       POSTGRES_PORT: "5432"
       REQUIRE_DB: "1" # database tests fail instead of skipping
       REQUIRE_TEMPORAL: "1" # workflow tests fail instead of skipping
+      TEMPORAL_DEV_ADDRESS: 127.0.0.1:7233 # the compose dev server, for the warm-cache crash test
+      REQUIRE_TEMPORAL_DEV: "1" # the crash test fails instead of skipping
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -41,6 +43,8 @@ jobs:
           key: temporal-test-server-1.40.0-linux_amd64
       - name: Temporal test server (sha256 checked)
         run: make temporal-test-server
+      - name: Temporal dev server (real time; the warm-cache crash test, M15.2)
+        run: docker compose up -d --wait temporal
       - name: Lint
         run: uv run ruff check .
       - name: Format

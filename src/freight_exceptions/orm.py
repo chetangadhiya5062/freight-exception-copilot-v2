@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001-0005); a test compares
+"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001-0008); a test compares
 this metadata with the migrated database, so the two cannot drift apart silently."""
 
 from __future__ import annotations
@@ -167,6 +167,36 @@ class ExecutionRow(Base):
     payload_hash: Mapped[str] = mapped_column(sa.CHAR(64), nullable=False)
     status: Mapped[str] = mapped_column(sa.Text, nullable=False)
     result: Mapped[Optional[Any]] = mapped_column(pg.JSONB)
+    created_at: Mapped[datetime] = _created()
+
+
+class OutboxRow(Base):
+    __tablename__ = "outbox"
+    __table_args__ = (
+        sa.CheckConstraint(
+            "status IN ('pending', 'done', 'failed', 'unknown')", name="ck_outbox_status"
+        ),
+        sa.UniqueConstraint("approval_id", name="uq_outbox_approval_id"),
+        sa.UniqueConstraint("idempotency_key", name="uq_outbox_idempotency_key"),
+    )
+    id: Mapped[int] = _id()
+    approval_id: Mapped[int] = _fk("approvals.id")
+    case_id: Mapped[int] = _fk("cases.id")
+    idempotency_key: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    payload_hash: Mapped[str] = mapped_column(sa.CHAR(64), nullable=False)
+    status: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    created_at: Mapped[datetime] = _created()
+    done_at: Mapped[Optional[datetime]] = mapped_column(sa.DateTime(timezone=True))
+
+
+class TargetWriteRow(Base):
+    __tablename__ = "target_writes"
+    __table_args__ = (sa.CheckConstraint("receipts >= 1", name="ck_target_writes_receipts"),)
+    idempotency_key: Mapped[str] = mapped_column(sa.Text, primary_key=True)
+    tool: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    payload: Mapped[Any] = mapped_column(pg.JSONB, nullable=False)
+    ref: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    receipts: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     created_at: Mapped[datetime] = _created()
 
 

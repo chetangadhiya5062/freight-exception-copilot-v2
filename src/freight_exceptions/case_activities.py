@@ -53,8 +53,15 @@ class CaseExists(Exception):
 
 class CaseActivities:
     def __init__(
-        self, engine: Engine, data_dir: Path, tms: Any, terminal: Any, backend: NavBackend
+        self,
+        engine: Engine,
+        data_dir: Path,
+        tms: Any,
+        terminal: Any,
+        backend: NavBackend,
+        executor: Any,
     ):
+        self.executor = executor  # ExecuteActivities (case_execute.py): the only write path
         self.engine = engine
         self.data_dir = Path(data_dir)
         self.tms = tms
@@ -258,4 +265,5 @@ class CaseActivities:
             self.summarise,
             self.load_decisions,
             self.escalate_case,
+            *self.executor.all(),
         ]
