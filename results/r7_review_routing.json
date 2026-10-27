@@ -1,0 +1,666 @@
+{
+ "by_reason": {
+  "CONSIGNEE_MISMATCH": {
+   "accepted": 2558,
+   "accepted_accuracy": "0.989",
+   "accepted_correct": 2529,
+   "caught": 4,
+   "routed": 12,
+   "share": "0.005"
+  },
+  "CONTAINER_MISMATCH": {
+   "accepted": 2526,
+   "accepted_accuracy": "0.992",
+   "accepted_correct": 2507,
+   "caught": 14,
+   "routed": 44,
+   "share": "0.017"
+  },
+  "HTS_MISMATCH": {
+   "accepted": 2558,
+   "accepted_accuracy": "0.987",
+   "accepted_correct": 2525,
+   "caught": 0,
+   "routed": 12,
+   "share": "0.005"
+  },
+  "QUANTITY_MISMATCH": {
+   "accepted": 2549,
+   "accepted_accuracy": "0.987",
+   "accepted_correct": 2516,
+   "caught": 0,
+   "routed": 21,
+   "share": "0.008"
+  },
+  "UNREADABLE_NUMBER": {
+   "accepted": 2569,
+   "accepted_accuracy": "0.988",
+   "accepted_correct": 2537,
+   "caught": 1,
+   "routed": 1,
+   "share": "0.000"
+  },
+  "WEIGHT_VARIANCE": {
+   "accepted": 2556,
+   "accepted_accuracy": "0.987",
+   "accepted_correct": 2524,
+   "caught": 1,
+   "routed": 14,
+   "share": "0.005"
+  },
+  "ocr_disagrees": {
+   "accepted": 2436,
+   "accepted_accuracy": "0.996",
+   "accepted_correct": 2427,
+   "caught": 24,
+   "routed": 134,
+   "share": "0.052"
+  },
+  "ocr_missing": {
+   "accepted": 2381,
+   "accepted_accuracy": "0.990",
+   "accepted_correct": 2356,
+   "caught": 8,
+   "routed": 189,
+   "share": "0.074"
+  }
+ },
+ "caught_split": {
+  "not_caught": 1,
+  "ocr_signals": 32,
+  "reconciliation_only_clean_bundle": 0,
+  "reconciliation_only_injected_bundle": 0
+ },
+ "errors": [
+  {
+   "bundle": 102,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "arrival_notice",
+   "field": "container_no",
+   "injected_bundle": false,
+   "ocr_value": "ZXKU5640530",
+   "reasons": [
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZKU5640530"
+  },
+  {
+   "bundle": 102,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "entry_summary_draft",
+   "field": "container_no",
+   "injected_bundle": false,
+   "ocr_value": "ZXKU5640530",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZKU5640530"
+  },
+  {
+   "bundle": 103,
+   "caught": false,
+   "caught_by": "not_caught",
+   "doc_type": "commercial_invoice",
+   "field": "consignee",
+   "injected_bundle": false,
+   "ocr_value": "Example Importer.854 LLC",
+   "reasons": [],
+   "vlm_value": "Example Importer.854 LLC"
+  },
+  {
+   "bundle": 106,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "house_bl",
+   "field": "gross_weight_kg",
+   "injected_bundle": true,
+   "ocr_value": null,
+   "reasons": [
+    "WEIGHT_VARIANCE",
+    "ocr_missing"
+   ],
+   "vlm_value": "300"
+  },
+  {
+   "bundle": 110,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "house_bl",
+   "field": "consignee",
+   "injected_bundle": true,
+   "ocr_value": "Example Impo EOE] VED",
+   "reasons": [
+    "CONSIGNEE_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "Example Importer 643 LC"
+  },
+  {
+   "bundle": 114,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "consignee",
+   "injected_bundle": true,
+   "ocr_value": "Example Importer 480 LLC",
+   "reasons": [
+    "ocr_disagrees"
+   ],
+   "vlm_value": "Example.Importer 480 LLC"
+  },
+  {
+   "bundle": 123,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "arrival_notice",
+   "field": "container_no",
+   "injected_bundle": false,
+   "ocr_value": "ZXBU3610220",
+   "reasons": [
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZXB03610220"
+  },
+  {
+   "bundle": 124,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "container_no",
+   "injected_bundle": false,
+   "ocr_value": null,
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_missing"
+   ],
+   "vlm_value": "ZXUU1965742"
+  },
+  {
+   "bundle": 127,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "container_no",
+   "injected_bundle": true,
+   "ocr_value": "ZXKU9555668",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZKU9555668"
+  },
+  {
+   "bundle": 127,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "house_bl",
+   "field": "container_no",
+   "injected_bundle": true,
+   "ocr_value": "ZXKU9555668",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZKU9555668"
+  },
+  {
+   "bundle": 129,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "container_no",
+   "injected_bundle": false,
+   "ocr_value": "ZXKU88087 14",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZKU8808714"
+  },
+  {
+   "bundle": 129,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "entry_summary_draft",
+   "field": "container_no",
+   "injected_bundle": false,
+   "ocr_value": "ZXKU88087 14",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZKU8808714"
+  },
+  {
+   "bundle": 130,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "house_bl",
+   "field": "consignee",
+   "injected_bundle": false,
+   "ocr_value": "EXAMPLE IMPORTER 561, LLC",
+   "reasons": [
+    "CONSIGNEE_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "EXAMPLE IMPORTER561, LLC"
+  },
+  {
+   "bundle": 131,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "entry_summary_draft",
+   "field": "consignee",
+   "injected_bundle": true,
+   "ocr_value": null,
+   "reasons": [
+    "ocr_missing"
+   ],
+   "vlm_value": "Example-Importer 793 LLC"
+  },
+  {
+   "bundle": 133,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "container_no",
+   "injected_bundle": true,
+   "ocr_value": "paeerED| >. EVE",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "7XAU3419788"
+  },
+  {
+   "bundle": 141,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "consignee",
+   "injected_bundle": false,
+   "ocr_value": "Example Im RIGEN AL",
+   "reasons": [
+    "CONSIGNEE_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "Example Importer 208 LLC"
+  },
+  {
+   "bundle": 142,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "arrival_notice",
+   "field": "consignee",
+   "injected_bundle": true,
+   "ocr_value": null,
+   "reasons": [
+    "ocr_missing"
+   ],
+   "vlm_value": "Example, Importer 237 LLC"
+  },
+  {
+   "bundle": 143,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "packing_list",
+   "field": "gross_weight_kg",
+   "injected_bundle": true,
+   "ocr_value": "1468",
+   "reasons": [
+    "UNREADABLE_NUMBER",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "1468."
+  },
+  {
+   "bundle": 152,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "consignee",
+   "injected_bundle": true,
+   "ocr_value": null,
+   "reasons": [
+    "ocr_missing"
+   ],
+   "vlm_value": "Example.Importer 235 LLC"
+  },
+  {
+   "bundle": 155,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "house_bl",
+   "field": "container_no",
+   "injected_bundle": false,
+   "ocr_value": "ZXKU9366601",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZKU9366601"
+  },
+  {
+   "bundle": 155,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "packing_list",
+   "field": "container_no",
+   "injected_bundle": false,
+   "ocr_value": "ZXKU9366601",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZKU9366601"
+  },
+  {
+   "bundle": 163,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "house_bl",
+   "field": "consignee",
+   "injected_bundle": false,
+   "ocr_value": "Example Importer 592 LLC",
+   "reasons": [
+    "ocr_disagrees"
+   ],
+   "vlm_value": "Example Importer 592.LLC"
+  },
+  {
+   "bundle": 164,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "container_no",
+   "injected_bundle": true,
+   "ocr_value": "174",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "KPU4048174"
+  },
+  {
+   "bundle": 169,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "container_no",
+   "injected_bundle": false,
+   "ocr_value": null,
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_missing"
+   ],
+   "vlm_value": "ZYQUS769660"
+  },
+  {
+   "bundle": 174,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "arrival_notice",
+   "field": "container_no",
+   "injected_bundle": true,
+   "ocr_value": "ZXBU0432438",
+   "reasons": [
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZXB0432438"
+  },
+  {
+   "bundle": 174,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "container_no",
+   "injected_bundle": true,
+   "ocr_value": "ZXBU0432438",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZXB0432438"
+  },
+  {
+   "bundle": 178,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "house_bl",
+   "field": "consignee",
+   "injected_bundle": false,
+   "ocr_value": "Example Importer 662 LLC",
+   "reasons": [
+    "ocr_disagrees"
+   ],
+   "vlm_value": "Example: Importer 662 LLC"
+  },
+  {
+   "bundle": 182,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "consignee",
+   "injected_bundle": true,
+   "ocr_value": null,
+   "reasons": [
+    "ocr_missing"
+   ],
+   "vlm_value": "Example Importer. 234 LLC"
+  },
+  {
+   "bundle": 182,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "commercial_invoice",
+   "field": "container_no",
+   "injected_bundle": true,
+   "ocr_value": null,
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_missing"
+   ],
+   "vlm_value": "ZXWUJ3548805"
+  },
+  {
+   "bundle": 186,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "entry_summary_draft",
+   "field": "consignee",
+   "injected_bundle": true,
+   "ocr_value": "Example Importer 560 LLC",
+   "reasons": [
+    "CONSIGNEE_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "Exemple Importer 560 LLC"
+  },
+  {
+   "bundle": 195,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "house_bl",
+   "field": "consignee",
+   "injected_bundle": true,
+   "ocr_value": "Example Importer 633 LLC",
+   "reasons": [
+    "ocr_disagrees"
+   ],
+   "vlm_value": "Example-Importer 633 LLC"
+  },
+  {
+   "bundle": 195,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "packing_list",
+   "field": "container_no",
+   "injected_bundle": true,
+   "ocr_value": "ZXBU8674042",
+   "reasons": [
+    "CONTAINER_MISMATCH",
+    "ocr_disagrees"
+   ],
+   "vlm_value": "ZXBUE674042"
+  },
+  {
+   "bundle": 199,
+   "caught": true,
+   "caught_by": "ocr_signals",
+   "doc_type": "house_bl",
+   "field": "consignee",
+   "injected_bundle": true,
+   "ocr_value": "Example Importer 648 LLC",
+   "reasons": [
+    "ocr_disagrees"
+   ],
+   "vlm_value": "Example Importer 648-LLC"
+  }
+ ],
+ "injected_bundles": 43,
+ "m08_confidence_routing": {
+  "baseline_tesseract": [
+   {
+    "accepted": 2282,
+    "accepted_accuracy": "0.963",
+    "accepted_correct": 2198,
+    "review": 288,
+    "review_share": "0.112",
+    "threshold": "0.5"
+   },
+   {
+    "accepted": 2186,
+    "accepted_accuracy": "0.974",
+    "accepted_correct": 2130,
+    "review": 384,
+    "review_share": "0.149",
+    "threshold": "0.8"
+   },
+   {
+    "accepted": 1990,
+    "accepted_accuracy": "0.980",
+    "accepted_correct": 1950,
+    "review": 580,
+    "review_share": "0.226",
+    "threshold": "0.9"
+   },
+   {
+    "accepted": 1266,
+    "accepted_accuracy": "0.982",
+    "accepted_correct": 1243,
+    "review": 1304,
+    "review_share": "0.507",
+    "threshold": "0.95"
+   }
+  ],
+  "candidate_vlm": [
+   {
+    "accepted": 2570,
+    "accepted_accuracy": "0.987",
+    "accepted_correct": 2537,
+    "review": 0,
+    "review_share": "0.000",
+    "threshold": "0.5"
+   },
+   {
+    "accepted": 2570,
+    "accepted_accuracy": "0.987",
+    "accepted_correct": 2537,
+    "review": 0,
+    "review_share": "0.000",
+    "threshold": "0.8"
+   },
+   {
+    "accepted": 2570,
+    "accepted_accuracy": "0.987",
+    "accepted_correct": 2537,
+    "review": 0,
+    "review_share": "0.000",
+    "threshold": "0.9"
+   },
+   {
+    "accepted": 2570,
+    "accepted_accuracy": "0.987",
+    "accepted_correct": 2537,
+    "review": 0,
+    "review_share": "0.000",
+    "threshold": "0.95"
+   }
+  ]
+ },
+ "ocr_signals": {
+  "accepted": 2247,
+  "accepted_accuracy": "1.000",
+  "accepted_correct": 2246,
+  "caught": 32,
+  "routed": 323,
+  "rule": "headline: route when OCR is missing or OCR disagrees (no check used)",
+  "share": "0.126"
+ },
+ "primary": {
+  "accepted": 2173,
+  "accepted_accuracy": "1.000",
+  "accepted_correct": 2172,
+  "caught": 32,
+  "routed": 397,
+  "rule": "any signal: OCR is missing, OCR disagrees, or a cross-document check fails",
+  "share": "0.154"
+ },
+ "question": "Does a second reading plus the cross-document checks route the VLM's errors?",
+ "secondary_missing_does_not_route": {
+  "accepted": 2351,
+  "accepted_accuracy": "0.998",
+  "accepted_correct": 2346,
+  "caught": 28,
+  "routed": 219,
+  "rule": "as primary, but a missing OCR value alone does not route",
+  "share": "0.085"
+ },
+ "split": {
+  "bundles": "101-200",
+  "fields": 2570
+ },
+ "step": "R7",
+ "tesseract_confidence": [
+  {
+   "accepted": 2282,
+   "accepted_accuracy": "0.990",
+   "accepted_correct": 2259,
+   "caught": 10,
+   "routed": 288,
+   "share": "0.112",
+   "threshold": "0.5"
+  },
+  {
+   "accepted": 2186,
+   "accepted_accuracy": "0.991",
+   "accepted_correct": 2167,
+   "caught": 14,
+   "routed": 384,
+   "share": "0.149",
+   "threshold": "0.8"
+  },
+  {
+   "accepted": 1990,
+   "accepted_accuracy": "0.991",
+   "accepted_correct": 1973,
+   "caught": 16,
+   "routed": 580,
+   "share": "0.226",
+   "threshold": "0.9"
+  },
+  {
+   "accepted": 1266,
+   "accepted_accuracy": "0.994",
+   "accepted_correct": 1258,
+   "caught": 25,
+   "routed": 1304,
+   "share": "0.507",
+   "threshold": "0.95"
+  }
+ ],
+ "vlm_errors": 33
+}

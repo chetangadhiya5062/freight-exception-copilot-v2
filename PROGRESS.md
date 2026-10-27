@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Current step:** R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
 - **Next step:** M16.1 - Queue and case view
+- R7 done (ADR-039): `review_route.py` (reasons `ocr_missing`, `ocr_disagrees`, or the failed reconciliation rule) and `r7.py`; measured only on the saved E1 test outputs (bundles 101-200), no model run. Headline is the OCR signal alone: 32 of 33 VLM errors caught, 323 of 2570 fields routed (0.126), accepted accuracy 2246/2247. Next to it: all signals 32 of 33 with 397 routed (0.154); reconciliation alone adds 0 (0 in injected-error bundles, 0 in clean ones); 1 not caught. Rules fixed before the first measurement from existing code, no separate held-out set, so the number may be optimistic. Not wired into the pipeline or API (M16.1 exposes it); `results/r7_review_routing.*`
 - M15.2 done (ADR-038): the case workflow now executes: outbox rows and the EXECUTING move in one transaction, `execute_action` with one attempt and a status check first, `check_status` after any failure, at most 3 sends per action, `give_up` leaves nothing pending, `verify` compares the stored payload hash; four strict broker tools named after the action types; durable target in Postgres (migration 0008); the API defaults to it. R5 closed (B7, B8, for the workflow and the API). Crash test: cache off on the time-skipping server, warm cache on the compose dev server (CI starts it). `continue_as_new` later (before the pilot)
 - M15.1 done (ADR-037): `CaseWorkflow` on Temporal (temporalio 1.34.0, server image 1.9.1, test server 1.40.0); the approval signal only wakes the workflow, which re-reads the approvals table on entry, on every signal and hourly; ends `approved_pending_execution` (case row stays AWAITING_APPROVAL, no execution), `rejected`, `escalated` or `waiting_docs`; no write. B7 and B8 move to M15.2. Known limit: a `waiting_docs` case cannot restart with the same case_ref. No live run (needs a summary model and Chetan's OK)
 - M14.2 done (ADR-036): `tests/test_injection.py` (365 tests), 14 synthetic attacks x 18 places, every run compared with the clean run; the suite found two holes (appointment_id closed the data fence; hypotheses could name fault) and both are fixed: `fence_safe` (NFKC, then `<` `>` replaced) where the prompt is built, and a liability-word check in `check_answer`; fake model only; zero writes
@@ -56,6 +57,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M14.2 | Prompt-injection tests | [x] | 2026-10-23 | [ ] |  |
 | M15.1 | Temporal workflow | [x] | 2026-10-24 | [ ] |  |
 | M15.2 | Idempotent execute and crash test | [x] | 2026-10-26 | [ ] |  |
+| R7 | Review-routing signal | [x] | 2026-10-26 | [ ] |  |
 | M16.1 | Queue and case view | [ ] |  | [ ] |  |
 | M16.2 | Evidence view, approve, SSE | [ ] |  | [ ] |  |
 | M17.1 | One-command demo | [ ] |  | [ ] |  |
@@ -79,6 +81,17 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2511 | R7 | 2026-10-27 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
+| New tests: routing rules; R7 report | 38 + 3; 16 | R7 | 2026-10-26 | tests/test_review_route.py, tests/test_r7.py |
+| Review routing headline (OCR missing or OCR disagrees), bundles 101-200: VLM errors caught; fields routed; accepted accuracy | 32 of 33; 323 of 2570 (0.126); 2246 of 2247 (1.000) | R7 | 2026-10-27 | results/r7_review_routing.json (`make r7-report`; saved E1 outputs, no model run; rules fixed before the first measurement, no held-out set, may be optimistic) |
+| Review routing, all signals (OCR or a check): caught; routed; accepted accuracy | 32 of 33; 397 (0.154); 2172 of 2173 (1.000) | R7 | 2026-10-27 | results/r7_review_routing.json |
+| Where the 33 VLM errors were caught: OCR signals / reconciliation only, injected-error bundle / reconciliation only, clean bundle / not caught | 32 / 0 / 0 / 1 | R7 | 2026-10-27 | results/r7_review_routing.json (`caught_split`; 43 of 100 bundles carry an injected error) |
+| Review routing, secondary (missing OCR does not route): caught; routed; accepted accuracy | 28 of 33; 219 (0.085); 2346 of 2351 (0.998) | R7 | 2026-10-26 | results/r7_review_routing.json |
+| Review routing per reason (each alone): ocr_disagrees / ocr_missing caught, routed | 24, 134 / 8, 189 | R7 | 2026-10-26 | results/r7_review_routing.json |
+| Review routing per rule: CONTAINER / CONSIGNEE / WEIGHT / UNREADABLE / HTS / QUANTITY caught, routed | 14, 44 / 4, 12 / 1, 14 / 1, 1 / 0, 12 / 0, 21 | R7 | 2026-10-26 | results/r7_review_routing.json |
+| Tesseract-confidence baseline on the VLM fields (thresholds 0.5 / 0.8 / 0.9 / 0.95): caught, routed | 10, 288 / 14, 384 / 16, 580 / 25, 1304 | R7 | 2026-10-26 | results/r7_review_routing.json |
+| VLM confidence routing (M08.2, quoted): fields routed at every threshold | 0 | R7 | 2026-10-26 | results/m08_e1.json |
+| Hand mutants on review_route.py caught (1 equivalent: sort order of reasons) | 13 of 14 | R7 | 2026-10-26 | scratch run |
 | Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2454 | M15.2 | 2026-10-26 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
 | New tests: durable target and migration; broker action tools; execute activities; workflow fault and module tests; crash tests (3 kill points x 2 servers); API | 13; 42; 24; 6; 6; 3 | M15.2 | 2026-10-26 | tests/test_durable_target.py, test_mcp_action_tools.py, test_case_execute.py, test_case_workflow.py, test_case_crash.py, test_api_execute.py |
 | Crashes survived (worker SIGKILL before send / after target accepted / after activity): duplicate writes (receipts > 1), pending executions or outbox rows left | 6 of 6 resolved; 0; 0 | M15.2 | 2026-10-26 | tests/test_case_crash.py (cache off, time-skipping; warm cache, dev server) |
@@ -221,6 +234,8 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- R7 limits: the one miss (bundle 103 invoice consignee) is a shared misread, both extractors read the same wrong value, which a second-reader signal cannot catch; confirming on fresh bundles or real scans needs a new VLM run (GPU, Chetan's OK) and is deferred to M22 (scale evaluation); numbers may be optimistic (no held-out set)
+- R7: second reading as a check on a model (OCR vs VLM), disagreement vs missing value, cross-document checks as a routing signal, routed share vs caught errors vs accepted accuracy, reasons that overlap, equivalent mutants, deciding a rule before the measurement (pre-declared secondary line), measuring on saved outputs with no model run
 - M15.2: outbox pattern (intent and state change in one transaction), idempotency key per action, at-most-one attempt for a write, status check before any resend, giving up as a state (`unknown`) instead of leaving `pending`, crash windows (before send, accepted but not recorded, recorded but not reported), SIGKILL vs graceful stop, sticky queue and workflow cache, time-skipping server limits vs a real dev server, strict tool arguments (extra=forbid), verifying a payload hash and not only a key, stale .pyc after a same-size edit, mutation checks
 - M15.1: durable execution (workflow vs activity, determinism, replay), signals and queries, why a signal is only a wake-up and the database is the truth, polling timer as a safety net, wait_condition with timeout, retry policy and non-retryable error types, start-to-close timeout, workflow id and id reuse/conflict policy (REJECT_DUPLICATE), time-skipping test server, sticky queue and worker cache, trust on first use for a download checksum, sync activities in a thread pool, `approved_pending_execution` vs resolved, partial decisions rule, mutation checks
 - M14.2: direct vs indirect prompt injection, data fence and why a tag in data can close it, NFKC and fullwidth lookalikes, zero-width and bidi characters, escape once where the prompt is built, comparing a run with its clean run (differential test), a scripted compromised model, validators as the last layer, word-list limits for liability wording, real data change vs injection, stop and show when an attack gets through
@@ -253,6 +268,28 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## R7 - Review-routing signal (2026-10-26)
+**Phase / milestone:** Phase 3 / review item R7 (D36)
+**Goal:** route a VLM field to review when Tesseract has no value or another one, or a cross-document check on it fails; measure on the saved E1 test outputs only
+**Gate:** numbers on bundles 101-200 from saved outputs, no model call - MET (evidence: `make r7-report` -> `results/r7_review_routing.json`/`.md`, run twice, sha256 identical; headline (OCR signal alone) VLM errors caught 32 of 33, routed 323 of 2570 (0.126), accepted accuracy 2246/2247 (1.000); all signals 32 of 33, routed 397 (0.154); reconciliation-only catches 0 (injected bundle) and 0 (clean bundle); `TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov` -> `2511 passed`; `ruff check .` clean; `ruff format --check .` -> `115 files already formatted`; `make data-check` OK; `git status --short data results` shows only the two new r7 files)
+**Files:**
+- src/freight_exceptions/review_route.py - `ocr_reason`, `reconcile_reasons`, `route`
+- src/freight_exceptions/r7.py - report command, tally, markdown
+- Makefile - `r7-report`
+- tests/test_review_route.py (41), tests/test_r7.py (16)
+- results/r7_review_routing.json, .md; docs/decisions/ADRs.md - ADR-039
+**Concepts used:** second reading, cross-document checks, routed share, accepted accuracy, pre-declared secondary line, mutation checks
+**Decisions:** ADR-039 - exact match on the frozen E1 normaliser, no threshold; missing OCR routes (`ocr_missing`) as primary, "missing does not route" as pre-declared secondary (fixed before the first run); rule names as reasons; not wired into pipeline or API, M16.1 exposes it
+**How to run:** `make r7-report`; `uv run pytest -v tests/test_review_route.py tests/test_r7.py`
+**Tests:** added 57, total passing 2511 (2454 before)
+**Numbers:** see ledger (R7 rows). Headline (OCR signal) 32 of 33 caught, 323 routed; all signals 32 of 33, 397 routed; reconciliation alone adds none, so every catch comes from the OCR signals (the miss: bundle 103 invoice consignee, VLM and Tesseract read the same wrong text); secondary 28 of 33; Tesseract confidence 0.9 catches 16 of 33 with 580 routed (0.226); VLM confidence routes 0
+**Limits (2026-10-27):** the one miss is a shared misread (VLM and Tesseract read the same wrong value), which a second-reader signal cannot catch; fresh-bundle or real-scan confirmation needs a new VLM run (GPU, Chetan's OK), deferred to M22.
+**Review (2026-10-27):** headline changed to the OCR signal alone and `caught_split` added (`--truth` reads only the `injected` list of ground_truth.json, for the split); rules unchanged. Limit: measured on the E1 test bundles 101-200; rules fixed before the first measurement from existing code (E1 normaliser, reconcile rules); no separate held-out set, so the number may be optimistic.
+**Problems and fixes:** test pages carry no doc_type, so `load_pages` takes it from the file name; two tests called the helper twice into one folder; the first mutant run left 3 alive (failed pages, duplicate reasons), tests added; the sort-order mutant is equivalent (rules always come before lower-case reasons)
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M16.1 - Queue and case view
 
 ## M15.2 - Idempotent execute and crash test (2026-10-26)
 **Phase / milestone:** Phase 3 / M15 Durable workflow

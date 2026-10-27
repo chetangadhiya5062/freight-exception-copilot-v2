@@ -21,7 +21,7 @@ EXTRACT = uv run --env-file .env python -m freight_exceptions.extract --rendered
 RULINGS ?= data/rulings/cbp_v1.jsonl
 RULINGS_HAND ?= data/rulings/cbp_v1_hand_check.csv
 
-.PHONY: data data-check score render render-check extract-trial extract-trial-ocr bbox-calibrate e1-sweep-extract e1-sweep e1-test e1-report rulings rulings-sample rulings-check temporal-test-server
+.PHONY: data data-check score render render-check extract-trial extract-trial-ocr bbox-calibrate e1-sweep-extract e1-sweep e1-test e1-report r7-report rulings rulings-sample rulings-check temporal-test-server
 
 data:
 	uv run python -m freight_exceptions.synth --seed $(SEED) --count $(COUNT) --out $(OUT)
@@ -65,6 +65,9 @@ e1-test:
 
 e1-report:
 	uv run python -m freight_exceptions.e1 report --baseline $(E1_TEST_OUT)/$(E1_BASELINE) --candidate $(E1_TEST_OUT)/$(E1_CANDIDATE) --sweep results/m08_e1_size_sweep.json --sweep-runs $(E1_SWEEP_OUT) --rendered $(RENDER_OUT) --out results
+
+r7-report:
+	uv run python -m freight_exceptions.r7 report --vlm $(E1_TEST_OUT)/$(E1_CANDIDATE) --ocr $(E1_TEST_OUT)/$(E1_BASELINE) --rendered $(RENDER_OUT) --truth $(OUT) --m08 results/m08_e1.json --out results
 
 rulings:
 	uv run python -m freight_exceptions.rulings collect --out $(RULINGS)
