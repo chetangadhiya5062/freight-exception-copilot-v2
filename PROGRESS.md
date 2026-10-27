@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M16.1 - Queue and case view
+- **Current step:** M16.1 - Queue and case view (Built 2026-10-27). R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M16.2 - Evidence view, approve, SSE
+- M16.1 done (ADR-040): `ui/` React 19 + TypeScript + Vite read-only queue and case view; API gained `GET /cases` and `GET /cases/{ref}/review` (ADR-039 `route()` on the stored fields; live cases store one reading, so every field also carries `ocr_missing`; golden case pinned field by field); browser reaches the API through the Vite dev proxy (no CORS); no authentication (limitation, M24); money shown as the API's strings (ESLint ban on `Number()`, `parseFloat`, `parseInt`, unary `+`, tested); no raw HTML (ESLint ban, injection test); CI `ui` job; existing CI job moved to node24 action versions (P17). For M16.2: approve/reject, evidence highlights, SSE, and the default API app has no signaller wired yet
 - R7 done (ADR-039): `review_route.py` (reasons `ocr_missing`, `ocr_disagrees`, or the failed reconciliation rule) and `r7.py`; measured only on the saved E1 test outputs (bundles 101-200), no model run. Headline is the OCR signal alone: 32 of 33 VLM errors caught, 323 of 2570 fields routed (0.126), accepted accuracy 2246/2247. Next to it: all signals 32 of 33 with 397 routed (0.154); reconciliation alone adds 0 (0 in injected-error bundles, 0 in clean ones); 1 not caught. Rules fixed before the first measurement from existing code, no separate held-out set, so the number may be optimistic. Not wired into the pipeline or API (M16.1 exposes it); `results/r7_review_routing.*`
 - M15.2 done (ADR-038): the case workflow now executes: outbox rows and the EXECUTING move in one transaction, `execute_action` with one attempt and a status check first, `check_status` after any failure, at most 3 sends per action, `give_up` leaves nothing pending, `verify` compares the stored payload hash; four strict broker tools named after the action types; durable target in Postgres (migration 0008); the API defaults to it. R5 closed (B7, B8, for the workflow and the API). Crash test: cache off on the time-skipping server, warm cache on the compose dev server (CI starts it). `continue_as_new` later (before the pilot)
 - M15.1 done (ADR-037): `CaseWorkflow` on Temporal (temporalio 1.34.0, server image 1.9.1, test server 1.40.0); the approval signal only wakes the workflow, which re-reads the approvals table on entry, on every signal and hourly; ends `approved_pending_execution` (case row stays AWAITING_APPROVAL, no execution), `rejected`, `escalated` or `waiting_docs`; no write. B7 and B8 move to M15.2. Known limit: a `waiting_docs` case cannot restart with the same case_ref. No live run (needs a summary model and Chetan's OK)
@@ -58,7 +59,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M15.1 | Temporal workflow | [x] | 2026-10-24 | [ ] |  |
 | M15.2 | Idempotent execute and crash test | [x] | 2026-10-26 | [ ] |  |
 | R7 | Review-routing signal | [x] | 2026-10-26 | [ ] |  |
-| M16.1 | Queue and case view | [ ] |  | [ ] |  |
+| M16.1 | Queue and case view | [x] | 2026-10-27 | [ ] |  |
 | M16.2 | Evidence view, approve, SSE | [ ] |  | [ ] |  |
 | M17.1 | One-command demo | [ ] |  | [ ] |  |
 | M18.1 | Tracing and cost (Gate 3) | [ ] |  | [ ] |  |
@@ -81,6 +82,10 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2523 | M16.1 | 2026-10-27 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
+| New Python tests: queue and review API (golden case pinned in full, 22 fields) | 12 | M16.1 | 2026-10-27 | tests/test_api_queue.py |
+| UI tests (Vitest, mocked fetch): queue; case view; eslint guards | 5; 8; 8 (21) | M16.1 | 2026-10-27 | ui/src/*.test.ts(x) (`cd ui && npm test`) |
+| Coverage: api / repositories / review_route; settlement.py and rates.py | 96% / 98% / 99%; 100% | M16.1 | 2026-10-27 | `--cov` run above |
 | Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2511 | R7 | 2026-10-27 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
 | New tests: routing rules; R7 report | 38 + 3; 16 | R7 | 2026-10-26 | tests/test_review_route.py, tests/test_r7.py |
 | Review routing headline (OCR missing or OCR disagrees), bundles 101-200: VLM errors caught; fields routed; accepted accuracy | 32 of 33; 323 of 2570 (0.126); 2246 of 2247 (1.000) | R7 | 2026-10-27 | results/r7_review_routing.json (`make r7-report`; saved E1 outputs, no model run; rules fixed before the first measurement, no held-out set, may be optimistic) |
@@ -257,6 +262,7 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 - M06.1: test oracles and ground truth, seeds and reproducibility (per-item RNG vs global RNG), deterministic serialisation (sorted keys, no timestamps), manifest hashing, negative controls, error injection, round-robin stratification, ISO 6346 check digit, differential testing (two implementations of one sum), Makefile targets, why generated data is not committed
 - M05.2: idempotency over HTTP (Idempotency-Key header, replay vs conflict), request fingerprint, approval bound to a payload hash, canonical JSON hashing, 200 vs 201 vs 403 vs 409, custom response headers, pending-before-send (record then write), status check after a timeout, unique constraints as race guards, state machine transitions from an API, role and licence checks
 - M05.1: HTTP methods and status codes (201, 404, 405, 409, 422), REST resources, FastAPI routes, dependency injection (Depends, Annotated, dependency_overrides), Pydantic models and validation (extra=forbid, patterns), OpenAPI and Swagger UI, one error format, Location header, lifespan, TestClient, path traversal and allowlists, uvicorn (ASGI)
+- M16.1: React components and state (useState, useEffect cleanup), TypeScript strict mode, calling an API with fetch, Vite and its dev proxy (same origin vs CORS), npm lockfile and `npm ci`, exact version pins, Vitest and Testing Library with a mocked fetch, ESLint `no-restricted-syntax` selectors, XSS and why React escapes text, money as strings, GitHub Actions Node runtime (node20 vs node24)
 - M04.2: hash chains (prev hash, entry hash, genesis), tamper evidence vs tamper prevention, append-only tables, triggers (statement vs row level, BEFORE, TRUNCATE), plpgsql RAISE EXCEPTION, advisory locks (pg_advisory_xact_lock), race conditions on "read last then insert", UNIQUE as a fork guard, canonical JSON, timezone-aware timestamps, ORM identity map vs fresh reads, OVERRIDING SYSTEM VALUE, mutation checks
 - M04.1: ORM vs Core, declarative models (Mapped, mapped_column), Session, flush vs commit, savepoints (join_transaction_mode), repository pattern, metadata vs schema drift (compare_metadata), exclusion constraints with expressions (coalesce), NULL vs IS NOT DISTINCT FROM, parse_float=Decimal, equivalence (differential) testing, mutation checks, CI service containers and healthchecks
 - M03.2: Alembic (revision, upgrade/downgrade), primary, foreign and unique keys, CHECK constraints, identity columns (GENERATED ALWAYS), NUMERIC vs float, jsonb and jsonb_path, reserved words and quoting, EXCLUDE USING gist (btree_gist), inclusive date ranges, idempotency key, transaction rollback in tests
@@ -268,6 +274,28 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M16.1 - Queue and case view (2026-10-27)
+**Phase / milestone:** Phase 3 / M16 Approval web app
+**Goal:** a read-only React + TypeScript exception queue and case view over the existing FastAPI API, showing the ADR-039 reasons per field
+**Gate:** Lists live cases from the API - MET (evidence: throwaway database `freight_m16_gate` migrated to head 0008, rates imported, `uvicorn freight_exceptions.api:app` on :8000 and `npm run dev` on :5173; two `POST /cases` (CASE-0001, CASE-0002) -> 201; `curl localhost:5173/api/cases` through the Vite proxy -> `[{"case_ref":"CASE-0002",...},{"case_ref":"CASE-0001",...}]`; `/api/cases/CASE-0001/review` -> `not_stored`, 22 fields, `HTS_MISMATCH` + `ocr_missing` on both `hts_code` fields; proposal money `mpf 519.60, hmf 187.50, demurrage_accrued 1000.00` unchanged; `curl localhost:5173/` served the page (`id="root"`). No browser was available, so the page itself was not rendered; the queue is covered by component tests with mocked fetch. `TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov` -> `2523 passed`; `ruff check .` clean; `ruff format --check .` -> `116 files already formatted`; `cd ui && npm run typecheck && npm run lint && npm test && npm run build` -> clean, `21 passed`, built; `make data-check` -> `OK: matches data/synthetic/v1.sha256`; `git status --short data results` empty; settlement.py and rates.py 100%). The gate database was dropped afterwards; the dev database (migration 0005) was not touched. The CI `ui` job and the node24 action versions have not run on GitHub yet
+**Files:**
+- src/freight_exceptions/api.py - `GET /cases`, `GET /cases/{ref}/review`
+- src/freight_exceptions/repositories.py - `CaseRepository.list`, `DocumentRepository.pages_for_case`; schemas.py - `ReviewField`, `ReviewOut`; review_route.py - docstring only
+- tests/test_api_queue.py - 12 tests, golden review table pinned with exact equality
+- ui/ - package.json, package-lock.json, .nvmrc, .npmrc, vite.config.ts (proxy, vitest), eslint.config.js (rule 1 and 7 guards), tsconfig.json, index.html
+- ui/src - api.ts, useLoad.ts, Queue.tsx, CaseView.tsx, App.tsx, main.tsx, reasons.ts, testing.ts, setupTests.ts, Queue.test.tsx, CaseView.test.tsx, lint.test.ts
+- .github/workflows/ci.yml - `ui` job; Makefile - `ui-install`, `ui-dev`, `ui-test`; .gitignore - `ui/dist/`; docs/decisions/ADRs.md - ADR-040
+**Concepts used:** React state and effects, TypeScript strict, fetch, Vite dev proxy, mocked fetch tests, ESLint restricted syntax, text-only rendering, lockfile
+**Decisions:** ADR-040 - Vite dev proxy instead of CORS; `route(pages, [])` as-is (every field `ocr_missing`, flagged `second_reading: not_stored`); no authentication (limitation, M24); money never parsed; exact toolchain versions approved by Chetan; existing CI job bumped to node24 action versions
+**How to run:** `docker compose up -d --wait`; `uv run --env-file .env alembic upgrade head`; `uv run --env-file .env python -m freight_exceptions.cli --import-rates`; `uv run --env-file .env uvicorn freight_exceptions.api:app`; `make ui-install ui-dev`; tests `make ui-test` and `uv run pytest -v tests/test_api_queue.py`
+**Tests:** added 12 Python and 21 UI, total passing 2523 Python (2511 before) and 21 UI
+**Numbers:** see ledger (M16.1 rows)
+**Problems and fixes:** I briefly added `@testing-library/user-event`, which was not on the approved list; removed it before any commit and used `fireEvent`. `process` had no types without `@types/node` (not approved), so the proxy target is a constant and the lint test uses ESLint's default cwd. An early background pytest run printed nothing and was rerun in the foreground. The dev database is at migration 0005, so the gate ran on a throwaway database. `ESLint 9.37.0` prints an end-of-support notice (pinned on purpose)
+**Limits:** no authentication; dev server only; no browser render was checked; live cases have one reading per field, so `ocr_missing` appears on every field and the useful signal is the cross-document reasons
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M16.2 - Evidence view, approve, SSE
 
 ## R7 - Review-routing signal (2026-10-26)
 **Phase / milestone:** Phase 3 / review item R7 (D36)

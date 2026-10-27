@@ -5,7 +5,7 @@ A VLM field is routed when
   - Tesseract read another value after the E1 normaliser ("ocr_disagrees"), or
   - a cross-document check that compares the field fails on the VLM values (the rule name).
 The VLM's own confidence is not used (it is uncalibrated, P50). Deterministic: no model, no
-threshold. Not wired into the case pipeline or the API yet; M16.1 will expose it."""
+threshold. Not wired into the case pipeline; the API exposes it read-only as GET /cases/{ref}/review (M16.1)."""
 
 from __future__ import annotations
 

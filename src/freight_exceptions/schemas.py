@@ -33,6 +33,22 @@ class CaseOut(BaseModel):
     created_at: datetime
 
 
+class ReviewField(BaseModel):
+    doc_ref: str
+    doc_type: str
+    field: str
+    value: Any = Field(description="The stored value, as stored (money is a string)")
+    reasons: list[str] = Field(description="ADR-039 reasons; empty when no rule routes the field")
+
+
+class ReviewOut(BaseModel):
+    case_ref: str
+    second_reading: Literal["not_stored"] = Field(
+        description="Live cases keep one reading per field, so ocr_missing is expected (ADR-040)"
+    )
+    fields: list[ReviewField]
+
+
 class FindingOut(BaseModel):
     rule_id: str
     severity: str

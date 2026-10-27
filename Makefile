@@ -132,3 +132,13 @@ e2-report:
 # Pinned Temporal time-skipping test server for tests/test_case_workflow.py (M15.1, ADR-037)
 temporal-test-server:
 	./scripts/fetch_temporal_test_server.sh
+
+.PHONY: ui-install ui-dev ui-test
+ui-install:
+	cd ui && npm ci
+
+ui-dev:
+	cd ui && npm run dev
+
+ui-test:
+	cd ui && npm run typecheck && npm run lint && npm test

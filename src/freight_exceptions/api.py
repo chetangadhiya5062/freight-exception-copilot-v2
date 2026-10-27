@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Annotated, Any, Optional
 
 import sqlalchemy as sa
-from fastapi import Depends, FastAPI, Header, Request, Response
+from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -37,11 +37,13 @@ from .repositories import (
     ApprovalRepository,
     AuditRepository,
     CaseRepository,
+    DocumentRepository,
     ExecutionRepository,
     FindingRepository,
     ProposalRepository,
     RateRepository,
 )
+from .review_route import route
 from .schemas import (
     IDEMPOTENCY_KEY_PATTERN,
     ActionOut,
@@ -54,6 +56,8 @@ from .schemas import (
     ExecutionOut,
     FindingOut,
     ProposalOut,
+    ReviewField,
+    ReviewOut,
 )
 from .settings import DbSettings
 from .workflow import (
@@ -298,6 +302,47 @@ def create_app(
         session.refresh(row)
         response.headers["Location"] = f"/cases/{row.case_ref}"
         return _case_out(session, row)
+
+    @app.get("/cases", response_model=list[CaseOut])
+    def list_cases(
+        session: DbSession, limit: Annotated[int, Query(ge=1, le=200)] = 100
+    ) -> list[CaseOut]:
+        return [_case_out(session, r) for r in CaseRepository(session).list(limit)]
+
+    @app.get("/cases/{case_ref}/review", response_model=ReviewOut, responses=_errors(404))
+    def get_review(case_ref: str, session: DbSession) -> ReviewOut:
+        row = _get_case(session, case_ref)
+        pages = DocumentRepository(session).pages_for_case(row.id)
+        # One stored reading per field: no OCR pages, so route() gives ocr_missing (ADR-040).
+        routed = route(pages, [])
+        fields, seen = [], set()
+        for p in pages:
+            for name, f in p["fields"].items():
+                key = (p["doc_type"], name)
+                seen.add(key)
+                fields.append(
+                    ReviewField(
+                        doc_ref=p["doc_id"],
+                        doc_type=p["doc_type"],
+                        field=name,
+                        value=f["value"],
+                        reasons=routed.get(key, []),
+                    )
+                )
+        for p in pages:  # a field the document type expects but the case did not store
+            for key, reasons in routed.items():
+                if key[0] == p["doc_type"] and key not in seen:
+                    seen.add(key)
+                    fields.append(
+                        ReviewField(
+                            doc_ref=p["doc_id"],
+                            doc_type=key[0],
+                            field=key[1],
+                            value=None,
+                            reasons=reasons,
+                        )
+                    )
+        return ReviewOut(case_ref=row.case_ref, second_reading="not_stored", fields=fields)
 
     @app.get("/cases/{case_ref}", response_model=CaseOut, responses=_errors(404))
     def get_case(case_ref: str, session: DbSession) -> CaseOut:

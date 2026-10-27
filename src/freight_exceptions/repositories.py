@@ -49,6 +49,16 @@ class CaseRepository:
     def get(self, case_ref: str) -> Optional[CaseRow]:
         return self.session.scalars(sa.select(CaseRow).where(CaseRow.case_ref == case_ref)).first()
 
+    def list(self, limit: int) -> list[CaseRow]:
+        """Newest first."""
+        return list(
+            self.session.scalars(
+                sa.select(CaseRow)
+                .order_by(CaseRow.created_at.desc(), CaseRow.id.desc())
+                .limit(limit)
+            )
+        )
+
 
 def _no_numbers(obj: Any) -> Any:
     """Rule 1: numbers in findings.values are stored as strings; a float is a bug."""
@@ -95,6 +105,36 @@ class DocumentRepository:
             )
         self.session.flush()
         return row
+
+    def pages_for_case(self, case_id: int) -> list[dict[str, Any]]:
+        """The stored documents as extraction pages (the shape review_route.route reads)."""
+        docs = self.session.scalars(
+            sa.select(DocumentRow).where(DocumentRow.case_id == case_id).order_by(DocumentRow.id)
+        ).all()
+        pages = []
+        for d in docs:
+            fields = self.session.scalars(
+                sa.select(ExtractedFieldRow)
+                .where(ExtractedFieldRow.document_id == d.id)
+                .order_by(ExtractedFieldRow.id)
+            )
+            pages.append(
+                {
+                    "doc_id": d.doc_ref,
+                    "doc_type": d.doc_type,
+                    "valid": True,
+                    "fields": {
+                        f.name: {
+                            "value": f.value,
+                            "page": f.page,
+                            "bbox": f.bbox,
+                            "confidence": f.confidence,
+                        }
+                        for f in fields
+                    },
+                }
+            )
+        return pages
 
 
 class FindingRepository:
