@@ -82,6 +82,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| `npm audit` findings in ui/ (dev tooling only) | 4 -> 3 (vite cleared; tinypool and @vitest/mocker remain, fix is vitest 5.0.5); UI tests 21 | Chore ui audit | 2026-10-28 | ui/package-lock.json (`cd ui && npm audit`) |
 | Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2523 | M16.1 | 2026-10-27 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
 | New Python tests: queue and review API (golden case pinned in full, 22 fields) | 12 | M16.1 | 2026-10-27 | tests/test_api_queue.py |
 | UI tests (Vitest, mocked fetch): queue; case view; eslint guards | 5; 8; 8 (21) | M16.1 | 2026-10-27 | ui/src/*.test.ts(x) (`cd ui && npm test`) |
@@ -274,6 +275,12 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## Chore - ui dev-tooling audit bump (2026-10-28)
+**Goal:** reduce the 4 `npm audit` findings in `ui/` (dev tooling only) before M16.2; no board step
+**Result:** vitest 3.2.4 -> 3.2.7 (published 2026-07-06) and vite 7.1.7 -> 7.3.7 (2026-10-06), exact pins, lockfile regenerated with `npm install`; plugin-react 5.0.4 supports vite 7. `npm audit`: 4 -> 3 (vite cleared). Remaining: tinypool and @vitest/mocker (via vitest 3.2.7); npm's fix is vitest 5.0.5 (major), not done. `npm run typecheck`, `lint`, `npm test` (21 passed), `npm run build` clean
+**Files:** ui/package.json, ui/package-lock.json, docs/decisions/ADRs.md (ADR-040 addendum)
+**Next step:** M16.2 - Evidence view, approve, SSE (a vitest major upgrade needs your approval first)
 
 ## M16.1 - Queue and case view (2026-10-27)
 **Phase / milestone:** Phase 3 / M16 Approval web app
