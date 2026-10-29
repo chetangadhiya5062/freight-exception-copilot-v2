@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from freight_exceptions.api import create_app, get_session
 from freight_exceptions.audit import canonical, sha256
-from freight_exceptions.orm import AuditEventRow, CaseRow, ExecutionRow
+from freight_exceptions.orm import ApprovalRow, AuditEventRow, CaseRow, ExecutionRow
 from freight_exceptions.repositories import AuditRepository, RateRepository
 from freight_exceptions.workflow import MockToolServer, idempotency_key
 
@@ -202,6 +202,29 @@ def test_unknown_action_422(client):
 def test_invalid_approval_body_422(client, over):
     body = {**_approval(client, 0), **over}
     _assert_error(client.post("/cases/CASE-0001/approvals", json=body), 422, "validation_error")
+
+
+def _approvals(session) -> int:
+    return session.scalar(sa.select(sa.func.count()).select_from(ApprovalRow))
+
+
+@pytest.mark.parametrize("blank", [" ", "   ", "\t", " \n "])
+def test_blank_approver_422_and_nothing_written(client, session, blank):
+    _assert_error(_approve(client, 0, approver=blank), 422, "validation_error")
+    assert _approvals(session) == 0
+
+
+@pytest.mark.parametrize("blank", [" ", "   ", "\t"])
+def test_blank_licence_422_and_nothing_written(client, session, blank):
+    _assert_error(_approve(client, 1, licence_id=blank), 422, "validation_error")
+    assert _approvals(session) == 0
+
+
+def test_regulated_without_licence_writes_nothing(client, session):
+    body = _approval(client, 1)
+    del body["licence_id"]
+    _assert_error(client.post("/cases/CASE-0001/approvals", json=body), 403, "forbidden")
+    assert _approvals(session) == 0
 
 
 def test_all_rejected_returns_to_investigating(client):

@@ -7,6 +7,7 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
+from temporalio.service import RPCError, RPCStatusCode
 
 from freight_exceptions.api import create_app, get_session
 from freight_exceptions.repositories import RateRepository
@@ -115,6 +116,49 @@ def test_a_failed_signal_keeps_the_approval_and_is_audited(race_engine, data_dir
     )
     assert data == "ConnectionError"
     assert "approval signal" in caplog.text and "ConnectionError" in caplog.text
+    assert reasons(race_engine, ref) == ["signal_failed"]
+
+
+def reasons(engine, ref):
+    with engine.connect() as c:
+        return list(
+            c.scalars(
+                sa.text(
+                    "select a.data->>'reason' from audit_events a join cases c on c.id = a.case_id "
+                    "where c.case_ref = :r and a.event = 'approval_signal_failed' order by a.seq"
+                ),
+                {"r": ref},
+            )
+        )
+
+
+def test_case_without_a_workflow_is_approved_and_audited_once(race_engine, data_dir, ref):
+    """Every POST /cases case has no Temporal workflow: the signal finds nothing (M16.2)."""
+
+    def no_workflow(case_ref):
+        raise RPCError("workflow not found", RPCStatusCode.NOT_FOUND, b"")
+
+    client = make_client(race_engine, data_dir, no_workflow)
+    client.post("/cases", json={"case_ref": ref, "scenario": SCENARIO})
+    r = client.post(f"/cases/{ref}/approvals", json=first_body(client, ref))
+    assert r.status_code == 201
+    assert reasons(race_engine, ref) == ["workflow_not_found"]
+    err = count(
+        race_engine,
+        "select a.data->>'error' from audit_events a join cases c on c.id = a.case_id "
+        "where c.case_ref = :r and a.event = 'approval_signal_failed'",
+        r=ref,
+    )
+    assert err == "RPCError"  # the type name only, never the server's text (rule 7)
+
+
+def test_default_signaller_follows_the_environment():
+    from freight_exceptions.approval_signal import TemporalSignaller, default_signaller
+
+    assert default_signaller({}) is None
+    assert default_signaller({"TEMPORAL_ADDRESS": ""}) is None
+    s = default_signaller({"TEMPORAL_ADDRESS": "127.0.0.1:7233"})
+    assert isinstance(s, TemporalSignaller) and s.address == "127.0.0.1:7233"
 
 
 def test_without_a_signaller_nothing_is_sent_or_audited(race_engine, data_dir, ref):

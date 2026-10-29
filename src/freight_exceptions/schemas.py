@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 SCENARIO_PATTERN = r"^scenario_[a-z0-9_]+$"
 
@@ -47,6 +47,20 @@ class ReviewOut(BaseModel):
         description="Live cases keep one reading per field, so ocr_missing is expected (ADR-040)"
     )
     fields: list[ReviewField]
+
+
+class ActionStatus(BaseModel):
+    index: int
+    decision: Optional[Literal["approve", "reject"]]
+    approver: Optional[str]
+    execution_status: Optional[str]
+
+
+class CaseStatusOut(BaseModel):
+    case_ref: str
+    state: str
+    finished: bool = Field(description="True when the state has no exit; the stream then ends")
+    actions: list[ActionStatus]
 
 
 class FindingOut(BaseModel):
@@ -106,6 +120,14 @@ class ApprovalCreate(BaseModel):
     licence_id: Optional[str] = Field(
         default=None, max_length=64, description="Required for regulated (customs) actions"
     )
+
+    @field_validator("approver", "licence_id")
+    @classmethod
+    def _not_blank(cls, v: Optional[str]) -> Optional[str]:
+        """Checked, not stripped: the stored value is what was sent (ADR-041)."""
+        if v is not None and not v.strip():
+            raise ValueError("must not be blank")
+        return v
 
 
 class ApprovalOut(BaseModel):

@@ -53,6 +53,39 @@ export interface ReviewOut {
   fields: ReviewField[];
 }
 
+export interface ActionStatus {
+  index: number;
+  decision: "approve" | "reject" | null;
+  approver: string | null;
+  execution_status: string | null;
+}
+
+export interface CaseStatus {
+  case_ref: string;
+  state: string;
+  /** Sent by the API from the state machine: true when the state has no exit. */
+  finished: boolean;
+  actions: ActionStatus[];
+}
+
+export interface ApprovalBody {
+  action_index: number;
+  approver: string;
+  role: string;
+  decision: "approve" | "reject";
+  payload_hash: string;
+  licence_id?: string;
+}
+
+export interface ExecutionOut {
+  action_index: number;
+  action_type: string;
+  idempotency_key: string;
+  status: string;
+  tool_status: string;
+  ref: string;
+}
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -63,21 +96,37 @@ export class ApiError extends Error {
   }
 }
 
+async function fail(res: Response): Promise<never> {
+  let code = "http_error";
+  let message = `${res.status} ${res.statusText}`;
+  try {
+    const body = (await res.json()) as { error?: { code?: string; message?: string } };
+    code = body.error?.code ?? code;
+    message = body.error?.message ?? message;
+  } catch {
+    // not the API's error shape; keep the status line
+  }
+  throw new ApiError(res.status, code, message);
+}
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`/api${path}`, { headers: { Accept: "application/json" } });
-  if (!res.ok) {
-    let code = "http_error";
-    let message = `${res.status} ${res.statusText}`;
-    try {
-      const body = (await res.json()) as { error?: { code?: string; message?: string } };
-      code = body.error?.code ?? code;
-      message = body.error?.message ?? message;
-    } catch {
-      // not the API's error shape; keep the status line
-    }
-    throw new ApiError(res.status, code, message);
-  }
+  if (!res.ok) return fail(res);
   return (await res.json()) as T;
+}
+
+async function post<T>(
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; data: T }> {
+  const res = await fetch(`/api${path}`, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) return fail(res);
+  return { status: res.status, data: (await res.json()) as T };
 }
 
 const ref = (caseRef: string) => encodeURIComponent(caseRef);
@@ -89,3 +138,17 @@ export const getFindings = (caseRef: string) =>
 export const getProposal = (caseRef: string) =>
   get<ProposalOut>(`/cases/${ref(caseRef)}/proposal`);
 export const getReview = (caseRef: string) => get<ReviewOut>(`/cases/${ref(caseRef)}/review`);
+
+/** One approval or rejection. The API checks the hash, the role and the licence; nothing here decides. */
+export const approve = (caseRef: string, body: ApprovalBody) =>
+  post<unknown>(`/cases/${ref(caseRef)}/approvals`, body);
+
+/** The caller owns the key: one per user decision, reused on retry. 200 means the API replayed. */
+export const execute = (caseRef: string, index: number, payloadHash: string, key: string) =>
+  post<ExecutionOut>(
+    `/cases/${ref(caseRef)}/executions`,
+    { action_index: index, payload_hash: payloadHash },
+    { "Idempotency-Key": key },
+  );
+
+export const eventsUrl = (caseRef: string) => `/api/cases/${ref(caseRef)}/events`;

@@ -1,6 +1,8 @@
 import { getCase, getFindings, getProposal, getReview, ApiError } from "./api";
 import type { ProposalOut } from "./api";
+import { Actions } from "./Actions";
 import { REASON_LABELS } from "./reasons";
+import { useCaseEvents } from "./useCaseEvents";
 import { useLoad } from "./useLoad";
 
 // Everything below is rendered as React text children, never as markup (rule 7).
@@ -35,18 +37,30 @@ export function CaseView({ caseRef, onBack }: { caseRef: string; onBack: () => v
       <h2>{caseRef}</h2>
       {state.status === "loading" && <p>Loading case...</p>}
       {state.status === "error" && <p role="alert">Could not load case: {state.message}</p>}
-      {state.status === "ok" && <Loaded {...state.data} />}
+      {state.status === "ok" && <Loaded caseRef={caseRef} {...state.data} />}
     </section>
   );
 }
 
 type Data = Awaited<ReturnType<typeof loadCase>>;
 
-function Loaded({ c, findings, proposal, review }: Data) {
+const CONNECTION_TEXT = {
+  connecting: "Connecting to live updates...",
+  live: "Live updates on.",
+  reconnecting: "Live updates interrupted; reconnecting...",
+  finished: "Case finished; live updates stopped.",
+};
+
+function Loaded({ caseRef, c, findings, proposal, review }: Data & { caseRef: string }) {
+  const { status, connection } = useCaseEvents(caseRef);
   return (
     <>
       <p>
-        Container {c.container_no ?? "-"} - state {c.state} - created {c.created_at}
+        Container {c.container_no ?? "-"} - state {status?.state ?? c.state} - created{" "}
+        {c.created_at}
+      </p>
+      <p role="status" aria-label="Live updates">
+        {CONNECTION_TEXT[connection]}
       </p>
 
       <h3>Findings</h3>
@@ -93,23 +107,8 @@ function Loaded({ c, findings, proposal, review }: Data) {
               </div>
             ))}
           </dl>
-          <h4>Proposed actions (read-only)</h4>
-          <ol aria-label="Actions">
-            {proposal.actions.map((a) => (
-              <li key={a.index}>
-                {a.action_type} on {a.target_system}, risk {a.risk}, role {a.required_role}:{" "}
-                {a.rationale}
-                <div>Payload hash: {a.payload_hash}</div>
-                <ul>
-                  {Object.entries(a.payload).map(([k, v]) => (
-                    <li key={k}>
-                      {k}: {show(v)}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
+          <h4>Proposed actions</h4>
+          <Actions caseRef={caseRef} actions={proposal.actions} status={status?.actions ?? null} />
         </>
       )}
 

@@ -13,6 +13,7 @@ second write; the same key with another body is rejected. Writes go to a mock to
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from datetime import date
@@ -23,13 +24,15 @@ import sqlalchemy as sa
 from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from temporalio.service import RPCError, RPCStatusCode
 
-from .approval_signal import Signaller
+from .approval_signal import Signaller, default_signaller
 from .audit import canonical, sha256
+from .case_events import EventTiming, event_stream, snapshot
 from .case_execute import DurableTarget
 from .case_store import save_case
 from .orm import ApprovalRow, CaseRow, ExecutionRow, FindingRow, ProposalRow
@@ -51,6 +54,7 @@ from .schemas import (
     ApprovalOut,
     CaseCreate,
     CaseOut,
+    CaseStatusOut,
     ErrorOut,
     ExecutionCreate,
     ExecutionOut,
@@ -191,9 +195,13 @@ def _signal_workflow(signaller: Optional[Signaller], session: Session, row: Case
     try:
         signaller(row.case_ref)
     except Exception as e:  # noqa: BLE001 - the approval is already committed
+        # A case made by POST /cases has no workflow: the server says NOT_FOUND (ADR-041).
+        # Only the type name and a fixed reason are stored, never the server's text (rule 7).
+        no_workflow = isinstance(e, RPCError) and e.status == RPCStatusCode.NOT_FOUND
+        reason = "workflow_not_found" if no_workflow else "signal_failed"
         logger.warning("approval signal for %s failed: %s", row.case_ref, type(e).__name__)
         AuditRepository(session).append(
-            row.id, "api", "approval_signal_failed", {"error": type(e).__name__}
+            row.id, "api", "approval_signal_failed", {"error": type(e).__name__, "reason": reason}
         )
         session.commit()
 
@@ -228,7 +236,10 @@ def create_app(
     data_dir: Path = ROOT / "data",
     tools: Optional[Any] = None,
     signaller: Optional[Signaller] = None,
+    events: Optional[EventTiming] = None,
 ) -> FastAPI:
+    timing = events or EventTiming()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = sa.create_engine(DbSettings.from_env().sqlalchemy_url)
@@ -343,6 +354,28 @@ def create_app(
                         )
                     )
         return ReviewOut(case_ref=row.case_ref, second_reading="not_stored", fields=fields)
+
+    @app.get("/cases/{case_ref}/status", response_model=CaseStatusOut, responses=_errors(404))
+    def get_status(case_ref: str, session: DbSession) -> CaseStatusOut:
+        status = snapshot(session, case_ref)
+        if status is None:
+            raise ApiError(404, "not_found", f"case {case_ref!r} not found")
+        return status
+
+    @app.get(
+        "/cases/{case_ref}/events",
+        responses={200: {"content": {"text/event-stream": {}}}, **_errors(404)},
+    )
+    def get_events(case_ref: str, request: Request) -> StreamingResponse:
+        # No DbSession dependency: it could keep a connection checked out for the whole stream.
+        # The 404 check uses its own short session, closed before the response is returned.
+        with Session(request.app.state.engine) as session:
+            _get_case(session, case_ref)
+        return StreamingResponse(
+            event_stream(request.app.state.engine, case_ref, timing, request.is_disconnected),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/cases/{case_ref}", response_model=CaseOut, responses=_errors(404))
     def get_case(case_ref: str, session: DbSession) -> CaseOut:
@@ -509,4 +542,4 @@ def create_app(
     return app
 
 
-app = create_app()
+app = create_app(signaller=default_signaller(os.environ))

@@ -6,8 +6,9 @@ signal is therefore harmless (the workflow also re-checks on a timer). One attem
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from datetime import timedelta
-from typing import Protocol
+from typing import Optional, Protocol
 
 from temporalio.client import Client
 
@@ -34,3 +35,9 @@ class TemporalSignaller:
         client = await asyncio.wait_for(Client.connect(self.address), self.timeout_s)
         handle = client.get_workflow_handle(case_ref)
         await handle.signal(SIGNAL_NAME, rpc_timeout=timedelta(seconds=self.timeout_s))
+
+
+def default_signaller(env: Mapping[str, str]) -> Optional[Signaller]:
+    """The signaller of the default app (ADR-041): Temporal when TEMPORAL_ADDRESS is set, else none."""
+    address = env.get("TEMPORAL_ADDRESS", "")
+    return TemporalSignaller(address) if address else None
