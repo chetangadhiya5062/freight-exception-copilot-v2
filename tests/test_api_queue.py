@@ -1,7 +1,10 @@
 """M16.1: the queue (GET /cases) and the review routes (GET /cases/{ref}/review, ADR-039)."""
 
+import json
+
 import pytest
 
+from freight_exceptions.orm import CaseRow
 from freight_exceptions.repositories import RateRepository
 from tests.test_api import BODY, _assert_error, _client, _has_number
 
@@ -107,9 +110,15 @@ def test_review_reasons_are_adr_039_reasons(client):
         assert f["reasons"] == sorted(f["reasons"])
 
 
-def test_review_has_no_json_numbers(client):
+COORDINATES = {"page", "bbox", "page_frame"}  # integers by design (M16.2): not money, not values
+
+
+def test_review_has_no_json_numbers_except_coordinates(client):
     client.post("/cases", json=BODY)
-    assert not _has_number(client.get("/cases/CASE-0001/review").json())
+    body = client.get("/cases/CASE-0001/review").json()
+    for f in body["fields"]:
+        assert not _has_number({k: v for k, v in f.items() if k not in COORDINATES}), f
+    assert not _has_number({k: v for k, v in body.items() if k not in COORDINATES | {"fields"}})
 
 
 def test_review_shows_stored_values_as_stored(client):
@@ -117,3 +126,61 @@ def test_review_shows_stored_values_as_stored(client):
     fields = client.get("/cases/CASE-0001/review").json()["fields"]
     by = {(f["doc_ref"], f["field"]): f["value"] for f in fields}
     assert by[("CI-88231", "total_value_usd")] == "150000.00"
+
+
+# ------------------------------------------------------------------ M16.2: evidence boxes
+
+FRAME = {"width": 612, "height": 792, "origin": "top-left", "units": "stored bbox units"}
+
+
+def _scenario_boxes(scenario_dir):
+    """(doc_id, field) -> (page, bbox) as written in the scenario files, the source of truth."""
+    out = {}
+    for f in sorted((scenario_dir / "documents").glob("*.json")):
+        d = json.loads(f.read_text())
+        for name, v in d["fields"].items():
+            out[(d["doc_id"], name)] = (v["page"], v["bbox"])
+    return out
+
+
+def test_review_fields_carry_structured_page_and_bbox(client, scenario_dir):
+    client.post("/cases", json=BODY)
+    fields = client.get("/cases/CASE-0001/review").json()["fields"]
+    want = _scenario_boxes(scenario_dir)
+    assert {(f["doc_ref"], f["field"]) for f in fields} == set(want)
+    for f in fields:
+        page, bbox = want[(f["doc_ref"], f["field"])]
+        assert (f["page"], f["bbox"]) == (page, bbox), f
+        assert type(f["page"]) is int and all(type(v) is int for v in f["bbox"])
+        assert len(f["bbox"]) == 4
+
+
+def test_review_page_frame_is_stated_and_holds_every_box(client):
+    client.post("/cases", json=BODY)
+    body = client.get("/cases/CASE-0001/review").json()
+    assert body["page_frame"] == FRAME
+    for f in body["fields"]:
+        x0, y0, x1, y1 = f["bbox"]
+        assert 0 <= x0 < x1 <= FRAME["width"] and 0 <= y0 < y1 <= FRAME["height"], f
+
+
+def test_findings_carry_evidence_boxes_resolved_by_equality(client, scenario_dir):
+    client.post("/cases", json=BODY)
+    want = {
+        f"{doc}#p{page}{bbox}": (doc, page, bbox)
+        for (doc, _), (page, bbox) in _scenario_boxes(scenario_dir).items()
+    }
+    for f in client.get("/cases/CASE-0001/findings").json():
+        for ref in f["evidence"]:
+            assert ref in want or ref.startswith("tool:"), ref
+        boxes = f["evidence_boxes"]
+        assert [b["ref"] for b in boxes] == [r for r in f["evidence"] if r in want]
+        for b in boxes:
+            assert (b["doc_ref"], b["page"], b["bbox"]) == want[b["ref"]]
+
+
+def test_a_case_with_no_documents_has_no_review_fields(session, client):
+    session.add(CaseRow(case_ref="CASE-EMPTY", container_no=None, state="OPEN"))
+    session.flush()
+    body = client.get("/cases/CASE-EMPTY/review").json()
+    assert body["fields"] == [] and body["page_frame"] == FRAME

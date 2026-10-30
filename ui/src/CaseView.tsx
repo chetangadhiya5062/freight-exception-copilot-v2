@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { getCase, getFindings, getProposal, getReview, ApiError } from "./api";
-import type { ProposalOut } from "./api";
+import type { Box, ProposalOut } from "./api";
 import { Actions } from "./Actions";
+import { PageView } from "./PageView";
 import { REASON_LABELS } from "./reasons";
 import { useCaseEvents } from "./useCaseEvents";
 import { useLoad } from "./useLoad";
@@ -53,6 +55,8 @@ const CONNECTION_TEXT = {
 
 function Loaded({ caseRef, c, findings, proposal, review }: Data & { caseRef: string }) {
   const { status, connection } = useCaseEvents(caseRef);
+  const [selected, setSelected] = useState<Box | null>(null);
+  const select = (b: Box) => setSelected({ doc_ref: b.doc_ref, page: b.page, bbox: b.bbox });
   return (
     <>
       <p>
@@ -70,6 +74,11 @@ function Loaded({ caseRef, c, findings, proposal, review }: Data & { caseRef: st
           <li key={i}>
             <strong>{f.rule_id}</strong> ({f.severity}): {f.message}
             <div>Evidence: {f.evidence.join(", ")}</div>
+            {f.evidence_boxes.map((b) => (
+              <button type="button" key={b.ref} onClick={() => select(b)}>
+                Show box {b.ref}
+              </button>
+            ))}
             {f.hypothesis !== null && <div>Assumption to confirm: {f.hypothesis}</div>}
           </li>
         ))}
@@ -119,38 +128,58 @@ function Loaded({ caseRef, c, findings, proposal, review }: Data & { caseRef: st
           second reading exists. Cross-document reasons are the ones to look at first.
         </p>
       )}
-      <table aria-label="Review routing">
-        <thead>
-          <tr>
-            <th>Document</th>
-            <th>Field</th>
-            <th>Value</th>
-            <th>Reasons</th>
-          </tr>
-        </thead>
-        <tbody>
-          {review.fields.map((f) => (
-            <tr key={`${f.doc_ref}/${f.field}`}>
-              <td>{f.doc_ref}</td>
-              <td>{f.field}</td>
-              <td>{show(f.value)}</td>
-              <td>
-                {f.reasons.length === 0 ? (
-                  "-"
-                ) : (
-                  <ul>
-                    {f.reasons.map((r) => (
-                      <li key={r}>
-                        <code>{r}</code>: {REASON_LABELS[r] ?? r}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {review.fields.length === 0 ? (
+        <p>No stored review fields for this case.</p>
+      ) : (
+        <>
+          <table aria-label="Review routing">
+            <thead>
+              <tr>
+                <th>Document</th>
+                <th>Field</th>
+                <th>Value</th>
+                <th>Reasons</th>
+                <th>Box</th>
+              </tr>
+            </thead>
+            <tbody>
+              {review.fields.map((f) => (
+                <tr key={`${f.doc_ref}/${f.field}`}>
+                  <td>{f.doc_ref}</td>
+                  <td>{f.field}</td>
+                  <td>{show(f.value)}</td>
+                  <td>
+                    {f.reasons.length === 0 ? (
+                      "-"
+                    ) : (
+                      <ul>
+                        {f.reasons.map((r) => (
+                          <li key={r}>
+                            <code>{r}</code>: {REASON_LABELS[r] ?? r}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                  <td>
+                    {f.page !== null && f.bbox !== null ? (
+                      <button
+                        type="button"
+                        onClick={() => select({ doc_ref: f.doc_ref, page: f.page!, bbox: f.bbox! })}
+                      >
+                        Show {f.field} box
+                      </button>
+                    ) : (
+                      "not stored"
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <PageView frame={review.page_frame} fields={review.fields} selected={selected} />
+        </>
+      )}
     </>
   );
 }

@@ -9,6 +9,19 @@ export interface CaseOut {
   created_at: string;
 }
 
+/** Page and box as the API sends them: integers, never parsed from a string (rule 1). */
+export interface Box {
+  doc_ref: string;
+  page: number;
+  /** [x0, y0, x1, y1] in the page frame's coordinates, origin top-left. */
+  bbox: number[];
+}
+
+export interface EvidenceBox extends Box {
+  /** The evidence string this box was matched to (equal to it). */
+  ref: string;
+}
+
 export interface FindingOut {
   rule_id: string;
   severity: string;
@@ -16,6 +29,7 @@ export interface FindingOut {
   values: Record<string, unknown>;
   evidence: string[];
   hypothesis: string | null;
+  evidence_boxes: EvidenceBox[];
 }
 
 export interface ActionOut {
@@ -44,11 +58,22 @@ export interface ReviewField {
   doc_type: string;
   field: string;
   value: unknown;
+  /** null when the field is expected but the case did not store it. */
+  page: number | null;
+  bbox: number[] | null;
   reasons: string[];
+}
+
+export interface PageFrame {
+  width: number;
+  height: number;
+  origin: "top-left";
+  units: string;
 }
 
 export interface ReviewOut {
   case_ref: string;
+  page_frame: PageFrame;
   second_reading: "not_stored";
   fields: ReviewField[];
 }

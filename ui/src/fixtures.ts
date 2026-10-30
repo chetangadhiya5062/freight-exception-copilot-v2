@@ -25,6 +25,23 @@ export function routes(over: Record<string, Route> = {}): Record<string, Route> 
           values: { invoice: "8471.50.0150" },
           evidence: ["CI-88231#p1[60, 318, 150, 330]"],
           hypothesis: "The entry summary is the one that is wrong",
+          evidence_boxes: [
+            {
+              ref: "CI-88231#p1[60, 318, 150, 330]",
+              doc_ref: "CI-88231",
+              page: 1,
+              bbox: [60, 318, 150, 330],
+            },
+          ],
+        },
+        {
+          rule_id: "LOW_CONFIDENCE",
+          severity: "low",
+          message: "Read with low confidence",
+          values: {},
+          evidence: ["tool:extract:CI-88231#p1/consignee"],
+          hypothesis: null,
+          evidence_boxes: [],
         },
       ],
     ] as Route,
@@ -55,6 +72,7 @@ export function routes(over: Record<string, Route> = {}): Record<string, Route> 
       200,
       {
         case_ref: REF,
+        page_frame: { width: 612, height: 792, origin: "top-left", units: "stored bbox units" },
         second_reading: "not_stored",
         fields: [
           {
@@ -62,6 +80,8 @@ export function routes(over: Record<string, Route> = {}): Record<string, Route> 
             doc_type: "commercial_invoice",
             field: "consignee",
             value: SCRIPT,
+            page: 1,
+            bbox: [60, 160, 260, 174],
             reasons: [],
           },
           {
@@ -69,6 +89,8 @@ export function routes(over: Record<string, Route> = {}): Record<string, Route> 
             doc_type: "commercial_invoice",
             field: "hts_code",
             value: "8471.50.0150",
+            page: 1,
+            bbox: [60, 318, 150, 330],
             reasons: ["HTS_MISMATCH", "ocr_missing"],
           },
           {
@@ -76,6 +98,8 @@ export function routes(over: Record<string, Route> = {}): Record<string, Route> 
             doc_type: "commercial_invoice",
             field: "total_value_usd",
             value: "150000.00",
+            page: 1,
+            bbox: [460, 560, 540, 574],
             reasons: ["ocr_missing"],
           },
         ],

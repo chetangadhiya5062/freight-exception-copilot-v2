@@ -35,6 +35,7 @@ from .audit import canonical, sha256
 from .case_events import EventTiming, event_stream, snapshot
 from .case_execute import DurableTarget
 from .case_store import save_case
+from .evidence_boxes import evidence_boxes
 from .orm import ApprovalRow, CaseRow, ExecutionRow, FindingRow, ProposalRow
 from .repositories import (
     ApprovalRepository,
@@ -49,6 +50,7 @@ from .repositories import (
 from .review_route import route
 from .schemas import (
     IDEMPOTENCY_KEY_PATTERN,
+    PAGE_FRAME,
     ActionOut,
     ApprovalCreate,
     ApprovalOut,
@@ -337,6 +339,8 @@ def create_app(
                         doc_type=p["doc_type"],
                         field=name,
                         value=f["value"],
+                        page=f["page"],
+                        bbox=f["bbox"],
                         reasons=routed.get(key, []),
                     )
                 )
@@ -350,10 +354,17 @@ def create_app(
                             doc_type=key[0],
                             field=key[1],
                             value=None,
+                            page=None,
+                            bbox=None,
                             reasons=reasons,
                         )
                     )
-        return ReviewOut(case_ref=row.case_ref, second_reading="not_stored", fields=fields)
+        return ReviewOut(
+            case_ref=row.case_ref,
+            page_frame=PAGE_FRAME,
+            second_reading="not_stored",
+            fields=fields,
+        )
 
     @app.get("/cases/{case_ref}/status", response_model=CaseStatusOut, responses=_errors(404))
     def get_status(case_ref: str, session: DbSession) -> CaseStatusOut:
@@ -384,7 +395,11 @@ def create_app(
     @app.get("/cases/{case_ref}/findings", response_model=list[FindingOut], responses=_errors(404))
     def get_findings(case_ref: str, session: DbSession) -> list[FindingOut]:
         row = _get_case(session, case_ref)
-        return [FindingOut(**f.to_dict()) for f in FindingRepository(session).list_for_case(row.id)]
+        pages = DocumentRepository(session).pages_for_case(row.id)
+        return [
+            FindingOut(**f.to_dict(), evidence_boxes=evidence_boxes(f.evidence, pages))
+            for f in FindingRepository(session).list_for_case(row.id)
+        ]
 
     @app.get("/cases/{case_ref}/proposal", response_model=ProposalOut, responses=_errors(404))
     def get_proposal(case_ref: str, session: DbSession) -> ProposalOut:

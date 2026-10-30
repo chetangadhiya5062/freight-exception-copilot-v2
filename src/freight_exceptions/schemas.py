@@ -33,16 +33,33 @@ class CaseOut(BaseModel):
     created_at: datetime
 
 
+# Design choice (ADR-041): the smallest US-letter frame (points) that holds every stored box of the
+# scenario; the scenario files never state their units. The UI draws a page of this size.
+PAGE_FRAME = {"width": 612, "height": 792, "origin": "top-left", "units": "stored bbox units"}
+
+
+class PageFrame(BaseModel):
+    width: int
+    height: int
+    origin: Literal["top-left"]
+    units: str = Field(description="The stored boxes' own units; the scenario does not state them")
+
+
 class ReviewField(BaseModel):
     doc_ref: str
     doc_type: str
     field: str
     value: Any = Field(description="The stored value, as stored (money is a string)")
+    page: Optional[int] = Field(description="Page of the stored box; null for a field not stored")
+    bbox: Optional[list[int]] = Field(
+        description="[x0, y0, x1, y1] integers in page_frame coordinates, origin top-left"
+    )
     reasons: list[str] = Field(description="ADR-039 reasons; empty when no rule routes the field")
 
 
 class ReviewOut(BaseModel):
     case_ref: str
+    page_frame: PageFrame
     second_reading: Literal["not_stored"] = Field(
         description="Live cases keep one reading per field, so ocr_missing is expected (ADR-040)"
     )
@@ -63,6 +80,13 @@ class CaseStatusOut(BaseModel):
     actions: list[ActionStatus]
 
 
+class EvidenceBox(BaseModel):
+    ref: str = Field(description="The evidence string this box was matched to, equal to it")
+    doc_ref: str
+    page: int
+    bbox: list[int]
+
+
 class FindingOut(BaseModel):
     rule_id: str
     severity: str
@@ -71,6 +95,10 @@ class FindingOut(BaseModel):
     evidence: list[str] = Field(min_length=1)
     hypothesis: Optional[str] = Field(
         default=None, description="An assumption to confirm, kept separate from the facts"
+    )
+    evidence_boxes: list[EvidenceBox] = Field(
+        default_factory=list,
+        description="Boxes for the evidence references that equal a stored field's box reference",
     )
 
 
