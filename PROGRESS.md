@@ -89,6 +89,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 | Hand mutants on the UI caught (key reuse and clear, double click, role, close on finished, API flag, box size, selection, viewBox, document filter, empty message) | 12 of 12 (4 survived first and got tests) | M16.2 | 2026-10-29 | scratch run |
 | Coverage: api / case_events / evidence_boxes; settlement.py and rates.py | 97% / 97% / 100%; 100% | M16.2 | 2026-10-29 | `--cov` run above |
 | Scripted gate run through the Vite proxy (throwaway database, dropped): case states seen on the stream; two concurrent tabs approve / execute; approval + execution rows | AWAITING_APPROVAL, EXECUTING, RESOLVED, `end`; 201 and 409 / 201 and 409; 1 and 1 | M16.2 | 2026-10-29 | `curl` against :5173/api (not a browser) |
+| `npm audit` findings in ui/ (dev tooling only) | 3 -> 0 (vitest 3.2.7 -> 5.0.5 cleared tinypool and @vitest/mocker); UI tests 50 | Chore vitest 5 | 2026-10-30 | ui/package-lock.json (`cd ui && npm audit`) |
 | `npm audit` findings in ui/ (dev tooling only) | 4 -> 3 (vite cleared; tinypool and @vitest/mocker remain, fix is vitest 5.0.5); UI tests 21 | Chore ui audit | 2026-10-28 | ui/package-lock.json (`cd ui && npm audit`) |
 | Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2523 | M16.1 | 2026-10-27 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
 | New Python tests: queue and review API (golden case pinned in full, 22 fields) | 12 | M16.1 | 2026-10-27 | tests/test_api_queue.py |
@@ -305,6 +306,12 @@ Older entries: docs/progress_archive.md
 **Limits:** no authentication, the name and licence ID are typed and unverified; polling costs a query per open stream per second; no page images (live cases have none); the page frame units are assumed; a reload loses the key (the server's 409 protects it)
 **Time:** -
 **Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M17.1 - One-command demo
+
+## Chore - vitest 5 upgrade (2026-10-30)
+**Goal:** clear the 3 remaining `npm audit` findings in `ui/` (tinypool, @vitest/mocker; dev tooling only); no board step
+**Result:** vitest 3.2.7 -> 5.0.5 (published 2026-10-15), exact pin, lockfile regenerated with `npm install`, `npm ci` clean; no other package moved, no config or test changed. `npm audit`: 3 -> 0. `npm run typecheck`, `lint`, `npm test` (50 passed, eslint guards included), `npm run build` clean. CI `ui` job already uses `npm ci` and Node 24.22.0 (`ui/.nvmrc`), unchanged
+**Files:** ui/package.json, ui/package-lock.json, docs/decisions/ADRs.md (ADR-040 addendum)
 **Next step:** M17.1 - One-command demo
 
 ## Chore - ui dev-tooling audit bump (2026-10-28)
