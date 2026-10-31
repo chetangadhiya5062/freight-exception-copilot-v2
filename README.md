@@ -6,6 +6,33 @@ the whole loop: **detect -> reconcile documents -> classify -> compute -> propos
 -> execute (idempotent) -> verify -> audit**. The library uses only the Python 3.12
 standard library and runs offline. You don't need any API keys. Development uses uv (pytest, ruff).
 
+## One-command demo (Docker)
+
+```bash
+git clone <this repository> && cd freight-exception-copilot
+docker compose up                  # first run builds the images (a few minutes)
+```
+
+No `.env`, model, GPU or network is needed at run time. Compose waits for the database and Temporal
+to be healthy, runs the migrations, loads the rates, generates the synthetic data (checked against
+`data/synthetic/v1.sha256`) and seeds five cases, DEMO-0001 to DEMO-0005. Then it starts the API,
+the worker and the UI. A second `up` does not fail and does not duplicate cases.
+
+- UI: http://127.0.0.1:8080 (queue of DEMO cases; open DEMO-0001, approve its four actions, execute them, watch it reach RESOLVED)
+- API: http://127.0.0.1:8001/docs
+- Temporal UI: http://127.0.0.1:8233
+- Stop: `docker compose down` (add `-v` to delete the demo database and data)
+- Prove it: `scripts/demo_check.sh` clones the repository into a temporary folder, runs `docker compose up`, approves and executes one case through the API, checks RESOLVED, and tears everything down
+
+**In a dev folder, take care.** `docker compose up -d --wait` with no service names now starts the
+whole demo. With your `.env` it uses the dev database and seeds DEMO-* cases into it. For
+development start only the infrastructure: `docker compose up -d --wait db temporal`.
+Never run `docker compose down -v` in the dev folder: the demo shares the dev database volume, so -v deletes your dev data. Use `docker compose down`.
+
+Limits: the demo cases bypass the agent and the Temporal workflow (the agent path is proven only by
+tests, M14 and M15); the worker is idle; each approval logs one `workflow_not_found` audit entry;
+the UI is served by `vite preview`, a demo server, not production; there is no login (M24).
+
 ## Run it (Windows, macOS or Linux)
 
 ```bash
@@ -14,7 +41,7 @@ uv run python -m freight_exceptions.cli                     # investigation + pr
 uv run python -m freight_exceptions.cli --demo-approve      # + simulated approvals, timeout, verification
 uv run python -m freight_exceptions.cli --as-of 2026-10-10  # see money at risk grow
 cp .env.example .env                                      # once; edit the placeholder password
-docker compose up -d --wait                              # Postgres (pgvector) healthy on 127.0.0.1:5432
+docker compose up -d --wait db temporal                  # dev infrastructure only: Postgres (pgvector) on 127.0.0.1:5432, Temporal on 7233
 set -a; . ./.env; set +a                                  # load POSTGRES_* into the shell
 uv run alembic upgrade head                               # create the schema
 uv run alembic downgrade base                             # drop it again

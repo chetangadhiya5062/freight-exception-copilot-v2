@@ -1,0 +1,23 @@
+# Build context of ./Dockerfile. Keep: src, migrations, alembic.ini, prompts, pyproject.toml,
+# uv.lock, README.md, data/scenario_zxou8849202, data/rates.json, data/tariff_tree_subset.json,
+# data/synthetic/v1.sha256, tests/fixtures/m14_agent (tests/test_compose.py checks this list).
+.git
+.github
+.env
+.env.*
+!.env.example
+.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.coverage
+.commit-msg
+.temporal/
+out/
+results/
+archive/
+ui/dist
+data/synthetic/v1/
+data/rendered/v1/
+data/extracted/

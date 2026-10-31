@@ -1,10 +1,29 @@
+# Dev infrastructure (db, temporal) and the one-command demo (M17.1, ADR-042).
+#   docker compose up -d --wait db temporal   dev: only the infrastructure
+#   docker compose up                         demo: migrate, seed, API, worker, UI
+# Every value below has a demo default, so a fresh clone needs no .env. A .env overrides them;
+# in a dev folder the demo then uses (and seeds DEMO-* cases into) the dev database.
+# No model, no GPU, no network at run time.
+
+x-app: &app
+  build:
+    context: .
+  image: freight-exception-copilot-demo:local
+  environment: &app-env
+    # the services reach Postgres on the compose network; POSTGRES_PORT is only the host port
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: ${POSTGRES_DB:-freight_demo}
+    POSTGRES_USER: ${POSTGRES_USER:-freight_demo}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo-only-not-a-secret}
+
 services:
   db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.7-pg16
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-freight_demo}
+      POSTGRES_USER: ${POSTGRES_USER:-freight_demo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo-only-not-a-secret}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -19,8 +38,8 @@ services:
     image: temporalio/temporal:1.9.1
     command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/home/temporal/temporal.db"]
     ports:
-      - "127.0.0.1:7233:7233"
-      - "127.0.0.1:8233:8233"
+      - "127.0.0.1:${TEMPORAL_PORT:-7233}:7233"
+      - "127.0.0.1:${TEMPORAL_UI_PORT:-8233}:8233"
     volumes:
       - temporaldata:/home/temporal
     healthcheck:
@@ -29,6 +48,92 @@ services:
       timeout: 3s
       retries: 10
 
+  # one-shot: schema, then rates (both are no-ops on a second run)
+  migrate:
+    <<: *app
+    command: ["sh", "-c", "alembic upgrade head && python -m freight_exceptions.cli --import-rates"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # one-shot: generate the synthetic set if missing (hash-checked), store the DEMO-* cases
+  seed:
+    <<: *app
+    command: ["python", "-m", "freight_exceptions.demo_seed", "--synthetic", "/demo/synthetic/v1"]
+    volumes:
+      - demodata:/demo
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    <<: *app
+    command: ["uvicorn", "freight_exceptions.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *app-env
+      TEMPORAL_ADDRESS: temporal:7233
+    ports:
+      - "127.0.0.1:${DEMO_API_PORT:-8001}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/cases?limit=1', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      temporal:
+        condition: service_healthy
+
+  # idle in the demo: the seeded cases start no workflow, so the model settings below are
+  # placeholders that are never called
+  worker:
+    <<: *app
+    command: ["python", "-m", "freight_exceptions.worker", "run"]
+    environment:
+      <<: *app-env
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TASK_QUEUE: freight-cases
+      MCP_RECORDS_DIR: tests/fixtures/m14_agent
+      AGENT_BACKEND: ollama
+      AGENT_TIMEOUT_S: "120"
+      AGENT_SEED: "42"
+      OLLAMA_URL: http://no-model-in-demo.invalid:11434
+      OLLAMA_AGENT_MODEL: no-model-in-demo
+      OLLAMA_AGENT_NUM_CTX: "12288"
+      OLLAMA_AGENT_PREFILL_EMPTY_THINK: "0"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      temporal:
+        condition: service_healthy
+
+  ui:
+    build:
+      context: ./ui
+    image: freight-exception-copilot-demo-ui:local
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    ports:
+      - "127.0.0.1:${DEMO_UI_PORT:-8080}:4173"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4173/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata:
   temporaldata:
+  demodata:

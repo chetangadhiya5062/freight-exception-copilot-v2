@@ -29,7 +29,7 @@ import psycopg
 from freight_exceptions.settings import DbSettings
 psycopg.connect(DbSettings.from_env().url, connect_timeout=5).close()
 " 2>/dev/null; then
-    echo "error: database not reachable (POSTGRES_* in .env); start it with: docker compose up -d --wait" >&2
+    echo "error: database not reachable (POSTGRES_* in .env); start it with: docker compose up -d --wait db temporal" >&2
     exit 1
 fi
 REQUIRE_DB=1 uv run --env-file .env pytest -q --cov

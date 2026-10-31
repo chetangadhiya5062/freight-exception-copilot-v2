@@ -4,8 +4,9 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M16.2 - Evidence view, approve, SSE (Built 2026-10-30, browser gate passed on CASE-0002). M16.1 - Queue and case view (Built 2026-10-27). R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M17.1 - One-command demo
+- **Current step:** M17.1 - One-command demo (Built 2026-10-31; `scripts/demo_check.sh --with-worktree` passed, the plain run after the commit is the final check). M16.2 - Evidence view, approve, SSE (Built 2026-10-30, browser gate passed on CASE-0002). M16.1 - Queue and case view (Built 2026-10-27). R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M18.1 - Tracing and cost (Gate 3). M18 is second on the cut list; M19.1 is next if it is cut
+- M17.1 done in code (ADR-042): `docker compose up` = db + Temporal healthy, migrate (alembic + rates), seed (generate the synthetic set into a volume and check it against `data/synthetic/v1.sha256`; store DEMO-0001..0005 through the `POST /cases` code path), API :8001, idle worker, UI :8080 (`vite preview`, `/api` proxy). No model, no network at run time. Seeded cases bypass the agent and the workflow; each approval logs one `workflow_not_found` audit entry. In a dev folder `docker compose up -d --wait` now starts the whole demo and seeds DEMO-* into the dev database; the dev command is `docker compose up -d --wait db temporal`
 - M16.2 done in code (ADR-041; part 1 committed fcbc7b7): approve/reject/execute in `ui/` (one Idempotency-Key per execute decision, typed unverified name, role always the action's required role), `GET /cases/{ref}/status` and SSE `/events` (DB poll; finished states derived from the state machine = {RESOLVED}; 300 s lifetime), API refuses blank approver/licence, default app signals Temporal when TEMPORAL_ADDRESS is set (no-workflow cases audit `workflow_not_found`), structured `page`/`bbox` + `evidence_boxes`, SVG page view (no page images). Browser gate passed 2026-10-30 (CASE-0002)
 - M16.1 done (ADR-040): `ui/` React 19 + TypeScript + Vite read-only queue and case view; API gained `GET /cases` and `GET /cases/{ref}/review` (ADR-039 `route()` on the stored fields; live cases store one reading, so every field also carries `ocr_missing`; golden case pinned field by field); browser reaches the API through the Vite dev proxy (no CORS); no authentication (limitation, M24); money shown as the API's strings (ESLint ban on `Number()`, `parseFloat`, `parseInt`, unary `+`, tested); no raw HTML (ESLint ban, injection test); CI `ui` job; existing CI job moved to node24 action versions (P17). For M16.2: approve/reject, evidence highlights, SSE, and the default API app has no signaller wired yet
 - R7 done (ADR-039): `review_route.py` (reasons `ocr_missing`, `ocr_disagrees`, or the failed reconciliation rule) and `r7.py`; measured only on the saved E1 test outputs (bundles 101-200), no model run. Headline is the OCR signal alone: 32 of 33 VLM errors caught, 323 of 2570 fields routed (0.126), accepted accuracy 2246/2247. Next to it: all signals 32 of 33 with 397 routed (0.154); reconciliation alone adds 0 (0 in injected-error bundles, 0 in clean ones); 1 not caught. Rules fixed before the first measurement from existing code, no separate held-out set, so the number may be optimistic. Not wired into the pipeline or API (M16.1 exposes it); `results/r7_review_routing.*`
@@ -62,7 +63,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | R7 | Review-routing signal | [x] | 2026-10-26 | [ ] |  |
 | M16.1 | Queue and case view | [x] | 2026-10-27 | [ ] |  |
 | M16.2 | Evidence view, approve, SSE | [x] | 2026-10-30 | [ ] |  |
-| M17.1 | One-command demo | [ ] |  | [ ] |  |
+| M17.1 | One-command demo | [x] | 2026-10-31 | [ ] |  |
 | M18.1 | Tracing and cost (Gate 3) | [ ] |  | [ ] |  |
 | M19.1 | results.md | [ ] |  | [ ] |  |
 | M19.2 | README, diagram, demo, v1.0 tag | [ ] |  | [ ] |  |
@@ -83,6 +84,11 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2581 | M17.1 | 2026-10-31 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
+| New Python tests: demo seed (cases, idempotent, golden equals POST /cases, state mismatch, hash check); compose and .dockerignore text checks | 12; 9 | M17.1 | 2026-10-31 | tests/test_demo_seed.py, tests/test_compose.py |
+| Coverage: demo_seed.py (main() runs only in the container); settlement.py and rates.py | 84%; 100% | M17.1 | 2026-10-31 | `uv run coverage report --include="*/demo_seed.py,*/settlement.py,*/rates.py"` |
+| Demo gate (`scripts/demo_check.sh --with-worktree`, clean clone, own project and ports): services up; DEMO cases seeded; actions approved and executed; DEMO-0001 final state; second `up --force-recreate` seeds | 5 of 5 services; 5; 4 and 4 (all 201); RESOLVED; 0 new cases, queue unchanged | M17.1 | 2026-10-31 | scripts/demo_check.sh output (log entry M17.1) |
+| UI tests (Vitest) after the vite config change; `npm audit` not re-run | 50 | M17.1 | 2026-10-31 | `cd ui && npm test` |
 | Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2560 | M16.2 | 2026-10-29 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
 | New Python tests: live status, SSE and break-it; identity and signal; evidence boxes (unit); review/findings boxes | 18; 9 (+ 3 parametrised); 5; 4 | M16.2 | 2026-10-29 | tests/test_api_live.py, test_api_execute.py, test_api_signal.py, test_evidence_boxes.py, test_api_queue.py |
 | UI tests (Vitest, mocked fetch and EventSource): queue; case view; actions and live updates; page view; eslint guards | 5; 7; 21; 8; 8 (50 with the fixtures split) | M16.2 | 2026-10-29 | ui/src/*.test.ts(x) (`cd ui && npm test`) |
@@ -248,6 +254,7 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M17.1: Docker Compose (healthchecks, `depends_on` conditions `service_healthy` and `service_completed_successfully`, one-shot services, named volumes, project names, `up --force-recreate`), Dockerfile layers and build cache, pinning images by exact tag, `.dockerignore` as an allow-list check, non-root users and volume ownership, compose-network host names vs host ports, `${VAR:-default}` and why demo defaults are not secrets, idempotent seeding, `vite preview` vs a production server, a clean-clone check script
 - R7 limits: the one miss (bundle 103 invoice consignee) is a shared misread, both extractors read the same wrong value, which a second-reader signal cannot catch; confirming on fresh bundles or real scans needs a new VLM run (GPU, Chetan's OK) and is deferred to M22 (scale evaluation); numbers may be optimistic (no held-out set)
 - R7: second reading as a check on a model (OCR vs VLM), disagreement vs missing value, cross-document checks as a routing signal, routed share vs caught errors vs accepted accuracy, reasons that overlap, equivalent mutants, deciding a rule before the measurement (pre-declared secondary line), measuring on saved outputs with no model run
 - M15.2: outbox pattern (intent and state change in one transaction), idempotency key per action, at-most-one attempt for a write, status check before any resend, giving up as a state (`unknown`) instead of leaving `pending`, crash windows (before send, accepted but not recorded, recorded but not reported), SIGKILL vs graceful stop, sticky queue and workflow cache, time-skipping server limits vs a real dev server, strict tool arguments (extra=forbid), verifying a payload hash and not only a key, stale .pyc after a same-size edit, mutation checks
@@ -284,6 +291,51 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M17.1 - One-command demo (2026-10-31)
+**Phase / milestone:** Phase 3 / M17 One-command demo
+**Goal:** a fresh clone plus `docker compose up` gives a working demo: seeded cases in the UI, one approved, executed and RESOLVED
+**Gate:** A fresh clone plus `docker compose up` gives a working demo (tested in a clean folder) - MET (evidence: `scripts/demo_check.sh --with-worktree`, i.e. HEAD cloned into `mktemp -d` plus the uncommitted non-ignored files, no `.env`, no generated data; compose project `fec-demo-check` on ports 15432/17233/18233/18001/18080; `docker compose up -d --build --wait` ->
+```
+SERVICE    STATE     STATUS
+api        running   Up 11 seconds (healthy)
+db         running   Up 24 seconds (healthy)
+temporal   running   Up 24 seconds (healthy)
+ui         running   Up 5 seconds (healthy)
+worker     running   Up 11 seconds
+ok   UI page served (id=root)
+ok   API queue has the 5 DEMO cases {'DEMO-0005': 'WAITING_DOCS', 'DEMO-0004': 'AWAITING_APPROVAL', 'DEMO-0003': 'AWAITING_APPROVAL', 'DEMO-0002': 'AWAITING_APPROVAL', 'DEMO-0001': 'AWAITING_APPROVAL'}
+ok   UI proxy /api/cases returns the same queue
+ok   DEMO-0001 proposes 4 actions
+ok   approved action 0 (request_bl_correction) ... action 3 (update_erp_status)   [4 x 201]
+ok   executed action 0 ... action 3                                              [4 x 201]
+ok   DEMO-0001 reached RESOLVED
+ok   UI proxy shows RESOLVED
+== second up (recreates every container on the same volumes): seed must not fail or duplicate
+seed-1  | synthetic data: present
+seed-1  | seeded 0 new demo case(s): none (already there)
+ok   queue is still exactly the 5 DEMO cases, DEMO-0001 RESOLVED
+DEMO CHECK PASSED      (exit 0; `down -v` then removed 0 containers and 0 volumes of the project)
+```
+First seed log of the clean run: `synthetic data: generated` (hash checked against `data/synthetic/v1.sha256`, no mismatch), `seeded 5 new demo case(s): DEMO-0001 ... DEMO-0005`; `imported 5 rate rows`. **The run above is the `--with-worktree` run. A plain run (`scripts/demo_check.sh`, no flag) after you commit is the final check.** `TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov` -> `2581 passed` (the dev database was not touched by the tests; it holds no DEMO-* cases); `ruff check .` clean; `ruff format --check .` -> `124 files already formatted`; `cd ui && npm run typecheck && npm run lint && npm test && npm run build` -> clean, `50 passed`, built; `make data-check` -> `OK: matches data/synthetic/v1.sha256`; `git status --short data results` empty).
+**Files:**
+- Dockerfile, .dockerignore - one image for migrate, seed, API and worker (python 3.12.12, uv 0.13.1 by `uv sync --locked --no-dev`, non-root, only the paths the services read)
+- ui/Dockerfile, ui/.dockerignore - node 24.22.0 build, served by `vite preview`
+- docker-compose.yml - db and temporal (demo defaults, pgvector pinned to 0.8.7-pg16), migrate, seed, api, worker, ui; healthchecks and `depends_on` conditions, no sleeps
+- src/freight_exceptions/demo_seed.py - `ensure_data` (hash-checked generation), `seed` (5 cases through load_scenario, investigate, propose, save_case; idempotent)
+- scripts/demo_check.sh, scripts/demo_check_http.py - the rerunnable gate check
+- tests/test_demo_seed.py, tests/test_compose.py - 12 and 9 tests
+- ui/vite.config.ts - `API_PROXY_TARGET` via `loadEnv`, the proxy also for `preview`; .env.example (demo variables); README.md (demo section, dev warning, dev command); scripts/commit.sh (message); docs/decisions/ADRs.md (ADR-042)
+**Concepts used:** Docker Compose health and completion conditions, one-shot services, named volumes, image pinning, build context allow-list, non-root containers, idempotent seed, clean-clone check
+**Decisions:** ADR-042 - seed through the deterministic POST /cases path (the worker needs a model to reach AWAITING_APPROVAL; you chose this over a scripted backend), worker kept but idle; demo defaults instead of `:?`; no `env_file`; `vite preview` instead of nginx; hash mismatch stops the stack and never edits a hash
+**How to run:** `docker compose up` (demo; UI http://127.0.0.1:8080, API http://127.0.0.1:8001/docs); `scripts/demo_check.sh [--with-worktree] [--keep]`; dev stays `docker compose up -d --wait db temporal`, `uv run ...`, `make ui-dev`, `make ui-test`. **In a dev folder `docker compose up -d --wait` without service names now starts the whole demo and, through `.env`, seeds DEMO-* cases into the dev database.**
+**Tests:** added 21 Python (12 seed, 9 compose), total passing 2581 (2560 before); UI 50 unchanged
+**Numbers:** see ledger (M17.1 rows)
+**Problems and fixes:** (1) my guard "no results/ in the clone" was wrong: results/ is tracked, so only `.env` and `data/synthetic/v1` are checked; (2) `process` in `vite.config.ts` needs `@types/node` (a new dependency): `loadEnv` from vite is used instead; (3) the UI container could not write vite's temporary config under root-owned `node_modules`: `/ui` is now owned by `node`; (4) a second `up` does not rerun finished one-shot services, so the check uses `up --force-recreate` to prove the seed is idempotent. Image ages: node 24.22.0 was released 2026-10-14 (17 days) but its image was rebuilt 2026-10-21 (10 days); I treated the release as the age and kept the tag you can see in ADR-042
+**Limits:** the demo cases bypass the agent and the Temporal workflow (the agent path is proven only by tests, M14 and M15); the worker is idle; each approval logs one `workflow_not_found` audit entry; `vite preview` is a demo server, not production; no authentication (M24); `demo_seed.main()` runs only in the container (coverage 84%); the first build downloads packages (network at build time, none at run time); not run on GitHub CI
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M18.1 - Tracing and cost (Gate 3)
 
 ## M16.2 - Evidence view, approve, SSE (2026-10-29)
 **Phase / milestone:** Phase 3 / M16 Approval web app
