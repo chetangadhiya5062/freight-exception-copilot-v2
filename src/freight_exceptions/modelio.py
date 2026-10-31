@@ -189,6 +189,23 @@ def api_cost_usd(backend: Backend | str) -> tuple[str, str]:
     return "n/a", "no price table for this backend"
 
 
+def call_cost_usd(
+    backend: Backend | NavBackend | str, tokens_in: Optional[int], tokens_out: Optional[int]
+) -> tuple[Optional[Decimal], str]:
+    """(cost of one model call as a Decimal or None, basis). Tokens times a price per token; the
+    price comes from `api_cost_usd`, the same basis as results/m08_e1 (ADR-043). A local backend
+    costs 0 and says so; a backend without a price gives None, never a guess."""
+    price, basis = api_cost_usd(backend)
+    if price == "n/a":
+        return None, basis
+    per_token = Decimal(price)
+    if per_token == 0:
+        return Decimal(0), basis
+    if tokens_in is None or tokens_out is None:
+        return None, "token counts missing"
+    return per_token * (tokens_in + tokens_out), basis
+
+
 def backend_name(backend: Backend | str) -> str:
     return backend if isinstance(backend, str) else backend.name
 

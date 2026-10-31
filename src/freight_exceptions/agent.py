@@ -19,15 +19,17 @@ from pathlib import Path
 from typing import Any, Optional, TypedDict
 
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.errors import GraphInterrupt
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .modelio import NavBackend, NavRequest
+from .modelio import NavBackend, NavRequest, call_cost_usd
 from .rates import RateTable
 from .settlement import FreeTimeRule
 from .tariff_tree import load_nav_prompt
 from .timeline import DelayAnalysis, analyse, fetch
+from .tracing import Tracer, maybe_span
 from .workflow import Case, State, investigate, load_scenario, propose
 
 SUMMARY_PROMPT = "case_summary/v1"
@@ -90,6 +92,7 @@ class Run:
     reason: Optional[str] = None
     decision_ref: Optional[str] = None
     notes: list[str] = field(default_factory=list)
+    trace: Optional[Tracer] = None  # set by Agent.start; the case_activities path has none
 
 
 def delay_line(analysis: DelayAnalysis) -> str:
@@ -222,7 +225,7 @@ class Agent:
     def _build(self) -> StateGraph:
         g = StateGraph(AgentState)
         for name in NODES:
-            g.add_node(name, getattr(self, f"_{name}"))
+            g.add_node(name, self._traced(name, getattr(self, f"_{name}")))
         g.add_edge(START, "triage")
         for name, nxt in (
             ("triage", "read_terminal"),
@@ -235,6 +238,25 @@ class Agent:
         g.add_conditional_edges("await_human", self._route(END), ["escalate", END])
         g.add_edge("escalate", END)
         return g
+
+    def _traced(self, name: str, fn):
+        """One `step` span per node (ADR-043). The span keeps the outcome label, never the reason
+        text, which can carry document values."""
+
+        def node(state: AgentState) -> dict:
+            with maybe_span(self.runs[state["case_id"]].trace, name, "step") as span:
+                try:
+                    out = fn(state)
+                except GraphInterrupt:
+                    span.status = "interrupted"
+                    raise
+                outcome = out.get("status")
+                span.set(outcome=outcome)
+                if outcome == "escalate":
+                    span.status = "error"
+                return out
+
+        return node
 
     @staticmethod
     def _route(nxt: str):
@@ -252,6 +274,9 @@ class Agent:
         try:
             return fn(state, self.runs[state["case_id"]])
         except Exception as e:  # noqa: BLE001 - any failure of a step is an escalation with a reason
+            trace = self.runs[state["case_id"]].trace
+            if trace is not None:
+                trace.fail(e)
             return self._stop(f"{name} failed: {type(e).__name__}: {e}")
 
     def _triage(self, state: AgentState) -> dict:
@@ -268,7 +293,7 @@ class Agent:
         def step(state: AgentState, run: Run) -> dict:
             sc = run.scenario
             container = sc["shipment"]["container_no"]
-            rec = asyncio.run(fetch(self.tms, self.terminal, container))
+            rec = asyncio.run(fetch(self.tms, self.terminal, container, run.trace))
             rule = FreeTimeRule.from_json(sc["contract"]["free_time"])
             run.analysis = analyse(rec, rule, run.as_of)
             return {"status": "running"}
@@ -303,7 +328,27 @@ class Agent:
             facts = catalogue(run.case, run.analysis)
             line = delay_line(run.analysis)
             text, sha = summary_prompt(facts, line)
-            result = self.backend.navigate(NavRequest(text, SUMMARY_PROMPT, _schema()))
+            with maybe_span(
+                run.trace,
+                "summary_model",
+                "model",
+                backend=self.backend.name,
+                prompt_version=SUMMARY_PROMPT,
+                prompt_sha256=sha,
+            ) as span:
+                result = self.backend.navigate(NavRequest(text, SUMMARY_PROMPT, _schema()))
+                cost, basis = call_cost_usd(self.backend, result.tokens_in, result.tokens_out)
+                span.set(
+                    model=result.model,
+                    model_digest=result.model_digest,
+                    tokens_in=result.tokens_in,
+                    tokens_out=result.tokens_out,
+                    cost_usd="n/a" if cost is None else str(cost),
+                    cost_basis=basis,
+                    call_failed=bool(result.error),
+                )
+                if result.error:
+                    span.status = "error"
             if result.error:
                 return self._stop(f"summary model call failed: {result.error}")
             try:
@@ -392,27 +437,31 @@ class Agent:
         case_id = case_id or Path(scenario_dir).name
         if case_id in self.runs:
             raise ValueError(f"case {case_id} already started")
-        run = self.runs[case_id] = Run(case_id)
-        out = self.graph.invoke(
-            {
-                "case_id": case_id,
-                "scenario_dir": str(scenario_dir),
-                "as_of": as_of.isoformat() if as_of else None,
-                "exception_type": exception_type,
-                "status": "running",
-                "reason": None,
-            },
-            self._config(case_id),
-        )
+        run = self.runs[case_id] = Run(case_id, trace=Tracer(case_id))
+        with maybe_span(run.trace, "run", "run", phase="start") as root:
+            out = self.graph.invoke(
+                {
+                    "case_id": case_id,
+                    "scenario_dir": str(scenario_dir),
+                    "as_of": as_of.isoformat() if as_of else None,
+                    "exception_type": exception_type,
+                    "status": "running",
+                    "reason": None,
+                },
+                self._config(case_id),
+            )
+            if "__interrupt__" in out:
+                root.status = "interrupted"
         return self._sync(run, out)
 
     def resume(self, case_id: str, decision_ref: str) -> Run:
         run = self.runs[case_id]
         if run.status != "awaiting_human":
             raise ValueError(f"case {case_id} is {run.status}, not awaiting a human")
-        out = self.graph.invoke(
-            Command(resume={"decision_ref": decision_ref}), self._config(case_id)
-        )
+        with maybe_span(run.trace, "run", "run", phase="resume"):
+            out = self.graph.invoke(
+                Command(resume={"decision_ref": decision_ref}), self._config(case_id)
+            )
         return self._sync(run, out)
 
 

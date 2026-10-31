@@ -21,6 +21,7 @@ TABLES = {
     "audit_events",
     "rates",
     "outbox",
+    "trace_spans",
 }
 
 
@@ -447,3 +448,58 @@ def test_downgrade_0007_then_upgrade_again(test_url, engine, alembic_cfg):
     assert "revoked_at" not in _approval_columns(test_url)
     command.upgrade(alembic_cfg, "head")
     assert "revoked_at" in _approval_columns(test_url)
+
+
+def _span(conn, **over):
+    row = {
+        "trace": "t1",
+        "span": "0001",
+        "kind": "step",
+        "status": "ok",
+        "start": "2026-10-31T10:00:00Z",
+        "end": "2026-10-31T10:00:01Z",
+        "dur": 1000,
+        **over,
+    }
+    conn.execute(
+        sa.text(
+            "INSERT INTO trace_spans (trace_id, span_id, case_ref, name, kind, started_at, "
+            "ended_at, duration_us, status, attributes) VALUES (:trace, :span, 'C1', 'n', :kind, "
+            "CAST(:start AS timestamptz), CAST(:end AS timestamptz), :dur, :status, '{}')"
+        ),
+        row,
+    )
+
+
+def test_0009_trace_span_round_trips_without_a_case_row(conn):
+    _span(conn)
+    assert conn.execute(sa.text("SELECT count(*) FROM trace_spans")).scalar_one() == 1
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"kind": "other"},
+        {"status": "done"},
+        {"dur": -1},
+        {"end": "2026-10-31T09:59:59Z"},
+    ],
+)
+def test_0009_bad_span_rows_are_rejected(conn, over):
+    with pytest.raises(IntegrityError):
+        _span(conn, **over)
+
+
+def test_0009_a_span_id_is_unique_within_a_trace_only(conn):
+    _span(conn)
+    _span(conn, trace="t2")
+    with pytest.raises(IntegrityError):
+        _span(conn)
+
+
+def test_downgrade_0009_then_upgrade_again(test_url, engine, alembic_cfg):
+    engine.dispose()
+    command.downgrade(alembic_cfg, "0008")
+    assert "trace_spans" not in sa.inspect(sa.create_engine(test_url)).get_table_names()
+    command.upgrade(alembic_cfg, "head")
+    assert "trace_spans" in sa.inspect(sa.create_engine(test_url)).get_table_names()

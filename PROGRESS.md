@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M17.1 - One-command demo (Built 2026-10-31; `scripts/demo_check.sh --with-worktree` passed, the plain run after the commit is the final check). M16.2 - Evidence view, approve, SSE (Built 2026-10-30, browser gate passed on CASE-0002). M16.1 - Queue and case view (Built 2026-10-27). R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M18.1 - Tracing and cost (Gate 3). M18 is second on the cut list; M19.1 is next if it is cut
+- **Current step:** M18.1 part 1 - Traces and cost (2026-10-31, gate for part 1 met; Gate 3 check is part 2). M17.1 - One-command demo (Built 2026-10-31; `scripts/demo_check.sh --with-worktree` passed, the plain run after the commit is the final check). M16.2 - Evidence view, approve, SSE (Built 2026-10-30, browser gate passed on CASE-0002). M16.1 - Queue and case view (Built 2026-10-27). R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M18.1 part 2 - Gate 3 check (`make gate3`, CI step, timed proposal run). Part 1 (traces and cost) is done in code; M18.1 stays unticked until part 2
 - M17.1 done in code (ADR-042): `docker compose up` = db + Temporal healthy, migrate (alembic + rates), seed (generate the synthetic set into a volume and check it against `data/synthetic/v1.sha256`; store DEMO-0001..0005 through the `POST /cases` code path), API :8001, idle worker, UI :8080 (`vite preview`, `/api` proxy). No model, no network at run time. Seeded cases bypass the agent and the workflow; each approval logs one `workflow_not_found` audit entry. In a dev folder `docker compose up -d --wait` now starts the whole demo and seeds DEMO-* into the dev database; the dev command is `docker compose up -d --wait db temporal`
 - M16.2 done in code (ADR-041; part 1 committed fcbc7b7): approve/reject/execute in `ui/` (one Idempotency-Key per execute decision, typed unverified name, role always the action's required role), `GET /cases/{ref}/status` and SSE `/events` (DB poll; finished states derived from the state machine = {RESOLVED}; 300 s lifetime), API refuses blank approver/licence, default app signals Temporal when TEMPORAL_ADDRESS is set (no-workflow cases audit `workflow_not_found`), structured `page`/`bbox` + `evidence_boxes`, SVG page view (no page images). Browser gate passed 2026-10-30 (CASE-0002)
 - M16.1 done (ADR-040): `ui/` React 19 + TypeScript + Vite read-only queue and case view; API gained `GET /cases` and `GET /cases/{ref}/review` (ADR-039 `route()` on the stored fields; live cases store one reading, so every field also carries `ocr_missing`; golden case pinned field by field); browser reaches the API through the Vite dev proxy (no CORS); no authentication (limitation, M24); money shown as the API's strings (ESLint ban on `Number()`, `parseFloat`, `parseInt`, unary `+`, tested); no raw HTML (ESLint ban, injection test); CI `ui` job; existing CI job moved to node24 action versions (P17). For M16.2: approve/reject, evidence highlights, SSE, and the default API app has no signaller wired yet
@@ -84,6 +84,10 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (full run before the `trace=None` fix, +2 tests since; 0 skipped) | 2619 | M18.1 part 1 | 2026-10-31 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
+| New Python tests: tracer, cost, golden trace, no-content check, storage and read-back; migration 0009 | 33; 7 | M18.1 part 1 | 2026-10-31 | tests/test_tracing.py, tests/test_migrations.py |
+| Golden case trace (agent path, scripted fake model): spans; tool spans; model spans; tokens in / out; cost per case | 15; 5; 1; 299 / 22 (word counts); USD 0 (local backend, no API charge) | M18.1 part 1 | 2026-10-31 | `python -m freight_exceptions.tracing run-golden` (log entry M18.1 part 1) |
+| Hand mutants on tracing caught (tracer dropped from fetch, parent lost, float cost, exception message stored, prompt excerpt stored, cost summed wrong) | 6 of 6 | M18.1 part 1 | 2026-10-31 | scratch run |
 | Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2581 | M17.1 | 2026-10-31 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
 | New Python tests: demo seed (cases, idempotent, golden equals POST /cases, state mismatch, hash check); compose and .dockerignore text checks | 12; 9 | M17.1 | 2026-10-31 | tests/test_demo_seed.py, tests/test_compose.py |
 | Coverage: demo_seed.py (main() runs only in the container); settlement.py and rates.py | 84%; 100% | M17.1 | 2026-10-31 | `uv run coverage report --include="*/demo_seed.py,*/settlement.py,*/rates.py"` |
@@ -291,6 +295,44 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M18.1 part 1 - Traces and cost (2026-10-31)
+**Phase / milestone:** Phase 3 / M18 Observability (part 1 of 2; part 2 is the Gate 3 check)
+**Goal:** one case shows its full trace and its cost, read back from the database
+**Gate (part 1):** MET - `python -m freight_exceptions.tracing run-golden` (golden case, agent path, scripted fake model, saved to `trace_spans`, printed as `show` prints it):
+```
+Trace 1344693267094912aab992f3e8eff2be  case golden-m18-gate  spans 15
+run [run] interrupted 110.007 ms  phase=start
+  triage [step] ok 0.957 ms  outcome=running
+  read_terminal [step] ok 77.798 ms  outcome=running
+    get_shipment [tool] ok 36.945 ms  container_no=ZXOU8849202 server=tms
+    get_holds [tool] ok 7.932 ms  container_no=ZXOU8849202 server=terminal
+    get_availability [tool] ok 6.961 ms  container_no=ZXOU8849202 server=terminal
+    get_appointments [tool] ok 8.335 ms  container_no=ZXOU8849202 server=terminal
+    get_gate_transactions [tool] ok 6.424 ms  container_no=ZXOU8849202 server=terminal
+  investigate [step] ok 19.153 ms  outcome=running
+  propose [step] ok 0.540 ms  outcome=running
+  summarise [step] ok 2.288 ms  outcome=running
+    summary_model [model] ok 0.537 ms  backend=fake call_failed=False cost_basis=local backend, no API charge cost_usd=0 model=fake-model model_digest=fake-digest prompt_sha256=90d737a6783927cfe1485ebef101180c55fdf84823843e750992da98ee825f36 prompt_version=case_summary/v1 tokens_in=299 tokens_out=22
+  await_human [step] interrupted 0.038 ms
+run [run] ok 2.696 ms  phase=resume
+  await_human [step] ok 0.163 ms  outcome=handed_off
+
+Cost: 1 model call(s), tokens in 299, tokens out 22, cost USD 0 (local backend, no API charge).
+Deterministic steps and tool calls have no model cost.
+```
+**Files:**
+- src/freight_exceptions/tracing.py (new), orm.py, migrations/versions/0009_trace_spans.py - `Span`, `Tracer`, `case_cost`, `TraceRepository`, `show` and `run-golden`; table `trace_spans`
+- src/freight_exceptions/modelio.py - `call_cost_usd`; agent.py, timeline.py - optional tracer (a step span per node, a tool span per read, a model span for the summary)
+- tests/test_tracing.py (33), tests/test_migrations.py (+7), README.md (Traces), docs/decisions/ADRs.md (ADR-043)
+**How to run:** `docker compose up -d --wait db temporal`; `uv run --env-file .env alembic upgrade head`; `uv run --env-file .env python -m freight_exceptions.tracing run-golden`; `... tracing show golden`
+**Tests:** 2619 passed, 0 skipped in the full run (REQUIRE_DB, REQUIRE_TEMPORAL, dev Temporal up); then the `trace=None` fix added 2 tests (tracing now 33) and tests/test_agent.py, test_case_workflow*.py and test_tracing.py were rerun: 115 passed; the full suite was not rerun after the fix; ruff check and format clean; settlement.py and rates.py 100%; `git status data results` empty; golden amounts, proposals and payload hashes equal the untraced run (tested)
+**Decisions:** ADR-043 - standard library only; own table, not the audit log (wall times differ every run); attributes hold no document, prompt or model text (tested with the golden consignee, goods, tariff descriptions, prompt, raw output and excerpts of them); cost = tokens x price from `api_cost_usd` (m08_e1 basis), local = Decimal 0 and labelled, hosted = n/a
+**Problems and fixes:** my first `_call` signature change broke two existing timeline tests that spy on it with four arguments; `_call` is unchanged and the span is opened in a wrapper inside `fetch`. Not run: `scripts/demo_check.sh --with-worktree` failed at the image build (`ghcr.io` did not resolve: no network in this session), so it is not shown to pass with migration 0009; run it with network before relying on it. The dev database holds one trace, case `golden-m18-gate`
+**Limits:** only the agent path is traced (not the Temporal activities); fake-model tokens are word counts and its latency is 0
+**Time:** -
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz >= 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M18.1 part 2 - `make gate3`, CI step, timed proposal run (5 synthetic cases, fake model)
 
 ## M17.1 - One-command demo (2026-10-31)
 **Phase / milestone:** Phase 3 / M17 One-command demo

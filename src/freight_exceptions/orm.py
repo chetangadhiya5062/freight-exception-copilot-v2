@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001-0008); a test compares
+"""SQLAlchemy ORM models. They mirror the hand-written migrations (0001-0009); a test compares
 this metadata with the migrated database, so the two cannot drift apart silently."""
 
 from __future__ import annotations
@@ -198,6 +198,35 @@ class TargetWriteRow(Base):
     ref: Mapped[str] = mapped_column(sa.Text, nullable=False)
     receipts: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     created_at: Mapped[datetime] = _created()
+
+
+class TraceSpanRow(Base):
+    """One span of a case's trace (M18.1, ADR-043). Not the audit log: spans hold wall times."""
+
+    __tablename__ = "trace_spans"
+    __table_args__ = (
+        sa.CheckConstraint("kind IN ('run', 'step', 'tool', 'model')", name="ck_trace_spans_kind"),
+        sa.CheckConstraint(
+            "status IN ('ok', 'error', 'interrupted')", name="ck_trace_spans_status"
+        ),
+        sa.CheckConstraint(
+            "duration_us >= 0 AND ended_at >= started_at", name="ck_trace_spans_times"
+        ),
+        sa.UniqueConstraint("trace_id", "span_id", name="uq_trace_spans_trace_span"),
+        sa.Index("ix_trace_spans_case_ref", "case_ref"),
+    )
+    id: Mapped[int] = _id()
+    trace_id: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    span_id: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    parent_id: Mapped[Optional[str]] = mapped_column(sa.Text)
+    case_ref: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    name: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    kind: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False)
+    duration_us: Mapped[int] = mapped_column(sa.BigInteger, nullable=False)
+    status: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    attributes: Mapped[Any] = mapped_column(pg.JSONB, nullable=False)
 
 
 class AuditEventRow(Base):

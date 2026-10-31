@@ -19,6 +19,7 @@ from mcp import Client
 
 from freight_exceptions import mcp_schemas as S
 from freight_exceptions.settlement import FreeTimeRule, demurrage
+from freight_exceptions.tracing import Tracer
 from freight_exceptions.workflow import PickupError, picked_up_on
 
 HOLD_TYPES = tuple(t.value for t in S.HoldType)
@@ -176,17 +177,28 @@ async def _call(client: Client, tool: str, args: dict, model: type[S.Strict]) ->
     return model.model_validate(res.structured_content)
 
 
-async def fetch(tms: Any, terminal: Any, container_no: str) -> Records:
-    """Read one container's records through the five M13.1 read tools, and nothing else."""
+async def fetch(
+    tms: Any, terminal: Any, container_no: str, tracer: Optional[Tracer] = None
+) -> Records:
+    """Read one container's records through the five M13.1 read tools, and nothing else.
+    With a tracer each read is a `tool` span holding the server, tool and container id, never
+    the result (ADR-043)."""
     args = {"container_no": container_no}
     failure: Optional[TimelineError] = None
+
+    async def read(client: Client, server: str, tool: str, model: type[S.Strict]) -> Any:
+        if tracer is None:
+            return await _call(client, tool, args, model)
+        with tracer.span(tool, "tool", server=server, container_no=container_no):
+            return await _call(client, tool, args, model)
+
     async with Client(tms) as t, Client(terminal) as x:
         try:  # raise only after the clients closed: inside, the error arrives in a task group
-            ship = (await _call(t, "get_shipment", args, S.ShipmentOut)).shipment
-            holds = await _call(x, "get_holds", args, S.HoldsOut)
-            avail = await _call(x, "get_availability", args, S.AvailabilityOut)
-            appts = await _call(x, "get_appointments", args, S.AppointmentsOut)
-            gates = await _call(x, "get_gate_transactions", args, S.GateTransactionsOut)
+            ship = (await read(t, "tms", "get_shipment", S.ShipmentOut)).shipment
+            holds = await read(x, "terminal", "get_holds", S.HoldsOut)
+            avail = await read(x, "terminal", "get_availability", S.AvailabilityOut)
+            appts = await read(x, "terminal", "get_appointments", S.AppointmentsOut)
+            gates = await read(x, "terminal", "get_gate_transactions", S.GateTransactionsOut)
         except TimelineError as e:
             failure = e
     if failure is not None:
