@@ -133,6 +133,16 @@ e2-report:
 temporal-test-server:
 	./scripts/fetch_temporal_test_server.sh
 
+# Gate 3 check (M18.1, ADR-044): crash tests, injection tests and a timed proposal run in one report.
+# Needs `docker compose up -d --wait db temporal`; --env-file only if .env exists (CI has none).
+TEMPORAL_DEV_ADDRESS ?= 127.0.0.1:7233
+export TEMPORAL_DEV_ADDRESS
+GATE3_ENV = $(if $(wildcard .env),--env-file .env,)
+
+.PHONY: gate3
+gate3:
+	REQUIRE_DB=1 REQUIRE_TEMPORAL=1 REQUIRE_TEMPORAL_DEV=1 uv run $(GATE3_ENV) python scripts/gate3.py
+
 .PHONY: ui-install ui-dev ui-test
 ui-install:
 	cd ui && npm ci

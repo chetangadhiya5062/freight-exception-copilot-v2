@@ -156,6 +156,21 @@ Deterministic steps and tool calls have no model cost.
 Limits: only the agent path is traced (the Temporal activities are not); with the fake model the
 durations and tokens show the pipeline, not a real model.
 
+## Gate 3 check (M18.1)
+
+```bash
+docker compose up -d --wait db temporal     # the dev Temporal server must be up (the warm-cache crash test)
+make gate3
+```
+
+One report for the three Gate 3 parts: the M15.2 crash tests (zero duplicate writes), the M14.2
+injection tests (zero unauthorised writes) and a timed proposal run on five synthetic cases (the
+golden scenario and bundles 1, 3, 4 and 5 of seed 42). The timer runs from `Agent.start()` until a
+proposal waits for a human. The summary model is the scripted fake model, so **model latency is 0**:
+the 5-minute limit is shown for the pipeline without model latency, not for a real model.
+`TEMPORAL_DEV_ADDRESS` defaults to 127.0.0.1:7233; `.env` is used only if it exists. A skipped test
+counts as a failure. CI runs the same command as one step (ADR-044).
+
 ## Layout
 
 ```

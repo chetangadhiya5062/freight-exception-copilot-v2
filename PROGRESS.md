@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M18.1 part 1 - Traces and cost (2026-10-31, gate for part 1 met; Gate 3 check is part 2). M17.1 - One-command demo (Built 2026-10-31; `scripts/demo_check.sh --with-worktree` passed, the plain run after the commit is the final check). M16.2 - Evidence view, approve, SSE (Built 2026-10-30, browser gate passed on CASE-0002). M16.1 - Queue and case view (Built 2026-10-27). R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M18.1 part 2 - Gate 3 check (`make gate3`, CI step, timed proposal run). Part 1 (traces and cost) is done in code; M18.1 stays unticked until part 2
+- **Current step:** M18.1 - Tracing and cost, Gate 3 (Built 2026-10-31: part 1 ffdf1fc traces and cost; part 2 `make gate3`, Gate 3 met). M17.1 - One-command demo (Built 2026-10-31; `scripts/demo_check.sh --with-worktree` passed, the plain run after the commit is the final check). M16.2 - Evidence view, approve, SSE (Built 2026-10-30, browser gate passed on CASE-0002). M16.1 - Queue and case view (Built 2026-10-27). R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M19.1 - `docs/results.md` with every number from the Numbers ledger and a limitations section
 - M17.1 done in code (ADR-042): `docker compose up` = db + Temporal healthy, migrate (alembic + rates), seed (generate the synthetic set into a volume and check it against `data/synthetic/v1.sha256`; store DEMO-0001..0005 through the `POST /cases` code path), API :8001, idle worker, UI :8080 (`vite preview`, `/api` proxy). No model, no network at run time. Seeded cases bypass the agent and the workflow; each approval logs one `workflow_not_found` audit entry. In a dev folder `docker compose up -d --wait` now starts the whole demo and seeds DEMO-* into the dev database; the dev command is `docker compose up -d --wait db temporal`
 - M16.2 done in code (ADR-041; part 1 committed fcbc7b7): approve/reject/execute in `ui/` (one Idempotency-Key per execute decision, typed unverified name, role always the action's required role), `GET /cases/{ref}/status` and SSE `/events` (DB poll; finished states derived from the state machine = {RESOLVED}; 300 s lifetime), API refuses blank approver/licence, default app signals Temporal when TEMPORAL_ADDRESS is set (no-workflow cases audit `workflow_not_found`), structured `page`/`bbox` + `evidence_boxes`, SVG page view (no page images). Browser gate passed 2026-10-30 (CASE-0002)
 - M16.1 done (ADR-040): `ui/` React 19 + TypeScript + Vite read-only queue and case view; API gained `GET /cases` and `GET /cases/{ref}/review` (ADR-039 `route()` on the stored fields; live cases store one reading, so every field also carries `ocr_missing`; golden case pinned field by field); browser reaches the API through the Vite dev proxy (no CORS); no authentication (limitation, M24); money shown as the API's strings (ESLint ban on `Number()`, `parseFloat`, `parseInt`, unary `+`, tested); no raw HTML (ESLint ban, injection test); CI `ui` job; existing CI job moved to node24 action versions (P17). For M16.2: approve/reject, evidence highlights, SSE, and the default API app has no signaller wired yet
@@ -64,7 +64,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M16.1 | Queue and case view | [x] | 2026-10-27 | [ ] |  |
 | M16.2 | Evidence view, approve, SSE | [x] | 2026-10-30 | [ ] |  |
 | M17.1 | One-command demo | [x] | 2026-10-31 | [ ] |  |
-| M18.1 | Tracing and cost (Gate 3) | [ ] |  | [ ] |  |
+| M18.1 | Tracing and cost (Gate 3) | [x] | 2026-10-31 | [ ] |  |
 | M19.1 | results.md | [ ] |  | [ ] |  |
 | M19.2 | README, diagram, demo, v1.0 tag | [ ] |  | [ ] |  |
 | M20.1 | Interview readiness | [ ] |  | [ ] |  |
@@ -77,13 +77,15 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 | --- | --- | --- | --- |
 | Gate 1 | Slice reproducible; settlement math fully tested; evidence on every finding; case runs end to end through the API on Postgres in CI | met locally and in a CI replay (test_end_to_end_mscu8849201_resolves on Postgres); GitHub CI run follows the push | 2026-10-16 |
 | Gate 2 | Each AI part beats its baseline or is dropped; E1 and E2 in results/ | met: E1 candidate kept (0.987 vs 0.882); E2 navigator dropped (top-3 at 10 digits 8/83 vs BM25 18/83; held-out 7/73 vs 17/73), BM25 used instead (ADR-028, results/m11_e2.md); E8 optional | 2026-10-22 |
-| Gate 3 | 0 duplicate writes under crashes; 0 unauthorised writes from injected documents; proposal < 5 min | partly: crashes (M15.2, 6 kill-point tests, 0 duplicate writes) and injection (M14.2) met; the timed proposal run (M18.1) is open | 2026-10-26 |
+| Gate 3 | 0 duplicate writes under crashes; 0 unauthorised writes from injected documents; proposal < 5 min | met: `make gate3` exit 0 - crash 6 passed, injection 365 passed, 0 skipped; timed run 5 synthetic cases, max 0.105 s, limit 300 s, with the scripted fake model (model latency 0, so the claim is for the pipeline without model latency); CI step added, first CI run follows the push | 2026-10-31 |
 | Gate 4 | Partner-measured savings | not yet | |
 
 ## Numbers ledger
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Gate 3 check (`make gate3`, exit 0): crash tests; injection tests; timed proposal run | 6 passed, 0 skipped (0 duplicate writes); 365 passed, 0 skipped (0 unauthorised writes); 5 cases, max 0.105 s, median 0.056 s, total 0.323 s, limit 300 s each. Timing uses the scripted fake model (model latency 0): the 5-minute claim is for the pipeline without model latency | M18.1 | 2026-10-31 | `make gate3` (log entry M18.1 part 2) |
+| New Python tests: timed proposal run | 5 | M18.1 | 2026-10-31 | tests/test_proposal_timing.py |
 | Tests passing (full run before the `trace=None` fix, +2 tests since; 0 skipped) | 2619 | M18.1 part 1 | 2026-10-31 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
 | New Python tests: tracer, cost, golden trace, no-content check, storage and read-back; migration 0009 | 33; 7 | M18.1 part 1 | 2026-10-31 | tests/test_tracing.py, tests/test_migrations.py |
 | Golden case trace (agent path, scripted fake model): spans; tool spans; model spans; tokens in / out; cost per case | 15; 5; 1; 299 / 22 (word counts); USD 0 (local backend, no API charge) | M18.1 part 1 | 2026-10-31 | `python -m freight_exceptions.tracing run-golden` (log entry M18.1 part 1) |
@@ -295,6 +297,31 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M18.1 part 2 - Gate 3 check (2026-10-31)
+**Phase / milestone:** Phase 3 / M18 Observability (part 2 of 2)
+**Goal:** one command and one CI step that run the three Gate 3 checks and report
+**Gate:** Gate 3 check - MET (`make gate3`, exit 0; the dev Temporal server was up):
+```
+== Gate 3 check ==
+crash      tests/test_case_crash.py: 6 passed, 0 failed, 0 errors, 0 skipped -> OK (0 duplicate writes)
+injection  tests/test_injection.py: 365 passed, 0 failed, 0 errors, 0 skipped -> OK (0 unauthorised writes)
+timing     tests/test_proposal_timing.py: 5 passed, 0 failed, 0 errors, 0 skipped -> OK (all cases under the limit)
+timed proposal run: 5 synthetic cases (golden + bundles 1, 3, 4, 5 of seed 42); timer = Agent.start() until a proposal waits for a human; max 0.105 s, median 0.056 s, total 0.323 s; limit 300 s each
+  golden: 0.105 s
+  customs: 0.056 s
+  appointment: 0.054 s
+  not_established: 0.052 s
+  freight: 0.056 s
+model: scripted fake model, model latency 0 (the claim is for the pipeline)
+Gate 3: MET
+```
+**Files:** tests/test_proposal_timing.py (5 tests), scripts/gate3.py, Makefile (`gate3`), .github/workflows/ci.yml (one step after Tests), README.md, docs/decisions/ADRs.md (ADR-044)
+**How to run:** `docker compose up -d --wait db temporal`; `make gate3` (TEMPORAL_DEV_ADDRESS defaults to 127.0.0.1:7233; `.env` used only if present)
+**Tests:** `make gate3` ran the 6 crash, 365 injection and 5 timing tests; ruff clean. No assertion in test_case_crash.py or test_injection.py changed. A run without TEMPORAL_DEV_ADDRESS skipped 3 crash tests and the report said NOT MET with exit 1 (a skip is a failure). The full suite was not rerun after part 2 (it adds only the 5 timing tests)
+**Decisions:** ADR-044 - timer from `Agent.start()` to a waiting proposal; the scripted fake model (model latency 0), so the 5-minute claim is for the pipeline without model latency; the crash and injection suites run twice in CI
+**Problems and fixes:** `record_property` is not kept by pytest's default JUnit format, so gate3.py asks for `junit_family=xunit1`. The times are tens of ms, so the limit would catch only a gross regression. The CI step has not run yet
+**Next step:** M19.1 - results.md
 
 ## M18.1 part 1 - Traces and cost (2026-10-31)
 **Phase / milestone:** Phase 3 / M18 Observability (part 1 of 2; part 2 is the Gate 3 check)

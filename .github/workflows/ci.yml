@@ -53,6 +53,8 @@ jobs:
         run: uv run alembic upgrade head && uv run alembic current
       - name: Tests
         run: uv run pytest -v --cov --cov-report=term-missing
+      - name: Gate 3 check (crash tests, injection tests, timed proposal run)
+        run: make gate3
       - name: Coverage gate (settlement and rates)
         run: uv run coverage report --include="*/settlement.py,*/rates.py" --fail-under=100
 
