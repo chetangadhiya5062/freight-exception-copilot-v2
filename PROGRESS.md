@@ -4,8 +4,8 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 
 ## Current position
 - **Phase:** 3 - MVP and Release v1.0
-- **Current step:** M18.1 - Tracing and cost, Gate 3 (Built 2026-10-31: part 1 ffdf1fc traces and cost; part 2 `make gate3`, Gate 3 met). M17.1 - One-command demo (Built 2026-10-31; `scripts/demo_check.sh --with-worktree` passed, the plain run after the commit is the final check). M16.2 - Evidence view, approve, SSE (Built 2026-10-30, browser gate passed on CASE-0002). M16.1 - Queue and case view (Built 2026-10-27). R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
-- **Next step:** M19.1 - `docs/results.md` with every number from the Numbers ledger and a limitations section
+- **Current step:** M19.1 - results.md (Built 2026-10-31; `docs/results.md` with a cited source for every number, checked by `tests/test_results_doc.py`). M18.1 - Tracing and cost, Gate 3 (Built 2026-10-31: part 1 ffdf1fc traces and cost; part 2 `make gate3`, Gate 3 met). M17.1 - One-command demo (Built 2026-10-31; `scripts/demo_check.sh --with-worktree` passed, the plain run after the commit is the final check). M16.2 - Evidence view, approve, SSE (Built 2026-10-30, browser gate passed on CASE-0002). M16.1 - Queue and case view (Built 2026-10-27). R7 - Review-routing signal (Built 2026-10-26). M15.2 - Idempotent execute and crash test (Built 2026-10-26). M15.1 - Temporal workflow (Built 2026-10-24). M14.2 - Prompt-injection tests (Built 2026-10-23). M14.1 - LangGraph agent (Built 2026-10-23). R6 - `investigate` classifies with BM25 + legal-note check (done 2026-10-23). M13.3 - Container timeline and delay-cause analysis (Built 2026-10-23). M13.2 Built 2026-10-23. M13.1 Built 2026-10-23. R3c done 2026-10-23; R3 is complete (R3a, R3b, R3c). R3b done 2026-10-23. R3a done 2026-10-22. M11.2 Built 2026-10-22; Gate 2 met: E1 candidate kept, E2 navigator dropped, BM25 is the classifier for later steps
+- **Next step:** M19.2 - Architecture diagram, README, 2-minute demo video or GIF; git tag `v1.0`
 - M17.1 done in code (ADR-042): `docker compose up` = db + Temporal healthy, migrate (alembic + rates), seed (generate the synthetic set into a volume and check it against `data/synthetic/v1.sha256`; store DEMO-0001..0005 through the `POST /cases` code path), API :8001, idle worker, UI :8080 (`vite preview`, `/api` proxy). No model, no network at run time. Seeded cases bypass the agent and the workflow; each approval logs one `workflow_not_found` audit entry. In a dev folder `docker compose up -d --wait` now starts the whole demo and seeds DEMO-* into the dev database; the dev command is `docker compose up -d --wait db temporal`
 - M16.2 done in code (ADR-041; part 1 committed fcbc7b7): approve/reject/execute in `ui/` (one Idempotency-Key per execute decision, typed unverified name, role always the action's required role), `GET /cases/{ref}/status` and SSE `/events` (DB poll; finished states derived from the state machine = {RESOLVED}; 300 s lifetime), API refuses blank approver/licence, default app signals Temporal when TEMPORAL_ADDRESS is set (no-workflow cases audit `workflow_not_found`), structured `page`/`bbox` + `evidence_boxes`, SVG page view (no page images). Browser gate passed 2026-10-30 (CASE-0002)
 - M16.1 done (ADR-040): `ui/` React 19 + TypeScript + Vite read-only queue and case view; API gained `GET /cases` and `GET /cases/{ref}/review` (ADR-039 `route()` on the stored fields; live cases store one reading, so every field also carries `ocr_missing`; golden case pinned field by field); browser reaches the API through the Vite dev proxy (no CORS); no authentication (limitation, M24); money shown as the API's strings (ESLint ban on `Number()`, `parseFloat`, `parseInt`, unary `+`, tested); no raw HTML (ESLint ban, injection test); CI `ui` job; existing CI job moved to node24 action versions (P17). For M16.2: approve/reject, evidence highlights, SSE, and the default API app has no signaller wired yet
@@ -65,7 +65,7 @@ Plan: `docs/plan.md`. Newest log entry on top. Claude Code updates Current posit
 | M16.2 | Evidence view, approve, SSE | [x] | 2026-10-30 | [ ] |  |
 | M17.1 | One-command demo | [x] | 2026-10-31 | [ ] |  |
 | M18.1 | Tracing and cost (Gate 3) | [x] | 2026-10-31 | [ ] |  |
-| M19.1 | results.md | [ ] |  | [ ] |  |
+| M19.1 | results.md | [x] | 2026-10-31 | [ ] |  |
 | M19.2 | README, diagram, demo, v1.0 tag | [ ] |  | [ ] |  |
 | M20.1 | Interview readiness | [ ] |  | [ ] |  |
 
@@ -84,6 +84,10 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 
 | Metric | Value | Step | Date | Source file |
 | --- | --- | --- | --- | --- |
+| Tests passing (pytest, REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set; 0 skipped) | 2650 | M19.1 | 2026-10-31 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs`) |
+| New Python tests: results.md citation check (numbers, one-digit witness, citations, resume caveats, self-tests) | 24 | M19.1 | 2026-10-31 | tests/test_results_doc.py |
+| CI run of the Gate 3 step at dd51181 | passed (GitHub Actions run 41194858981) | M18.1 part 2 | 2026-10-31 | GitHub Actions run 41194858981, commit dd51181, 2026-10-31 (reported by Chetan) |
+| Tests passing at dd51181 | 2623 passed, 3 skipped (crash tests need TEMPORAL_DEV_ADDRESS, not set by commit.sh; CI runs them in the Gate 3 step) | M18.1 part 2 | 2026-10-31 | scripts/commit.sh output, commit dd51181, 2026-10-31 |
 | Gate 3 check (`make gate3`, exit 0): crash tests; injection tests; timed proposal run | 6 passed, 0 skipped (0 duplicate writes); 365 passed, 0 skipped (0 unauthorised writes); 5 cases, max 0.105 s, median 0.056 s, total 0.323 s, limit 300 s each. Timing uses the scripted fake model (model latency 0): the 5-minute claim is for the pipeline without model latency | M18.1 | 2026-10-31 | `make gate3` (log entry M18.1 part 2) |
 | New Python tests: timed proposal run | 5 | M18.1 | 2026-10-31 | tests/test_proposal_timing.py |
 | Tests passing (full run before the `trace=None` fix, +2 tests since; 0 skipped) | 2619 | M18.1 part 1 | 2026-10-31 | tests/ (`TEMPORAL_DEV_ADDRESS=127.0.0.1:7233 REQUIRE_TEMPORAL_DEV=1 REQUIRE_DB=1 REQUIRE_TEMPORAL=1 uv run --env-file .env pytest -q -rs --cov`) |
@@ -260,6 +264,8 @@ Phase 4 milestones (planned in steps later): M21 Customer discovery · M22 Scale
 ## Learning backlog
 Passive list of concepts from Built steps. It never blocks building. Remove a line once you own it.
 
+- M19.1: traceable claims (each number tied to a file and key, or a ledger row), checking a number inside the cited value and not anywhere in the file, digit boundaries, why a one-digit number needs a witness (exact value or its neighbouring words), labels vs numbers, `parse_float=str` to avoid floats, mutation test over every number, listing what is not reproducible, honest limitations, resume bullets that keep their caveat
+
 - M17.1: Docker Compose (healthchecks, `depends_on` conditions `service_healthy` and `service_completed_successfully`, one-shot services, named volumes, project names, `up --force-recreate`), Dockerfile layers and build cache, pinning images by exact tag, `.dockerignore` as an allow-list check, non-root users and volume ownership, compose-network host names vs host ports, `${VAR:-default}` and why demo defaults are not secrets, idempotent seeding, `vite preview` vs a production server, a clean-clone check script
 - R7 limits: the one miss (bundle 103 invoice consignee) is a shared misread, both extractors read the same wrong value, which a second-reader signal cannot catch; confirming on fresh bundles or real scans needs a new VLM run (GPU, Chetan's OK) and is deferred to M22 (scale evaluation); numbers may be optimistic (no held-out set)
 - R7: second reading as a check on a model (OCR vs VLM), disagreement vs missing value, cross-document checks as a routing signal, routed share vs caught errors vs accepted accuracy, reasons that overlap, equivalent mutants, deciding a rule before the measurement (pre-declared secondary line), measuring on saved outputs with no model run
@@ -297,6 +303,21 @@ Passive list of concepts from Built steps. It never blocks building. Remove a li
 
 ## Log
 Older entries: docs/progress_archive.md
+
+## M19.1 - results.md (2026-10-31)
+**Phase / milestone:** Phase 3 / M19 Release v1.0 write-up
+**Goal:** one document with every result, its baseline and its source, plus limits and resume bullets
+**Gate:** Every resume number traces to a results file - MET (evidence: `uv run pytest tests/test_results_doc.py -q` 24 passed; full suite 2650 passed, 0 skipped; every resume bullet cites a results/ key or a reproducible ledger row and the test finds each number inside it)
+**Files:** docs/results.md - results, not reproducible, limitations, 8 resume bullets; tests/test_results_doc.py - citation checker and its self-tests; docs/decisions/ADRs.md - ADR-045; PROGRESS.md - ledger row for tests at dd51181 (2623 passed, 3 skipped) and the rows below
+**Concepts used:** traceable numbers, digit boundaries, mutation test
+**Decisions:** a number must match inside the cited value, one-digit numbers need an exact key value or their word context; scratch and curl rows are not citable - alternative rejected: matching anywhere in the file
+**How to run:** `uv run pytest tests/test_results_doc.py -v`
+**Tests:** added 24, total passing 2650 (REQUIRE_DB=1, REQUIRE_TEMPORAL=1, TEMPORAL_DEV_ADDRESS set, 0 skipped)
+**Numbers:** none new (tests 2650, new tests 24 added to the ledger)
+**Problems and fixes:** "Top-3" with a capital T was read as a number (label made case-insensitive); phrases such as "exit 0" are not in the ledger value, so they were removed from the document
+**Time:** not tracked
+**Learning checklist:** [ ] taught in Mentor  [ ] quiz ≥ 8/10  [ ] break-it done  [ ] notes written
+**Next step:** M19.2 - Architecture diagram, README, demo, v1.0 tag
 
 ## M18.1 part 2 - Gate 3 check (2026-10-31)
 **Phase / milestone:** Phase 3 / M18 Observability (part 2 of 2)
