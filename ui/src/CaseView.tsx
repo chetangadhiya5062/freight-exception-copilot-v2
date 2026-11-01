@@ -3,9 +3,14 @@ import { getCase, getFindings, getProposal, getReview, ApiError } from "./api";
 import type { Box, ProposalOut } from "./api";
 import { Actions } from "./Actions";
 import { PageView } from "./PageView";
+import { readableFacts } from "./facts";
+import { Summary } from "./Summary";
 import { REASON_LABELS } from "./reasons";
 import { useCaseEvents } from "./useCaseEvents";
 import { useLoad } from "./useLoad";
+
+// Reasons that come from comparing documents; the others say a single field has no second reading.
+const SINGLE_FIELD_REASONS = new Set(["ocr_missing", "ocr_disagrees", "vlm_missing"]);
 
 // Everything below is rendered as React text children, never as markup (rule 7).
 const show = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v));
@@ -57,10 +62,15 @@ function Loaded({ caseRef, c, findings, proposal, review }: Data & { caseRef: st
   const { status, connection } = useCaseEvents(caseRef);
   const [selected, setSelected] = useState<Box | null>(null);
   const select = (b: Box) => setSelected({ doc_ref: b.doc_ref, page: b.page, bbox: b.bbox });
+  const liveState = status?.state ?? c.state;
+  const crossDoc = new Set(
+    review.fields.flatMap((f) => f.reasons).filter((r) => !SINGLE_FIELD_REASONS.has(r)),
+  ).size;
   return (
     <>
+      <Summary container={c.container_no} state={liveState} findings={findings} proposal={proposal} />
       <p>
-        Container {c.container_no ?? "-"} - state {status?.state ?? c.state} - created{" "}
+        Container {c.container_no ?? "-"} - state {liveState} - created{" "}
         {c.created_at}
       </p>
       <p role="status" aria-label="Live updates">
@@ -69,7 +79,7 @@ function Loaded({ caseRef, c, findings, proposal, review }: Data & { caseRef: st
 
       <h3>Findings</h3>
       {findings.length === 0 && <p>No findings.</p>}
-      <ul>
+      <ul aria-label="Findings">
         {findings.map((f, i) => (
           <li key={i}>
             <strong>{f.rule_id}</strong> ({f.severity}): {f.message}
@@ -91,7 +101,7 @@ function Loaded({ caseRef, c, findings, proposal, review }: Data & { caseRef: st
         <>
           <h4>Facts</h4>
           <ul aria-label="Facts">
-            {proposal.facts.map((t, i) => (
+            {readableFacts(proposal.facts, findings).map((t, i) => (
               <li key={i}>{t}</li>
             ))}
           </ul>
@@ -121,64 +131,70 @@ function Loaded({ caseRef, c, findings, proposal, review }: Data & { caseRef: st
         </>
       )}
 
-      <h3>Why fields were routed to review</h3>
-      {review.second_reading === "not_stored" && (
-        <p>
-          This case stores one reading per field, so every field also carries the reason that no
-          second reading exists. Cross-document reasons are the ones to look at first.
-        </p>
-      )}
-      {review.fields.length === 0 ? (
-        <p>No stored review fields for this case.</p>
-      ) : (
-        <>
-          <table aria-label="Review routing">
-            <thead>
-              <tr>
-                <th>Document</th>
-                <th>Field</th>
-                <th>Value</th>
-                <th>Reasons</th>
-                <th>Box</th>
-              </tr>
-            </thead>
-            <tbody>
-              {review.fields.map((f) => (
-                <tr key={`${f.doc_ref}/${f.field}`}>
-                  <td>{f.doc_ref}</td>
-                  <td>{f.field}</td>
-                  <td>{show(f.value)}</td>
-                  <td>
-                    {f.reasons.length === 0 ? (
-                      "-"
-                    ) : (
-                      <ul>
-                        {f.reasons.map((r) => (
-                          <li key={r}>
-                            <code>{r}</code>: {REASON_LABELS[r] ?? r}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                  <td>
-                    {f.page !== null && f.bbox !== null ? (
-                      <button
-                        type="button"
-                        onClick={() => select({ doc_ref: f.doc_ref, page: f.page!, bbox: f.bbox! })}
-                      >
-                        Show {f.field} box
-                      </button>
-                    ) : (
-                      "not stored"
-                    )}
-                  </td>
+      <details>
+        <summary>
+          Why fields were routed to review ({crossDoc} cross-document reason{crossDoc === 1 ? "" : "s"})
+        </summary>
+        {review.second_reading === "not_stored" && (
+          <p>
+            This case stores one reading per field, so every field also carries the reason that no
+            second reading exists. Cross-document reasons are the ones to look at first.
+          </p>
+        )}
+        {review.fields.length === 0 ? (
+          <p>No stored review fields for this case.</p>
+        ) : (
+          <>
+            <table aria-label="Review routing">
+              <thead>
+                <tr>
+                  <th>Document</th>
+                  <th>Field</th>
+                  <th>Value</th>
+                  <th>Reasons</th>
+                  <th>Box</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <PageView frame={review.page_frame} fields={review.fields} selected={selected} />
-        </>
+              </thead>
+              <tbody>
+                {review.fields.map((f) => (
+                  <tr key={`${f.doc_ref}/${f.field}`}>
+                    <td>{f.doc_ref}</td>
+                    <td>{f.field}</td>
+                    <td>{show(f.value)}</td>
+                    <td>
+                      {f.reasons.length === 0 ? (
+                        "-"
+                      ) : (
+                        <ul>
+                          {f.reasons.map((r) => (
+                            <li key={r}>
+                              <code>{r}</code>: {REASON_LABELS[r] ?? r}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                    <td>
+                      {f.page !== null && f.bbox !== null ? (
+                        <button
+                          type="button"
+                          onClick={() => select({ doc_ref: f.doc_ref, page: f.page!, bbox: f.bbox! })}
+                        >
+                          Show {f.field} box
+                        </button>
+                      ) : (
+                        "not stored"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+      </details>
+      {review.fields.length > 0 && (
+        <PageView frame={review.page_frame} fields={review.fields} selected={selected} />
       )}
     </>
   );

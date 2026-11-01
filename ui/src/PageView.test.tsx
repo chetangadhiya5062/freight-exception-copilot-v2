@@ -53,7 +53,8 @@ describe("evidence highlights", () => {
 
   it("a finding with only a tool reference has no box to show", async () => {
     await open();
-    await screen.findByText("Read with low confidence", { exact: false });
+    // the message is on the summary card and in the findings list; this only waits for the load
+    await screen.findAllByText("Read with low confidence", { exact: false });
     expect(screen.getAllByRole("button", { name: /^Show box / })).toHaveLength(1);
     expect(screen.getByText("Evidence: tool:extract:CI-88231#p1/consignee")).toBeInTheDocument();
   });

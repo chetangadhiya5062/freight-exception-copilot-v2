@@ -121,9 +121,20 @@ def get_session(request: Request) -> Iterator[Session]:
 DbSession = Annotated[Session, Depends(get_session)]
 
 
+_SEVERITY_ORDER = ("critical", "warning", "info")
+
+
 def _case_out(session: Session, row: CaseRow) -> CaseOut:
     count = session.scalar(
         sa.select(sa.func.count()).select_from(FindingRow).where(FindingRow.case_id == row.id)
+    )
+    stored = set(
+        session.scalars(sa.select(FindingRow.severity).where(FindingRow.case_id == row.id))
+    )
+    top = next((s for s in _SEVERITY_ORDER if s in stored), None)
+    prop = ProposalRepository(session).latest(row.id)
+    accrued = (
+        ProposalRepository(session).amounts(prop.id).get("demurrage_accrued") if prop else None
     )
     return CaseOut(
         case_ref=row.case_ref,
@@ -131,6 +142,8 @@ def _case_out(session: Session, row: CaseRow) -> CaseOut:
         state=row.state,
         finding_count=count,
         created_at=row.created_at,
+        top_severity=top,
+        demurrage_accrued=None if accrued is None else str(accrued),
     )
 
 

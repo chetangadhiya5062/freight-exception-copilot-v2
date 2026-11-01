@@ -7,6 +7,10 @@ export interface CaseOut {
   state: string;
   finding_count: number;
   created_at: string;
+  /** Highest stored finding severity; null when the case has no findings. */
+  top_severity: string | null;
+  /** USD as the API's string, from the stored proposal; null when not stored. */
+  demurrage_accrued: string | null;
 }
 
 /** Page and box as the API sends them: integers, never parsed from a string (rule 1). */

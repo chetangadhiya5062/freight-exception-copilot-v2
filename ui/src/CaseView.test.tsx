@@ -84,8 +84,62 @@ describe("case view", () => {
     expect(screen.getByText(SCRIPT, { selector: "td" })).toBeInTheDocument();
     expect(screen.getByText(`note: ${SCRIPT}`)).toBeInTheDocument();
     // an instruction-like finding message: shown as text, nothing acts on it
-    expect(screen.getByText(new RegExp(INJECTION))).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("list", { name: "Findings" })).getByText(new RegExp(INJECTION)),
+    ).toBeInTheDocument();
     expect(container.querySelector("script")).toBeNull();
     expect(document.querySelector("script")).toBeNull();
+  });
+});
+
+describe("readable facts and the collapsed routing table", () => {
+  const FACT =
+    "HTS_MISMATCH: " + INJECTION + " {'invoice': '8471.50.0150'}";
+
+  it("shows facts as readable text, not a Python dict", async () => {
+    const base = routes()[`/api/cases/${REF}/proposal`] as unknown as [number, object];
+    mockApi(routes({ [`/api/cases/${REF}/proposal`]: [200, { ...base[1], facts: [FACT] }] }));
+    render(<CaseView caseRef={REF} onBack={noop} />);
+    const facts = await screen.findByRole("list", { name: "Facts" });
+    expect(facts).toHaveTextContent(`HTS_MISMATCH: ${INJECTION} - invoice: 8471.50.0150`);
+    expect(facts.textContent).not.toContain("{'");
+  });
+
+  it("keeps the routing table behind a collapsed details toggle", async () => {
+    mockApi(routes());
+    render(<CaseView caseRef={REF} onBack={noop} />);
+    const table = await screen.findByRole("table", { name: "Review routing" });
+    const details = table.closest("details");
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute("open");
+  });
+
+  it("counts the cross-document reasons in the summary line", async () => {
+    mockApi(routes());
+    render(<CaseView caseRef={REF} onBack={noop} />);
+    await screen.findByRole("table", { name: "Review routing" });
+    // fixture: HTS_MISMATCH once; ocr_missing is not cross-document
+    expect(screen.getByText("Why fields were routed to review (1 cross-document reason)")).toBeInTheDocument();
+  });
+
+  it("uses the plural for more than one, and 0 when none", async () => {
+    const r = routes()[`/api/cases/${REF}/review`] as unknown as [number, { fields: object[] }];
+    const field = (reasons: string[], name: string) => ({
+      doc_ref: "D", doc_type: "t", field: name, value: "v", page: 1, bbox: [1, 2, 3, 4], reasons,
+    });
+    mockApi(
+      routes({
+        [`/api/cases/${REF}/review`]: [
+          200,
+          { ...r[1], fields: [field(["HTS_MISMATCH", "ocr_missing"], "a"), field(["WEIGHT_VARIANCE"], "b")] },
+        ],
+      }),
+    );
+    const { unmount } = render(<CaseView caseRef={REF} onBack={noop} />);
+    expect(await screen.findByText("Why fields were routed to review (2 cross-document reasons)")).toBeInTheDocument();
+    unmount();
+    mockApi(routes({ [`/api/cases/${REF}/review`]: [200, { ...r[1], fields: [field(["ocr_missing"], "a")] }] }));
+    render(<CaseView caseRef={REF} onBack={noop} />);
+    expect(await screen.findByText("Why fields were routed to review (0 cross-document reasons)")).toBeInTheDocument();
   });
 });

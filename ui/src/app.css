@@ -1,0 +1,92 @@
+/* Plain CSS, no framework. Every badge also carries its text, so colour is never the only signal. */
+:root {
+  --fg: #1d2330;
+  --muted: #5a6475;
+  --line: #c9d0dc;
+  --card: #f6f8fb;
+}
+
+body {
+  margin: 0;
+  color: var(--fg);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.5rem 1rem 1rem;
+  margin: 1rem 0;
+}
+
+.card h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.card ul {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+
+.card li {
+  padding: 0.15rem 0;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.badge-danger {
+  color: #8f1d1d;
+  background: #fde8e8;
+}
+
+.badge-warn {
+  color: #7a4a00;
+  background: #fff1d6;
+}
+
+.badge-ok {
+  color: #14602b;
+  background: #e1f5e7;
+}
+
+.badge-info,
+.badge-neutral {
+  color: #2b4a73;
+  background: #e8eef7;
+}
+
+details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+}

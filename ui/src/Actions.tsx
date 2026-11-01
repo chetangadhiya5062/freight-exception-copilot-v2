@@ -39,6 +39,7 @@ export function Actions({
         {actions.map((a) => (
           <ActionRow
             key={a.index}
+            position={`action ${a.index + 1} of ${actions.length}`}
             caseRef={caseRef}
             action={a}
             live={status === null ? null : (status.find((s) => s.index === a.index) ?? null)}
@@ -57,12 +58,15 @@ function ActionRow({
   live,
   waiting,
   approver,
+  position,
 }: {
   caseRef: string;
   action: ActionOut;
   live: ActionStatus | null;
   waiting: boolean;
   approver: string;
+  /** "action 1 of 4": action.index + 1 for people (same as the summary card); the API index stays 0-based. */
+  position: string;
 }) {
   const [licence, setLicence] = useState("");
   const [busy, setBusy] = useState(false);
@@ -143,16 +147,16 @@ function ActionRow({
             </label>
           )}
           <button type="button" disabled={busy || !canDecide} onClick={() => decide("approve")}>
-            Approve action {action.index}
+            Approve {position}
           </button>
           <button type="button" disabled={busy || !canDecide} onClick={() => decide("reject")}>
-            Reject action {action.index}
+            Reject {position}
           </button>
         </>
       )}
       {live?.decision === "approve" && live.execution_status === null && (
         <button type="button" disabled={busy} onClick={doExecute}>
-          Execute action {action.index}
+          Execute {position}
         </button>
       )}
       {message !== null && <div role="status">{message}</div>}

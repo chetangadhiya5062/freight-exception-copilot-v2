@@ -4,8 +4,9 @@ import json
 
 import pytest
 
-from freight_exceptions.orm import CaseRow
-from freight_exceptions.repositories import RateRepository
+from freight_exceptions.models import Finding
+from freight_exceptions.orm import CaseRow, ProposalAmountRow, ProposalRow
+from freight_exceptions.repositories import FindingRepository, RateRepository
 from tests.test_api import BODY, _assert_error, _client, _has_number
 
 ADR_039_REASONS = {
@@ -70,7 +71,15 @@ def test_queue_lists_cases_newest_first(client):
     assert r.status_code == 200
     rows = r.json()
     assert [c["case_ref"] for c in rows] == ["CASE-0003", "CASE-0002", "CASE-0001"]
-    assert set(rows[0]) == {"case_ref", "container_no", "state", "finding_count", "created_at"}
+    assert set(rows[0]) == {
+        "case_ref",
+        "container_no",
+        "state",
+        "finding_count",
+        "created_at",
+        "top_severity",
+        "demurrage_accrued",
+    }
     assert rows[0]["finding_count"] == 3
 
 
@@ -184,3 +193,67 @@ def test_a_case_with_no_documents_has_no_review_fields(session, client):
     session.flush()
     body = client.get("/cases/CASE-EMPTY/review").json()
     assert body["fields"] == [] and body["page_frame"] == FRAME
+
+
+# --- M19.3: the queue shows top severity and demurrage accrued, read from stored data ----------
+
+
+def test_queue_row_has_top_severity_and_stored_demurrage_string(session, client):
+    assert client.post("/cases", json=BODY).status_code == 201
+    row = client.get("/cases").json()[0]
+    sev = {"info": 0, "warning": 1, "critical": 2}
+    stored = [f.severity for f in FindingRepository(session).list_for_case(_case_id(session))]
+    assert row["top_severity"] == max(stored, key=sev.__getitem__) == "critical"
+    prop = session.query(ProposalRow).one()
+    amount = (
+        session.query(ProposalAmountRow)
+        .filter_by(proposal_id=prop.id, label="demurrage_accrued")
+        .one()
+    )
+    assert row["demurrage_accrued"] == str(amount.amount)
+    assert isinstance(row["demurrage_accrued"], str)
+
+
+def _case_id(session):
+    return session.query(CaseRow).one().id
+
+
+def test_get_case_carries_the_same_fields_as_the_queue(client):
+    assert client.post("/cases", json=BODY).status_code == 201
+    one = client.get(f"/cases/{BODY['case_ref']}").json()
+    assert one == client.get("/cases").json()[0]
+
+
+def test_case_without_findings_or_proposal_has_none(session, client):
+    session.add(CaseRow(case_ref="CASE-EMPTY", container_no=None, state="OPEN"))
+    session.flush()
+    row = client.get("/cases").json()[0]
+    assert row["top_severity"] is None
+    assert row["demurrage_accrued"] is None
+
+
+def test_top_severity_orders_critical_over_warning_over_info(session, client):
+    ev = ["tool:extract:D#p1/x"]
+    for ref, sevs in (
+        ("CASE-A", ["info", "warning"]),
+        ("CASE-B", ["info"]),
+        ("CASE-C", ["warning", "critical", "info"]),
+    ):
+        row = CaseRow(case_ref=ref, container_no=None, state="OPEN")
+        session.add(row)
+        session.flush()
+        for i, sv in enumerate(sevs):
+            FindingRepository(session).add(row.id, Finding(f"R{i}", sv, "m", {}, ev))
+    top = {r["case_ref"]: r["top_severity"] for r in client.get("/cases").json()}
+    assert top == {"CASE-A": "warning", "CASE-B": "info", "CASE-C": "critical"}
+
+
+def test_demurrage_is_none_when_the_proposal_has_no_such_amount(session, client):
+    row = CaseRow(case_ref="CASE-NODEM", container_no=None, state="OPEN")
+    session.add(row)
+    session.flush()
+    prop = ProposalRow(case_id=row.id, facts=[], assumptions=[], actions=[], open_questions=[])
+    session.add(prop)
+    session.flush()
+    out = client.get("/cases").json()[0]
+    assert out["demurrage_accrued"] is None

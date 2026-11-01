@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { App } from "./App";
 import { mockApi } from "./testing";
@@ -10,6 +10,8 @@ const CASES = [
     state: "AWAITING_APPROVAL",
     finding_count: 3,
     created_at: "2026-10-27T10:00:00Z",
+    top_severity: "critical",
+    demurrage_accrued: "1250.00",
   },
   {
     case_ref: "CASE-0001",
@@ -17,6 +19,8 @@ const CASES = [
     state: "ESCALATED",
     finding_count: 0,
     created_at: "2026-10-26T10:00:00Z",
+    top_severity: null,
+    demurrage_accrued: null,
   },
 ];
 
@@ -31,6 +35,33 @@ describe("queue", () => {
     expect(rows[2]).toHaveTextContent("CASE-0001");
     expect(f).toHaveBeenCalledTimes(1);
     expect(f.mock.calls[0]?.[0]).toBe("/api/cases");
+  });
+
+  it("has the columns case, container, state, top severity and demurrage accrued", async () => {
+    mockApi({ "/api/cases": [200, CASES] });
+    render(<App />);
+    await screen.findAllByRole("row");
+    const heads = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(heads).toEqual(["Case", "Container", "State", "Top severity", "Demurrage accrued"]);
+  });
+
+  it("shows state and severity as badges with text, and the money string as sent", async () => {
+    mockApi({ "/api/cases": [200, CASES] });
+    render(<App />);
+    const rows = await screen.findAllByRole("row");
+    const first = rows[1]!;
+    expect(within(first).getByTestId("state-badge")).toHaveTextContent("AWAITING_APPROVAL");
+    expect(within(first).getByTestId("severity-badge")).toHaveTextContent("critical");
+    expect(first).toHaveTextContent("1250.00");
+  });
+
+  it("says not available when the API sends no severity or amount, never a guess", async () => {
+    mockApi({ "/api/cases": [200, CASES] });
+    render(<App />);
+    const rows = await screen.findAllByRole("row");
+    const second = rows[2]!;
+    expect(within(second).queryByTestId("severity-badge")).toBeNull();
+    expect(within(second).getAllByText("not available")).toHaveLength(2);
   });
 
   it("says so when there are no cases", async () => {

@@ -200,6 +200,7 @@ Break it: remove one env var and read the error.
 | --- | --- | --- |
 | M19.1 | `docs/results.md` with every number from the Numbers ledger, plus a limitations section | Every resume number traces to a results file |
 | M19.2 | Architecture diagram, README, 2-minute demo video or GIF; git tag `v1.0` | Someone else runs the project from the README alone |
+| M19.3 | UI polish for reviewers (inserted before finishing M19.2): summary card, queue columns, readable facts, collapsed routing table, actions numbered from 1 | A first-time viewer can say what is wrong, what it costs and what to approve from the case page alone |
 
 **M20 Interview readiness** (1 day, never cut, learn-only).
 

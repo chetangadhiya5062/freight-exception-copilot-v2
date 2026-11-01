@@ -19,14 +19,14 @@ if a step below does not work as written, the README is wrong.
 
 | Time | Do | Show |
 | --- | --- | --- |
-| 0:00 | Tab A: the queue. | Five `DEMO-` cases, `DEMO-0001` in state AWAITING_APPROVAL. |
-| 0:10 | Click `DEMO-0001`. | Container ZXOU8849202, state and "Live updates" line. |
+| 0:00 | Tab A: the queue. | Five `DEMO-` cases; columns case, container, state, top severity, demurrage accrued; `DEMO-0001` in state AWAITING_APPROVAL. |
+| 0:10 | Click `DEMO-0001`. | The summary card: container ZXOU8849202 and state badge, what is wrong (one line per finding), "Cost running" (demurrage so far and per day), and what to approve ("Action 1 of 4" ...). Then the "Live updates" line. |
 | 0:20 | Scroll to **Findings**. Click a "Show ... box" button. | The page view with the evidence box drawn on the document. Click a second one. |
-| 0:40 | Scroll to **Proposal**. | Facts, assumptions and open questions in separate lists; the Money list. |
+| 0:40 | Scroll to **Proposal**. | Facts (readable text), assumptions and open questions in separate lists; the Money list. The routing table stays closed under "Why fields were routed to review"; open it to show the cross-document reasons. |
 | 0:50 | Tab B: open `DEMO-0001`. | Both tabs on the same case. |
-| 0:55 | Tab A: type a name in "Acting as". Click **Approve action 1**. | "Approved by ..." in tab A, and tab B updates by itself. |
+| 0:55 | Tab A: type a name in "Acting as". Click **Approve action 1 of 4**. | "Approved by ..." in tab A, and tab B updates by itself. |
 | 1:10 | Tab A: approve the other actions in turn. For the customs action also type a licence ID in "Licence ID (customs)". | Each action shows its decision. |
-| 1:30 | Tab A: click **Execute action 1**, then each approved action in turn. | "Execution: ..." per action in both tabs. |
+| 1:30 | Tab A: click **Execute action 1 of 4**, then each approved action in turn. | "Execution: ..." per action in both tabs. |
 | 1:50 | Look at both tabs. | State RESOLVED in tab A and in tab B, live, and the stream closes. |
 | 2:00 | Stop recording. | |
 

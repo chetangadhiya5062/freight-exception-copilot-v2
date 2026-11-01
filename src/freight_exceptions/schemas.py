@@ -31,6 +31,13 @@ class CaseOut(BaseModel):
     state: str
     finding_count: int
     created_at: datetime
+    top_severity: Optional[str] = Field(
+        default=None, description="Highest stored finding severity; null when there are no findings"
+    )
+    demurrage_accrued: Optional[str] = Field(
+        default=None,
+        description="USD, as stored with the latest proposal; null when not stored",
+    )
 
 
 # Design choice (ADR-041): the smallest US-letter frame (points) that holds every stored box of the

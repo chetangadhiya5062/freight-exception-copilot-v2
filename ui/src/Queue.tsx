@@ -1,4 +1,5 @@
 import { listCases } from "./api";
+import { SeverityBadge, StateBadge } from "./Badge";
 import { useLoad } from "./useLoad";
 
 export function Queue({ onOpen }: { onOpen: (caseRef: string) => void }) {
@@ -13,8 +14,8 @@ export function Queue({ onOpen }: { onOpen: (caseRef: string) => void }) {
           <th>Case</th>
           <th>Container</th>
           <th>State</th>
-          <th>Findings</th>
-          <th>Created</th>
+          <th>Top severity</th>
+          <th>Demurrage accrued</th>
         </tr>
       </thead>
       <tbody>
@@ -26,9 +27,11 @@ export function Queue({ onOpen }: { onOpen: (caseRef: string) => void }) {
               </button>
             </td>
             <td>{c.container_no ?? "-"}</td>
-            <td>{c.state}</td>
-            <td>{c.finding_count}</td>
-            <td>{c.created_at}</td>
+            <td>
+              <StateBadge state={c.state} />
+            </td>
+            <td>{c.top_severity === null ? "not available" : <SeverityBadge severity={c.top_severity} />}</td>
+            <td>{c.demurrage_accrued ?? "not available"}</td>
           </tr>
         ))}
       </tbody>

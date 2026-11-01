@@ -76,12 +76,12 @@ describe("approve and reject", () => {
     const pending = new Promise<Reply>((res) => (release = res));
     const { fetchMock } = await open({ [APPROVALS]: () => pending });
     typeName();
-    click(/Approve action 0/);
-    await waitFor(() => expect(screen.getByRole("button", { name: /Approve action 0/ })).toBeDisabled());
-    expect(screen.getByRole("button", { name: /Reject action 0/ })).toBeDisabled();
+    click(/Approve action 1 of 1/);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Approve action 1 of 1/ })).toBeDisabled());
+    expect(screen.getByRole("button", { name: /Reject action 1 of 1/ })).toBeDisabled();
     await act(async () => release(ok()));
     expect(await screen.findByText("Approved as Dana.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Approve action 0/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Approve action 1 of 1/ })).toBeEnabled();
     expect(writes(fetchMock)).toEqual([
       {
         method: "POST",
@@ -101,7 +101,7 @@ describe("approve and reject", () => {
   it("two clicks in one tick send one request", async () => {
     const { fetchMock } = await open({ [APPROVALS]: ok() });
     typeName();
-    const b = screen.getByRole("button", { name: /Approve action 0/ });
+    const b = screen.getByRole("button", { name: /Approve action 1 of 1/ });
     // batched in one act(): React has not re-rendered the disabled button between the clicks
     act(() => {
       fireEvent.click(b);
@@ -125,12 +125,12 @@ describe("approve and reject", () => {
       actions: [status().actions[0], { index: 1, decision: null, approver: null, execution_status: null }],
     });
     expect(screen.getAllByLabelText(/Licence ID/)).toHaveLength(1);
-    expect(screen.getByRole("button", { name: /Approve action 0/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Approve action 1 of 2/ })).toBeDisabled();
     typeName();
-    expect(screen.getByRole("button", { name: /Approve action 0/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /Approve action 1/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Approve action 1 of 2/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Approve action 2 of 2/ })).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Licence ID/), { target: { value: "BRK-TEST-0001" } });
-    expect(screen.getByRole("button", { name: /Approve action 1/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Approve action 2 of 2/ })).toBeEnabled();
   });
 
   it("sends the licence ID only for the regulated action", async () => {
@@ -145,7 +145,7 @@ describe("approve and reject", () => {
     );
     typeName();
     fireEvent.change(screen.getByLabelText(/Licence ID/), { target: { value: "BRK-TEST-0001" } });
-    click(/Approve action 1/);
+    click(/Approve action 2 of 2/);
     await screen.findByText("Approved as Dana.");
     expect(writes(fetchMock)[0]?.body).toEqual({
       action_index: 1,
@@ -165,7 +165,7 @@ describe("approve and reject", () => {
       ],
     });
     typeName();
-    click(/Approve action 0/); // this tab's status is stale: it still shows no decision
+    click(/Approve action 1 of 1/); // this tab's status is stale: it still shows no decision
     expect(await screen.findByText("409 conflict: action 0 already has a decision")).toBeInTheDocument();
   });
 
@@ -183,10 +183,10 @@ describe("execute", () => {
 
   it("shows Execute only for an approved action that has not run", async () => {
     await open({}, approved);
-    expect(screen.getByRole("button", { name: /Execute action 0/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Approve action 0/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Execute action 1 of 1/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Approve action 1 of 1/ })).toBeNull();
     act(() => es().emit("case", status("EXECUTING", [{ decision: "approve", approver: "Dana", execution_status: "applied" }])));
-    expect(screen.queryByRole("button", { name: /Execute action 0/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Execute action 1 of 1/ })).toBeNull();
     expect(screen.getByText("Execution: applied.")).toBeInTheDocument();
   });
 
@@ -202,10 +202,10 @@ describe("execute", () => {
       },
       approved,
     );
-    click(/Execute action 0/);
+    click(/Execute action 1 of 1/);
     expect(await screen.findByText(/Network error: network down/)).toBeInTheDocument();
     expect(screen.getByText(/same Idempotency-Key/)).toBeInTheDocument();
-    click(/Execute action 0/);
+    click(/Execute action 1 of 1/);
     await screen.findByText("Executed (ref ERP-0001).");
     const [first, second] = writes(fetchMock);
     const k1 = first?.headers["Idempotency-Key"];
@@ -216,9 +216,9 @@ describe("execute", () => {
 
   it("a new decision after a success gets a new key", async () => {
     const { fetchMock } = await open({ [EXECUTIONS]: ok() }, approved);
-    click(/Execute action 0/);
+    click(/Execute action 1 of 1/);
     await screen.findByText("Executed (ref ERP-0001).");
-    click(/Execute action 0/); // the stream has not shown the execution yet
+    click(/Execute action 1 of 1/); // the stream has not shown the execution yet
     await waitFor(() => expect(writes(fetchMock)).toHaveLength(2));
     const [a, b] = writes(fetchMock);
     expect(a?.headers["Idempotency-Key"]).not.toBe(b?.headers["Idempotency-Key"]);
@@ -236,9 +236,9 @@ describe("execute", () => {
     render(<CaseView caseRef={REF} onBack={noop} />);
     await ready();
     act(() => es().emit("case", two));
-    click(/Execute action 0/);
+    click(/Execute action 1 of 2/);
     await screen.findByText("Executed (ref ERP-0001).");
-    click(/Execute action 1/);
+    click(/Execute action 2 of 2/);
     await waitFor(() => expect(writes(fetchMock)).toHaveLength(2));
     const [a, b] = writes(fetchMock);
     expect(a?.headers["Idempotency-Key"]).not.toBe(b?.headers["Idempotency-Key"]);
@@ -246,7 +246,7 @@ describe("execute", () => {
 
   it("shows a replay (200) as a replay", async () => {
     await open({ [EXECUTIONS]: [200, { ref: "ERP-0001" }] }, approved);
-    click(/Execute action 0/);
+    click(/Execute action 1 of 1/);
     expect(await screen.findByText("Replayed: already executed (ref ERP-0001).")).toBeInTheDocument();
   });
 
@@ -260,7 +260,7 @@ describe("execute", () => {
       },
       approved,
     );
-    click(/Execute action 0/);
+    click(/Execute action 1 of 1/);
     expect(
       await screen.findByText("Already executed (409 already_executed); no second write was sent."),
     ).toBeInTheDocument();
@@ -270,8 +270,8 @@ describe("execute", () => {
     let release: (r: Reply) => void = () => {};
     const pending = new Promise<Reply>((res) => (release = res));
     await open({ [EXECUTIONS]: () => pending }, approved);
-    click(/Execute action 0/);
-    await waitFor(() => expect(screen.getByRole("button", { name: /Execute action 0/ })).toBeDisabled());
+    click(/Execute action 1 of 1/);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Execute action 1 of 1/ })).toBeDisabled());
     await act(async () => release(ok()));
     await screen.findByText("Executed (ref ERP-0001).");
   });
@@ -352,5 +352,75 @@ describe("live updates", () => {
     await open();
     const list = screen.getByRole("list", { name: "Actions" });
     expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
+  });
+});
+
+describe("labels count from 1; the API index stays 0-based", () => {
+  const two = (over: object[] = [{}, {}]) => ({
+    ...status(),
+    actions: [0, 1].map((i) => ({ index: i, decision: null, approver: null, execution_status: null, ...over[i] })),
+  });
+
+  it("labels every button 'action n of N'", async () => {
+    await open(withBroker(), two());
+    typeName();
+    fireEvent.change(screen.getByLabelText(/Licence ID/), { target: { value: "BRK-1" } });
+    for (const verb of ["Approve", "Reject"])
+      for (const n of [1, 2])
+        expect(screen.getByRole("button", { name: `${verb} action ${n} of 2` })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /action 0/ })).toBeNull();
+  });
+
+  it.each([
+    ["Approve", "approve", 1, 0],
+    ["Approve", "approve", 2, 1],
+    ["Reject", "reject", 1, 0],
+    ["Reject", "reject", 2, 1],
+  ])("%s action %i of 2 sends action_index %i", async (verb, decision, label, index) => {
+    const fetchMock = mockApi({ ...routes(), ...withBroker(), [APPROVALS]: ok() });
+    render(<CaseView caseRef={REF} onBack={noop} />);
+    await ready();
+    act(() => es().emit("case", two()));
+    typeName();
+    fireEvent.change(screen.getByLabelText(/Licence ID/), { target: { value: "BRK-1" } });
+    fireEvent.click(screen.getByRole("button", { name: `${verb} action ${label} of 2` }));
+    await screen.findByText(/Approved as Dana|Rejected as Dana/);
+    expect(writes(fetchMock)).toHaveLength(1);
+    expect(writes(fetchMock)[0]?.body).toMatchObject({ action_index: index, decision });
+  });
+
+  it.each([
+    [1, 0],
+    [2, 1],
+  ])("Execute action %i of 2 sends action_index %i", async (label, index) => {
+    const approved = two([
+      { decision: "approve", approver: "Dana" },
+      { decision: "approve", approver: "Dana" },
+    ]);
+    const fetchMock = mockApi({ ...routes(), ...withBroker(), [EXECUTIONS]: ok() });
+    render(<CaseView caseRef={REF} onBack={noop} />);
+    await ready();
+    act(() => es().emit("case", approved));
+    fireEvent.click(screen.getByRole("button", { name: `Execute action ${label} of 2` }));
+    await screen.findByText("Executed (ref ERP-0001).");
+    expect(writes(fetchMock)[0]?.body).toMatchObject({ action_index: index });
+  });
+});
+
+describe("labels follow the action's API index", () => {
+  it("action index 4 is labelled 5 and sends 4, the same number the summary card shows", async () => {
+    const base = routes()[`/api/cases/${REF}/proposal`] as unknown as [number, { actions: { index: number }[] }];
+    const proposal = { ...base[1], actions: [{ ...base[1].actions[0]!, index: 4 }] };
+    const fetchMock = mockApi({ ...routes(), [`/api/cases/${REF}/proposal`]: [200, proposal], [APPROVALS]: ok() });
+    render(<CaseView caseRef={REF} onBack={noop} />);
+    await ready();
+    act(() =>
+      es().emit("case", { ...status(), actions: [{ index: 4, decision: null, approver: null, execution_status: null }] }),
+    );
+    typeName();
+    fireEvent.click(screen.getByRole("button", { name: "Approve action 5 of 1" }));
+    await screen.findByText("Approved as Dana.");
+    expect(writes(fetchMock)[0]?.body).toMatchObject({ action_index: 4 });
+    expect(screen.getByRole("list", { name: "To approve" })).toHaveTextContent("Action 5 of 1");
   });
 });
